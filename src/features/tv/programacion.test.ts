@@ -44,3 +44,24 @@ describe('grilla de Overtime TV', () => {
     expect(hoy).not.toEqual(manana);
   });
 });
+
+describe('partes', () => {
+  const enPartes: VideoTv = {
+    ...v('p', 1000),
+    partes: [
+      { videoId: 'parte1xxxxx', inicio: 10, duracion: 400 },
+      { videoId: 'parte2xxxxx', inicio: 0, duracion: 600 },
+    ],
+  };
+
+  it('se emiten seguidas, con la duración de cada una', () => {
+    const { emisiones } = grilla([enPartes], '', MEDIODIA, 0, 3);
+    const actual = emisiones[0];
+    const siguiente = emisiones[1];
+    expect(actual.video.parte?.de).toBe(2);
+    expect(siguiente.desde).toBe(actual.hasta);
+    expect(siguiente.video.parte?.n).toBe(actual.video.parte!.n === 1 ? 2 : 1);
+    const p1 = emisiones.find((e) => e.video.parte?.n === 1)!;
+    expect(p1.video).toMatchObject({ videoId: 'parte1xxxxx', inicio: 10, duracion: 400 });
+  });
+});

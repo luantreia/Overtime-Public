@@ -44,10 +44,18 @@ const fechaCorta = (f?: string) =>
   f ? new Date(f).toLocaleDateString('es-AR', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
 const esPartido = (v: VideoTv) => v.partidoId !== null;
 const titulo = (v: VideoTv) =>
-  esPartido(v) ? `${v.equipoLocal?.nombre ?? 'Local'} vs ${v.equipoVisitante?.nombre ?? 'Visitante'}` : v.titulo || 'Video';
+  (esPartido(v) ? `${v.equipoLocal?.nombre ?? 'Local'} vs ${v.equipoVisitante?.nombre ?? 'Visitante'}` : v.titulo || 'Video') +
+  (v.parte ? ` · Parte ${v.parte.n}/${v.parte.de}` : '');
 const subtitulo = (v: VideoTv) =>
   (esPartido(v) ? [nombreCompetencia(v), v.fase?.nombre, fechaCorta(v.fecha)] : [v.competencia?.nombre]).filter(Boolean).join(' · ');
 const claveVod = (id: string) => `tv-vod-${id}`;
+/** On demand: por dónde iba, guardado como "<parte>:<segundo>" (o sólo el segundo, de antes de las partes). */
+const leerVod = (id: string): { parte: number; segundo: number } => {
+  const [a, b] = (sessionStorage.getItem(claveVod(id)) || '').split(':');
+  return b === undefined ? { parte: 0, segundo: Number(a) || 0 } : { parte: Number(a) || 0, segundo: Number(b) || 0 };
+};
+/** La parte `i` de un item (o el item entero si no está en partes). */
+const parteDe = (v: VideoTv, i: number) => v.partes?.[i] ?? { videoId: v.videoId, inicio: v.inicio, duracion: v.duracion };
 
 const Escudo: React.FC<{ src?: string; nombre: string }> = ({ src, nombre }) =>
   src ? (
@@ -183,6 +191,8 @@ const TvPage: React.FC = () => {
   const contenedor = useRef<HTMLDivElement>(null);
   const player = useRef<YTPlayer | null>(null);
   const cargado = useRef<string | null>(null);
+  /** On demand: qué parte del partido está sonando. */
+  const parteVod = useRef(0);
   const [listo, setListo] = useState(false);
   const [errorApi, setErrorApi] = useState(false);
   const [silenciado, setSilenciado] = useState(true);
@@ -218,8 +228,11 @@ const TvPage: React.FC = () => {
     const { actual: a, vod: v, segundoEsperado: esperado } = vivoRef.current;
     const video = v ?? a?.video;
     if (!video) return;
+    const guardado = v ? leerVod(v._id) : null;
+    parteVod.current = guardado && v?.partes?.[guardado.parte] ? guardado.parte : 0;
+    const enParte = v ? parteDe(v, parteVod.current) : null;
     const inicio = v
-      ? Number(sessionStorage.getItem(claveVod(v._id))) || v.inicio
+      ? guardado?.segundo || enParte!.inicio
       : a
         ? esperado(a)
         : 0;
@@ -230,7 +243,7 @@ const TvPage: React.FC = () => {
         if (cancelado) return;
         player.current = new YT.Player(destino, {
           host: 'https://www.youtube-nocookie.com',
-          videoId: video.videoId,
+          videoId: enParte?.videoId ?? video.videoId,
           playerVars: {
             autoplay: 1,
             mute: 1, // autoplay con sonido lo bloquean los navegadores; se activa con un clic
@@ -253,7 +266,15 @@ const TvPage: React.FC = () => {
             },
             onStateChange: (e) => {
               if (e.data === YT.PlayerState.ENDED && vivoRef.current.modo === 'vod') {
-                const id = vivoRef.current.vod?._id;
+                const actualVod = vivoRef.current.vod;
+                // Grabación en partes: terminó una, sigue la próxima.
+                if (actualVod?.partes && parteVod.current < actualVod.partes.length - 1) {
+                  parteVod.current += 1;
+                  const p = actualVod.partes[parteVod.current];
+                  e.target.loadVideoById({ videoId: p.videoId, startSeconds: p.inicio });
+                  return;
+                }
+                const id = actualVod?._id;
                 if (id) sessionStorage.removeItem(claveVod(id));
                 volverAlVivoRef.current();
               }
@@ -310,7 +331,7 @@ const TvPage: React.FC = () => {
     if (modo !== 'vod' || !listo || !vod) return;
     const t = window.setInterval(() => {
       const s = player.current?.getCurrentTime();
-      if (s) sessionStorage.setItem(claveVod(vod._id), String(Math.floor(s)));
+      if (s) sessionStorage.setItem(claveVod(vod._id), `${parteVod.current}:${Math.floor(s)}`);
     }, 5000);
     return () => window.clearInterval(t);
   }, [modo, listo, vod]);

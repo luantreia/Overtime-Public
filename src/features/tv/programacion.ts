@@ -25,7 +25,25 @@ export interface VideoTv {
   equipoVisitante?: { _id: string; nombre: string; escudo?: string };
   competencia?: { _id: string; nombre: string };
   fase?: { _id: string; nombre: string };
+  /** Grabación cortada en varios videos: se emiten uno detrás del otro. `duracion` es la suma. */
+  partes?: ParteTv[];
+  /** En la grilla, cuál de las partes es esta emisión. */
+  parte?: { n: number; de: number };
 }
+
+export interface ParteTv {
+  videoId: string;
+  inicio: number;
+  duracion: number;
+}
+
+/** Un item en partes → una emisión por parte, seguidas y con los datos del partido. */
+export const expandirPartes = (videos: VideoTv[]): VideoTv[] =>
+  videos.flatMap((v) =>
+    v.partes && v.partes.length > 1
+      ? v.partes.map((p, i) => ({ ...v, videoId: p.videoId, inicio: p.inicio, duracion: p.duracion, partes: undefined, parte: { n: i + 1, de: v.partes!.length } }))
+      : [v],
+  );
 
 /** Canal armado en Overtime-Admin: qué items (por `_id`) programa. */
 export interface CanalTv {
@@ -125,7 +143,8 @@ export const grilla = (
   despues = 0,
   canales: CanalTv[] = [],
 ): { actual: Emision | null; emisiones: Emision[] } => {
-  const orden = ordenDelDia(videos, canal, ahora, canales);
+  // Las partes se expanden después de mezclar: así quedan seguidas.
+  const orden = expandirPartes(ordenDelDia(videos, canal, ahora, canales));
   const ciclo = orden.reduce((s, v) => s + v.duracion * 1000, 0);
   if (orden.length === 0 || ciclo <= 0) return { actual: null, emisiones: [] };
 
