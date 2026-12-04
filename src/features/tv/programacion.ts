@@ -65,6 +65,8 @@ export interface VivoTv {
   /** ISO de cuándo arrancó, si YouTube lo informa. */
   desde: string | null;
   espectadores: number | null;
+  /** false si el canal no deja embeberlo: se muestra como link a YouTube. Ausente = embebible. */
+  embebible?: boolean;
 }
 
 export interface Emision {

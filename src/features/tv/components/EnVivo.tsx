@@ -37,14 +37,37 @@ const EnVivo: React.FC<Props> = ({ vivos, senal, onSenal, onVerGrabado }) => {
     <div className="grid min-w-0 gap-3 sm:gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <div className="min-w-0 overflow-hidden rounded-xl bg-black text-white">
         <div className="relative aspect-video w-full">
-          <iframe
-            key={actual.videoId}
-            className="absolute inset-0 h-full w-full"
-            src={`https://www.youtube.com/embed/${actual.videoId}?autoplay=1&mute=1&playsinline=1&rel=0`}
-            title={`En vivo: ${actual.titulo}`}
-            allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-            allowFullScreen
-          />
+          {actual.embebible === false ? (
+            // El canal no deja embeber esta transmisión: miniatura y link a YouTube.
+            <a
+              key={actual.videoId}
+              href={`https://www.youtube.com/watch?v=${actual.videoId}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="group absolute inset-0 flex items-center justify-center"
+            >
+              <img
+                src={`https://i.ytimg.com/vi/${actual.videoId}/hqdefault_live.jpg`}
+                alt=""
+                className="absolute inset-0 h-full w-full object-cover opacity-60 transition-opacity group-hover:opacity-40"
+              />
+              <span className="relative flex flex-col items-center gap-2 px-4 text-center">
+                <span className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold shadow-lg group-hover:bg-red-700 sm:text-base">
+                  Ver en YouTube ↗
+                </span>
+                <span className="text-xs text-slate-200 drop-shadow">Este canal no permite ver la transmisión fuera de YouTube</span>
+              </span>
+            </a>
+          ) : (
+            <iframe
+              key={actual.videoId}
+              className="absolute inset-0 h-full w-full"
+              src={`https://www.youtube.com/embed/${actual.videoId}?autoplay=1&mute=1&playsinline=1&rel=0`}
+              title={`En vivo: ${actual.titulo}`}
+              allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+              allowFullScreen
+            />
+          )}
           <span className="pointer-events-none absolute left-2 top-2 z-10 flex items-center gap-1.5 rounded bg-red-600 px-2 py-0.5 text-xs font-bold uppercase tracking-wider sm:left-3 sm:top-3">
             <span className="h-2 w-2 animate-pulse rounded-full bg-white" aria-hidden="true" /> En vivo
           </span>

@@ -212,6 +212,11 @@ const TvPage: React.FC = () => {
     next.delete('ver');
     setSearchParams(next);
   }, [searchParams, setSearchParams]);
+  /** Desde lo grabado (grilla u on demand) a la transmisión de YouTube que está al aire. */
+  const volverATransmision = useCallback(() => {
+    setVerGrabado(false);
+    if (searchParams.has('ver')) volverAlVivo();
+  }, [searchParams, volverAlVivo]);
   const volverAlVivoRef = useRef(volverAlVivo);
   volverAlVivoRef.current = volverAlVivo;
 
@@ -538,6 +543,24 @@ const TvPage: React.FC = () => {
   return (
     <div className="min-w-0 space-y-3 sm:space-y-4">
       {encabezado}
+
+      {vivosCanal.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-2">
+          <p className="flex min-w-0 items-center gap-2 text-sm font-medium text-red-900">
+            <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-red-600" aria-hidden="true" />
+            <span className="truncate">
+              {vivosCanal.length > 1 ? `${vivosCanal.length} transmisiones en vivo ahora` : `En vivo ahora: ${vivosCanal[0].titulo}`}
+            </span>
+          </p>
+          <button
+            type="button"
+            onClick={volverATransmision}
+            className="shrink-0 rounded-lg bg-red-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-red-700"
+          >
+            Ver el vivo
+          </button>
+        </div>
+      )}
 
       <div className="grid min-w-0 gap-3 sm:gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div
