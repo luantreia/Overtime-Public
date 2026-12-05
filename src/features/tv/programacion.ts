@@ -54,6 +54,8 @@ export interface CanalTv {
   ids: string[];
   /** Tiene canales de YouTube asociados: puede tener transmisiones en vivo. */
   conVivo?: boolean;
+  /** El canal fijo "En vivo": no programa grabados, sólo muestra lo que está al aire. */
+  soloVivo?: boolean;
 }
 
 /** Transmisión en vivo de YouTube que está al aire (GET /tv/vivo). */

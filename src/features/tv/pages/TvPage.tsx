@@ -158,6 +158,12 @@ const TvPage: React.FC = () => {
     if (!vivoData || Date.now() - vivoActualizado > 5 * 60_000) return [];
     return canal ? vivoData.canales.find((c) => c.slug === canal)?.vivos ?? [] : vivoData.vivos;
   }, [vivoData, vivoActualizado, canal]);
+  const vivosAlAire = useCallback(
+    (slug: string) =>
+      vivoData && Date.now() - vivoActualizado <= 5 * 60_000 ? vivoData.canales.find((c) => c.slug === slug)?.vivos.length ?? 0 : 0,
+    [vivoData, vivoActualizado],
+  );
+  const soloVivo = canalesAdmin.find((c) => c.slug === canal)?.soloVivo ?? false;
   const [verGrabado, setVerGrabado] = useState(false);
   const [senal, setSenal] = useState<string | null>(null);
   useEffect(() => setVerGrabado(false), [canal]);
@@ -173,13 +179,13 @@ const TvPage: React.FC = () => {
 
   // [valor del <select>, nombre, cantidad]. Con canales de Admin el valor es el slug.
   const canales = useMemo((): [string, string, number][] => {
-    if (canalesAdmin.length) return canalesAdmin.map((c) => [c.slug, c.nombre, c.ids.length]);
+    if (canalesAdmin.length) return canalesAdmin.map((c) => [c.slug, c.nombre, c.soloVivo ? vivosAlAire(c.slug) : c.ids.length]);
     const conteo = new Map<string, number>();
     items.forEach((v) => conteo.set(nombreCompetencia(v), (conteo.get(nombreCompetencia(v)) ?? 0) + 1));
     return Array.from(conteo.entries())
       .sort((a, b) => b[1] - a[1])
       .map(([nombre, n]): [string, string, number] => [nombre, nombre, n]);
-  }, [items, canalesAdmin]);
+  }, [items, canalesAdmin, vivosAlAire]);
 
   const { actual, emisiones } = useMemo(() => grilla(items, canal, ahora, 4, 10, canalesAdmin), [items, canal, ahora, canalesAdmin]);
   const vod = ver ? items.find((v) => v._id === ver) ?? null : null;
@@ -522,8 +528,28 @@ const TvPage: React.FC = () => {
           vivos={vivosCanal}
           senal={senal}
           onSenal={setSenal}
-          onVerGrabado={items.length > 0 ? () => setVerGrabado(true) : undefined}
+          onVerGrabado={items.length > 0 && !soloVivo ? () => setVerGrabado(true) : undefined}
         />
+      </div>
+    );
+  }
+
+  if (soloVivo) {
+    return (
+      <div className="min-w-0 space-y-3 sm:space-y-4">
+        {encabezado}
+        <div className="mx-auto max-w-md py-16 text-center text-slate-700">
+          <p className="mb-4">Ahora no hay nada transmitiéndose en vivo. Cuando empiece una transmisión, aparece acá sola.</p>
+          {items.length > 0 && (
+            <button
+              type="button"
+              onClick={() => cambiarCanal('')}
+              className="rounded-lg bg-brand-600 px-4 py-2 font-semibold text-white hover:bg-brand-700"
+            >
+              Ver los partidos grabados
+            </button>
+          )}
+        </div>
       </div>
     );
   }
