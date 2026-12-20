@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { EquipoCard, FilterBar, JoinCTA, EmptyState } from '../../../shared/components';
 import { EquipoService, type Equipo } from '../services/equipoService';
@@ -12,7 +12,9 @@ const Equipos: React.FC = () => {
   const [limit, setLimit] = useState(20);
 
   // Filtros
-  const [searchTerm, setSearchTerm] = useState('');
+  // ?q= viene del buscador de la home.
+  const [searchParams] = useSearchParams();
+  const [searchTerm, setSearchTerm] = useState(() => searchParams.get('q') ?? '');
   const [countryFilter, setCountryFilter] = useState('');
   const [showFilters, setShowFilters] = useState(false);
   const activeFiltersCount = countryFilter ? 1 : 0;

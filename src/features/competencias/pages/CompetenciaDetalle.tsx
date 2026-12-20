@@ -214,6 +214,14 @@ const CompetenciaDetalle: React.FC = () => {
     }
   }, [temporadas, activeTab, searchParams, updateParams]);
 
+  // En "Posiciones" no hacer elegir la fase a mano: tomar la primera que tiene tabla (liga o
+  // grupos), o la primera que haya. Sin esto el hincha veía un select vacío y "Seleccioná una fase".
+  useEffect(() => {
+    if (activeTab !== 'resultados' || selectedFase || fases.length === 0) return;
+    const conTabla = fases.find((f) => f.tipo === 'liga' || f.tipo === 'grupo') ?? fases[0];
+    if (conTabla?._id) updateParams({ fase: conTabla._id });
+  }, [activeTab, selectedFase, fases, updateParams]);
+
   // Effect to reset activeTab if 'resultados' is selected but competition is ranked
   useEffect(() => {
     if (isRanked && activeTab === 'resultados') {
@@ -278,7 +286,7 @@ const CompetenciaDetalle: React.FC = () => {
                     : 'border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-700'
                 } whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium`}
               >
-                Resultados
+                Posiciones
               </button>
             )}
             {isRanked && (

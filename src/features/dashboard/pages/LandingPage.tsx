@@ -317,6 +317,8 @@ const LandingPage: React.FC = () => {
   const [instalarAppAbierto, setInstalarAppAbierto] = useState(false);
   const [yaInstalada] = useState(esStandalone);
   const [busqueda, setBusqueda] = useState('');
+  // El buscador decía "jugador o equipo" pero sólo buscaba jugadores: un equipo daba 0 resultados.
+  const [buscarEn, setBuscarEn] = useState<'jugadores' | 'equipos'>('jugadores');
 
   const { data, isLoading } = useQuery({
     queryKey: ['home-tablero-v2'],
@@ -357,7 +359,7 @@ const LandingPage: React.FC = () => {
   const buscar = (e: React.FormEvent) => {
     e.preventDefault();
     const q = busqueda.trim();
-    navigate(q ? `/jugadores?q=${encodeURIComponent(q)}` : '/jugadores');
+    navigate(q ? `/${buscarEn}?q=${encodeURIComponent(q)}` : `/${buscarEn}`);
   };
 
   return (
@@ -423,14 +425,28 @@ const LandingPage: React.FC = () => {
         {/* Explorador */}
         <section aria-labelledby="home-explorar" className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
           <h2 id="home-explorar" className="mb-3 text-lg font-black tracking-tight text-slate-900">Buscá un jugador o equipo</h2>
+          <div role="radiogroup" aria-label="Qué buscar" className="mb-3 inline-flex rounded-lg bg-slate-100 p-1 text-sm font-semibold">
+            {([['jugadores', 'Jugadores'], ['equipos', 'Equipos']] as const).map(([valor, etiqueta]) => (
+              <button
+                key={valor}
+                type="button"
+                role="radio"
+                aria-checked={buscarEn === valor}
+                onClick={() => setBuscarEn(valor)}
+                className={`rounded-md px-3 py-1.5 ${buscarEn === valor ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
+              >
+                {etiqueta}
+              </button>
+            ))}
+          </div>
           <form onSubmit={buscar} className="flex gap-2" role="search">
-            <label htmlFor="home-busqueda" className="sr-only">Nombre del jugador</label>
+            <label htmlFor="home-busqueda" className="sr-only">{buscarEn === 'jugadores' ? 'Nombre del jugador' : 'Nombre del equipo'}</label>
             <input
               id="home-busqueda"
               type="search"
               value={busqueda}
               onChange={(e) => setBusqueda(e.target.value)}
-              placeholder="Nombre del jugador…"
+              placeholder={buscarEn === 'jugadores' ? 'Nombre del jugador…' : 'Nombre del equipo…'}
               className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
             />
             <button type="submit" className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-bold text-white hover:bg-slate-800">Buscar</button>
