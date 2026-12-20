@@ -1,10 +1,11 @@
 import type { KeyboardEvent, ReactNode } from 'react';
+import type { CompetenciaEstadoVariante } from '../../utils/competenciaEstado';
 import type { Competencia } from '../../../features/competencias/services/competenciaService';
 import { formatDate } from '../../../utils/formatDate';
 
 export interface CompetenciaCardProps {
   competencia: Competencia;
-  variante?: 'proximamente' | 'en_curso' | 'finalizada';
+  variante?: CompetenciaEstadoVariante;
   actions?: ReactNode;
   onClick?: () => void;
 }
@@ -13,12 +14,14 @@ const badgeStyles = {
   proximamente: { label: 'Próxima', className: 'bg-sky-100 text-sky-700' },
   en_curso: { label: 'En curso', className: 'bg-emerald-100 text-emerald-700' },
   finalizada: { label: 'Finalizada', className: 'bg-slate-100 text-slate-500' },
+  cancelada: { label: 'Cancelada', className: 'bg-red-50 text-red-700' },
 } as const;
 
 const statusDot = {
   proximamente: 'bg-sky-400',
   en_curso: 'bg-emerald-400 animate-pulse',
   finalizada: 'bg-slate-300',
+  cancelada: 'bg-red-300',
 } as const;
 
 const CompetenciaCard = ({ competencia, variante = 'proximamente', actions, onClick }: CompetenciaCardProps) => {

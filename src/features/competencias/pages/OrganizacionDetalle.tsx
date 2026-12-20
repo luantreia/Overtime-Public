@@ -66,7 +66,7 @@ const OrganizacionDetalle: React.FC = () => {
   // Solo pedimos partidos de competencias activas o próximas: acotamos la cantidad de
   // requests en paralelo y evitamos traer historial de competencias finalizadas hace tiempo.
   const competenciasActivas = useMemo(
-    () => competenciasOrg.filter(c => mapEstadoVariante(c.estado) !== 'finalizada'),
+    () => competenciasOrg.filter(c => { const v = mapEstadoVariante(c.estado); return v === 'en_curso' || v === 'proximamente'; }),
     [competenciasOrg]
   );
 

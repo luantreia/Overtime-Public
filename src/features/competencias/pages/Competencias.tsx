@@ -18,6 +18,7 @@ const ESTADO_FILTROS: { value: CompetenciaEstadoVariante | ''; label: string }[]
   { value: 'en_curso', label: 'En curso' },
   { value: 'proximamente', label: 'Próximas' },
   { value: 'finalizada', label: 'Finalizadas' },
+  { value: 'cancelada', label: 'Canceladas' },
 ];
 
 const Competencias: React.FC = () => {

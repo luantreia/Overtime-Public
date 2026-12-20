@@ -5,14 +5,8 @@ import { TrophyIcon } from '@heroicons/react/24/outline';
 import { usePageTitle } from '../../../shared/hooks/usePageTitle';
 import { CompetenciaCard } from '../../../shared/components';
 import { CompetenciaService, type Competencia } from '../../competencias/services/competenciaService';
+import { mapEstadoVariante } from '../../../shared/utils/competenciaEstado';
 
-const mapEstadoVariante = (estado: any): 'proximamente' | 'en_curso' | 'finalizada' => {
-  if (!estado) return 'proximamente';
-  const s = String(estado).toLowerCase().trim();
-  if (s.includes('en_curso') || s.includes('en curso') || s.includes('activa')) return 'en_curso';
-  if (s.includes('finalizada') || s.includes('finalizado') || s.includes('terminada')) return 'finalizada';
-  return 'proximamente';
-};
 
 export default function CompetenciasLoDPage() {
   usePageTitle('Competencias LoD');
