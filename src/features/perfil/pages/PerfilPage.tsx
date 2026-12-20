@@ -8,6 +8,7 @@ import SolicitudModal from '../../../shared/components/SolicitudModal/SolicitudM
 import { SolicitudEdicionTipo } from '../../../shared/types/solicitudesEdicion';
 import { actualizarUsuario, cambiarPassword } from '../services/usuarioService';
 import { getSolicitudesEdicion } from '../../solicitudes/services/solicitudesEdicionService';
+import { ORGANIZACIONES_URL } from '../../../shared/utils/appsUrls';
 import { JugadorService, Jugador } from '../../jugadores/services/jugadorService';
 
 const PerfilPage = () => {
@@ -86,7 +87,17 @@ const PerfilPage = () => {
     enabled: !!user,
   });
 
-  const openSolicitud = (tipo: SolicitudEdicionTipo, datos?: Record<string, any>) => {
+  // Organizaciones aprobadas: se administran en otra app, así que hay que decirle a dónde ir.
+  const { data: orgsAprobadas } = useQuery({
+    queryKey: ['mis-organizaciones-aprobadas'],
+    queryFn: async () => {
+      const res = await getSolicitudesEdicion({ tipo: 'usuario-crear-organizacion', estado: 'aceptado', creadoPor: user!.id });
+      return (res.solicitudes ?? []).map((s) => String(s.datosPropuestos?.nombre ?? '')).filter(Boolean);
+    },
+    enabled: !!user,
+  });
+
+  const openSolicitud =(tipo: SolicitudEdicionTipo, datos?: Record<string, any>) => {
     setPrefillTipo(tipo);
     setPrefillDatos(datos || {});
     setIsSolicitudOpen(true);
@@ -99,7 +110,11 @@ const PerfilPage = () => {
   };
 
   const handleSolicitudSuccess = () => {
-    addToast({ type: 'success', title: 'Solicitud enviada', message: 'Será revisada por un administrador.' });
+    addToast(
+      prefillTipo === 'usuario-crear-organizacion'
+        ? { type: 'success', title: 'Pedido enviado', message: 'Cuando la aprobemos te avisamos acá en tu perfil, con el link al panel donde vas a armar tus torneos.' }
+        : { type: 'success', title: 'Solicitud enviada', message: 'Será revisada por un administrador.' },
+    );
     handleCloseSolicitud();
   };
 
@@ -415,6 +430,25 @@ const PerfilPage = () => {
             </div>
           )}
         </div>
+
+        {!!orgsAprobadas?.length && (
+          <div role="status" className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6">
+            <p className="font-bold text-emerald-900">
+              {orgsAprobadas.length === 1
+                ? `Tu organización ${orgsAprobadas[0]} ya está lista`
+                : `Tus organizaciones ya están listas: ${orgsAprobadas.join(', ')}`}
+            </p>
+            <p className="mt-1 text-sm text-emerald-800">
+              Los torneos se arman en el panel de organizaciones. Entrá con el mismo usuario y contraseña.
+            </p>
+            <a
+              href={ORGANIZACIONES_URL}
+              className="mt-4 inline-flex rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2"
+            >
+              Ir al panel de organizaciones
+            </a>
+          </div>
+        )}
 
         {/* Solicitudes pendientes */}
         <Link

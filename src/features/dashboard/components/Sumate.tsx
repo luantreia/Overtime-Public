@@ -1,15 +1,11 @@
 import { Link } from 'react-router-dom';
+import { DT_URL, ORGANIZACIONES_URL } from '../../../shared/utils/appsUrls';
 
 /**
  * Puerta de entrada al resto del ecosistema. Public es lo primero que ve cualquiera, pero
  * jugar, dirigir y organizar viven en otras apps: sin este bloque, nadie de afuera se entera
  * de que existen (hallazgo principal de la recorrida de UX, dic-2026).
- *
- * Las URLs salen del entorno con el dominio de producción como respaldo, igual que hace
- * Organizaciones con el link a Partido.
  */
-const DT_URL = (process.env.REACT_APP_DT_URL || 'https://overtime-dt.vercel.app').replace(/\/$/, '');
-const ORGANIZACIONES_URL = (process.env.REACT_APP_ORGANIZACIONES_URL || 'https://overtime-organizaciones.vercel.app').replace(/\/$/, '');
 
 const tarjeta = 'flex flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm';
 const boton =
