@@ -7,6 +7,7 @@ import { CompetenciaService, type Competencia } from '../../competencias/service
 import { RankedService, type LeaderboardItem } from '../../competencias/services/rankedService';
 import { useEquiposSeguidos } from '../../../shared/hooks/useEquiposSeguidos';
 import InstalarAppModal from '../../../shared/components/InstalarAppModal/InstalarAppModal';
+import Sumate from '../components/Sumate';
 
 /**
  * Home como tablero de acción: qué se juega ahora, dónde sumarse y quién lidera,
@@ -416,6 +417,8 @@ const LandingPage: React.FC = () => {
             <TopRanking />
           </div>
         </div>
+
+        <Sumate />
 
         {/* Explorador */}
         <section aria-labelledby="home-explorar" className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
