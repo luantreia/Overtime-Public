@@ -5,7 +5,7 @@ import { useAuth } from '../providers/AuthContext';
 
 const LOD_LINKS = [
   { to: '/lod', label: '¿Qué es LoD?' },
-  { to: '/plaza', label: 'La Plaza' },
+  { to: '/plaza', label: 'La Plaza (partidos en tu zona)' },
   { to: '/ranking', label: 'Ranking Global' },
   { to: '/lod/competencias', label: 'Competencias LoD' },
 ];
@@ -118,7 +118,8 @@ const Navbar: React.FC = () => {
                 isLoDActive ? 'bg-brand-100 text-brand-700' : 'hover:bg-slate-100'
               }`}
             >
-              LoD
+              {/* "LoD" solo no le dice nada a quien llega: es el circuito ranked. */}
+              Ranked (LoD)
               <ChevronDownIcon className={`h-3.5 w-3.5 transition-transform duration-150 ${isLoDOpen ? 'rotate-180' : ''}`} />
             </button>
             {isLoDOpen && (
@@ -263,7 +264,7 @@ const Navbar: React.FC = () => {
                         isLoDActive ? 'bg-brand-100 text-brand-700' : 'hover:bg-slate-100'
                       }`}
                     >
-                      <span>LoD</span>
+                      <span>Ranked (LoD)</span>
                       <ChevronDownIcon className={`h-3.5 w-3.5 transition-transform duration-150 ${isMobileLoDOpen ? 'rotate-180' : ''}`} />
                     </button>
                     {isMobileLoDOpen && (

@@ -153,7 +153,8 @@ const RegisterPage: React.FC = () => {
             disabled={loading}
             type="submit"
           >
-            {loading ? 'Enviando solicitud…' : 'Enviar solicitud de registro'}
+            {/* La cuenta se crea al instante: "solicitud" hacía pensar que había que esperar aprobación. */}
+            {loading ? 'Creando cuenta…' : 'Crear cuenta'}
           </button>
         </form>
 

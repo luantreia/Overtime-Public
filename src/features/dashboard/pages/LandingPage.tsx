@@ -199,7 +199,7 @@ const TopRanking = () => {
   return (
     <section aria-labelledby="home-ranking">
       <div className="mb-4 flex items-end justify-between gap-4">
-        <h2 id="home-ranking" className="text-lg font-black tracking-tight text-slate-900 sm:text-xl">Top Ranking ELO</h2>
+        <h2 id="home-ranking" className="text-lg font-black tracking-tight text-slate-900 sm:text-xl">Mejores del ranking</h2>
         <div role="group" aria-label="Modalidad" className="flex rounded-lg bg-slate-100 p-0.5 text-xs font-bold">
           {MODALIDADES.map((m) => (
             <button
