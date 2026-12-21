@@ -1,4 +1,5 @@
 import { fetchWithAuth } from '../../../utils/apiClient';
+import type { JugadorGenero } from '../../../shared/types/modelos.generado';
 
 export interface Jugador {
   _id?: string;
@@ -6,7 +7,7 @@ export interface Jugador {
   nombre: string;
   alias?: string;
   fechaNacimiento: string | Date;
-  genero?: 'masculino' | 'femenino' | 'otro';
+  genero?: JugadorGenero;
   foto?: string;
   nacionalidad?: string;
   creadoPor?: string;

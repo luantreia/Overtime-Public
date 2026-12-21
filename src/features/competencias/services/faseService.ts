@@ -1,10 +1,11 @@
 import { fetchWithAuth } from '../../../utils/apiClient';
+import type { FaseEstado, FaseTipo } from '../../../shared/types/modelos.generado';
 
 export interface Fase {
   _id: string;
   nombre: string;
-  tipo?: string;
-  estado?: string;
+  tipo?: FaseTipo;
+  estado?: FaseEstado;
   temporada?: string;
 }
 

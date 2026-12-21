@@ -1,3 +1,5 @@
+import type { SetPartidoEstadoSet, SetPartidoGanadorSet } from '../shared/types/modelos.generado';
+
 export * from './solicitudesEdicion';
 
 export type RolUsuario = 'admin' | 'manager' | 'staff' | 'lector';
@@ -63,8 +65,8 @@ export interface SolicitudJugador {
 export interface SetPartido {
     _id: string;
     numeroSet: number;
-    estadoSet: string;
-    ganadorSet: string;
+    estadoSet: SetPartidoEstadoSet;
+    ganadorSet: SetPartidoGanadorSet;
     marcadorLocal?: number;
     marcadorVisitante?: number;
 }

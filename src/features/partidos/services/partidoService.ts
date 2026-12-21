@@ -6,7 +6,12 @@ import { fetchWithAuth } from '../../../utils/apiClient';
  * El filtro `?estado=` va directo a la query de Mongo, así que un valor inventado
  * devuelve 0 resultados en silencio en vez de fallar.
  */
-import type { PartidoEstado } from '../../../shared/types/modelos.generado';
+import type {
+  PartidoEstado,
+  PartidoEtapa,
+  PartidoModoEstadisticas,
+  PartidoModoVisualizacion,
+} from '../../../shared/types/modelos.generado';
 
 export type { PartidoEstado };
 
@@ -34,7 +39,7 @@ export interface Partido {
     nombre: string;
   };
   faseId?: string;
-  etapa?: 'treintaidosavos' | 'dieciseisavos' | 'octavos' | 'cuartos' | 'semifinal' | 'final' | 'tercer_puesto' | 'repechaje' | 'otro';
+  etapa?: PartidoEtapa;
   fase?: {
     _id: string;
     nombre: string;
@@ -59,8 +64,8 @@ export interface Partido {
   videoUrl?: string;
   marcadorLocal?: number;
   marcadorVisitante?: number;
-  modoEstadisticas?: any;
-  modoVisualizacion?: any;
+  modoEstadisticas?: PartidoModoEstadisticas;
+  modoVisualizacion?: PartidoModoVisualizacion;
   sets?: any[];
   [key: string]: any;
 }

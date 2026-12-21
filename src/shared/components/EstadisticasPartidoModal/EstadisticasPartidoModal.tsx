@@ -15,6 +15,7 @@ import type {
   ResumenEstadisticasAutomaticas,
   ResumenEstadisticasManual,
   ModoEstadisticas,
+  ModoVisualizacion,
   EstadisticasGeneralesData,
   EstadisticasEquiposData,
   EstadisticasJugadoresData,
@@ -29,7 +30,7 @@ interface EstadisticasPartidoModalProps {
   partido?: {
     _id: string;
     modoEstadisticas?: ModoEstadisticas;
-    modoVisualizacion?: ModoEstadisticas;
+    modoVisualizacion?: ModoVisualizacion;
   };
 }
 

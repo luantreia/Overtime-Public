@@ -1,6 +1,8 @@
 // types.ts - Tipos compartidos para estadísticas de partidos
 
 export type ModoEstadisticas = 'automatico' | 'manual';
+/** Modo de visualización del partido: el schema suma 'mixto' (ver modelos.generado). */
+export type { PartidoModoVisualizacion as ModoVisualizacion } from '../../types/modelos.generado';
 
 export interface EstadisticaManualJugador {
   _id?: string;

@@ -1,11 +1,12 @@
 import { fetchWithAuth } from '../../../utils/apiClient';
+import type { TemporadaEstado } from '../../../shared/types/modelos.generado';
 
 export interface Temporada {
   _id: string;
   nombre: string;
   fechaInicio?: string;
   fechaFin?: string;
-  estado?: string;
+  estado?: TemporadaEstado;
   competencia?: string;
   ganador?: {
     _id: string;

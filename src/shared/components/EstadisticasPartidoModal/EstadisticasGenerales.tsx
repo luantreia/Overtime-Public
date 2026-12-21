@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type {
   ModoEstadisticas,
+  ModoVisualizacion,
   EstadisticasGeneralesData,
 } from './types';
 import { MensajeSinDatos } from './MensajeSinDatos';
@@ -13,7 +14,7 @@ export const renderEstadisticasGenerales = (
   estadisticas: EstadisticasGeneralesData,
   _partido: unknown,
   modoEstadisticasUI: ModoEstadisticas = 'automatico',
-  modoVisualizacionUI: ModoEstadisticas = 'automatico',
+  modoVisualizacionUI: ModoVisualizacion = 'automatico',
 ): ReactNode => {
   void modoVisualizacionUI;
 

@@ -1,5 +1,10 @@
 import { fetchWithAuth } from '../../../utils/apiClient';
-import type { CompetenciaEstado } from '../../../shared/types/modelos.generado';
+import type {
+  CompetenciaCategoria,
+  CompetenciaEstado,
+  CompetenciaModalidad,
+  CompetenciaTipo,
+} from '../../../shared/types/modelos.generado';
 
 export interface Competencia {
   id: string;
@@ -8,6 +13,9 @@ export interface Competencia {
   fechaInicio?: string;
   fechaFin?: string;
   estado?: CompetenciaEstado;
+  tipo?: CompetenciaTipo;
+  modalidad?: CompetenciaModalidad;
+  categoria?: CompetenciaCategoria;
   imagen?: string;
   equipos?: number;
   organizacion?: { _id?: string; id?: string; nombre: string; logo?: string };
