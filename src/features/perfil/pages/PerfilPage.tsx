@@ -54,7 +54,6 @@ const PerfilPage = () => {
     setJugadorForm({
       nombre: miJugador.nombre ?? '',
       alias: miJugador.alias ?? '',
-      fechaNacimiento: miJugador.fechaNacimiento ? String(miJugador.fechaNacimiento).slice(0, 10) : '',
       genero: miJugador.genero,
       foto: miJugador.foto ?? '',
       nacionalidad: miJugador.nacionalidad ?? '',
@@ -350,15 +349,6 @@ const PerfilPage = () => {
                       className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
                       value={jugadorForm.alias ?? ''}
                       onChange={(e) => setJugadorForm((f) => ({ ...f, alias: e.target.value }))}
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="perfilpage-fecha-de-nacimiento" className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Fecha de nacimiento</label>
-                    <input id="perfilpage-fecha-de-nacimiento"
-                      type="date"
-                      className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
-                      value={typeof jugadorForm.fechaNacimiento === 'string' ? jugadorForm.fechaNacimiento : ''}
-                      onChange={(e) => setJugadorForm((f) => ({ ...f, fechaNacimiento: e.target.value }))}
                     />
                   </div>
                   <div>

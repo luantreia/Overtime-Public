@@ -6,13 +6,11 @@ export interface Jugador {
   id?: string;
   nombre: string;
   alias?: string;
-  fechaNacimiento: string | Date;
   genero?: JugadorGenero;
   foto?: string;
   nacionalidad?: string;
   creadoPor?: string;
   administradores?: string[];
-  edad?: number;
   createdAt?: string;
   updatedAt?: string;
   [key: string]: any;
