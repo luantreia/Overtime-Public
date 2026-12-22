@@ -10,10 +10,20 @@ export interface Sede {
     lng: number;
   };
   canchas?: string[];
+  /** Dueño: una organización O un equipo (o ninguno). */
   organizacion?: {
     _id: string;
     nombre: string;
-  } | string;
+    logo?: string;
+  } | string | null;
+  equipo?: { _id: string; nombre: string; escudo?: string } | string | null;
+  /** Con quién comparte el dueño la sede y para qué. */
+  compartidaCon?: {
+    tipo: 'equipo' | 'organizacion';
+    equipo?: { _id: string; nombre: string; escudo?: string } | null;
+    organizacion?: { _id: string; nombre: string; logo?: string } | null;
+    usos: ('local' | 'jornadas' | 'eventos' | 'actividades')[];
+  }[];
 }
 
 export class SedeService {

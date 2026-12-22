@@ -16,8 +16,8 @@ import { fetchWithAuth } from '../../../utils/apiClient';
  * Secciones: organización y equipos de la sede, Overtime TV en esta cancha (próximamente),
  * próximos partidos, últimos partidos, actividades recurrentes, actividades y eventos.
  *
- * Nota: hoy GET /actividades y /actividades-recurrentes piden sesión; para un visitante anónimo
- * esos paneles muestran "Iniciá sesión…" hasta que el backend los exponga públicamente.
+ * Las actividades salen de GET /actividades/publicas y /actividades-recurrentes/publicas: sin
+ * sesión, sólo las marcadas como públicas.
  */
 
 type Actividad = {
@@ -120,13 +120,13 @@ const SedeDetalle: React.FC = () => {
   const desde = useMemo(() => new Date(Date.now() - 86400000).toISOString(), []);
   const actividadesQ = useQuery({
     queryKey: ['actividades-sede', id],
-    queryFn: () => fetchWithAuth<Actividad[]>(`/actividades?sede=${id}&desde=${encodeURIComponent(desde)}`),
+    queryFn: () => fetchWithAuth<Actividad[]>(`/actividades/publicas?sede=${id}&desde=${encodeURIComponent(desde)}`),
     enabled: !!id,
     retry: false,
   });
   const recurrentesQ = useQuery({
     queryKey: ['actividades-recurrentes-sede', id],
-    queryFn: () => fetchWithAuth<ActividadRecurrente[]>(`/actividades-recurrentes?sede=${id}`),
+    queryFn: () => fetchWithAuth<ActividadRecurrente[]>(`/actividades-recurrentes/publicas?sede=${id}`),
     enabled: !!id,
     retry: false,
   });
@@ -139,21 +139,6 @@ const SedeDetalle: React.FC = () => {
     .filter((p) => p.estado === 'finalizado')
     .sort((a, b) => fechaHoraValue(b) - fechaHoraValue(a))
     .slice(0, 20);
-
-  // "Equipos de la sede": no hay relación directa en el modelo; se infieren como los que más juegan
-  // de LOCAL en esta sede (al menos 2 partidos).
-  const equiposSede = useMemo(() => {
-    const cuenta = new Map<string, { id: string; nombre: string; escudo?: string; n: number }>();
-    for (const p of lista) {
-      const e = p.equipoLocal as { _id?: string; id?: string; nombre?: string; escudo?: string } | undefined;
-      const eid = e?._id || e?.id;
-      if (!eid || !e?.nombre) continue;
-      const prev = cuenta.get(eid) ?? { id: eid, nombre: e.nombre, escudo: e.escudo, n: 0 };
-      prev.n += 1;
-      cuenta.set(eid, prev);
-    }
-    return [...cuenta.values()].filter((e) => e.n >= 2).sort((a, b) => b.n - a.n).slice(0, 8);
-  }, [lista]);
 
   const publicas = <T extends { visibilidadPublica?: boolean }>(xs?: T[]) => (xs ?? []).filter((x) => x.visibilidadPublica !== false);
   const actividades = publicas(actividadesQ.data);
@@ -180,7 +165,10 @@ const SedeDetalle: React.FC = () => {
     );
   }
 
-  const organizacion = typeof sede.organizacion === 'object' ? sede.organizacion : undefined;
+  const organizacion = sede.organizacion && typeof sede.organizacion === 'object' ? sede.organizacion : undefined;
+  const equipoDuenio = sede.equipo && typeof sede.equipo === 'object' ? sede.equipo : undefined;
+  const compartida = sede.compartidaCon ?? [];
+  const ETIQUETA_USO: Record<string, string> = { local: 'Local', jornadas: 'Jornadas', eventos: 'Eventos', actividades: 'Actividades' };
   const hayMapa = sede.coordenadas?.lat != null && sede.coordenadas?.lng != null;
 
   // ── Contenido de cada panel (se reusa en escritorio y en las pestañas del celular) ──
@@ -202,7 +190,7 @@ const SedeDetalle: React.FC = () => {
   const panelRecurrentes = (
     <Panel titulo="Actividades recurrentes">
       {recurrentesQ.isLoading ? <Vacio texto="Cargando…" /> : sinSesion(recurrentesQ) ? (
-        <Vacio texto="Iniciá sesión para ver las actividades de la sede." />
+        <Vacio texto="No pudimos cargar las actividades. Probá de nuevo en un rato." />
       ) : recurrentes.length === 0 ? <Vacio texto="No hay actividades fijas cargadas." /> : (
         <ul className="space-y-1">
           {recurrentes.map((r) => (
@@ -236,7 +224,7 @@ const SedeDetalle: React.FC = () => {
       }
     >
       {actividadesQ.isLoading ? <Vacio texto="Cargando…" /> : sinSesion(actividadesQ) ? (
-        <Vacio texto="Iniciá sesión para ver las actividades de la sede." />
+        <Vacio texto="No pudimos cargar las actividades. Probá de nuevo en un rato." />
       ) : actividadesFiltradas.length === 0 ? (
         <Vacio texto={filtroAct === 'eventos' ? 'No hay eventos próximos.' : 'No hay actividades próximas.'} />
       ) : (
@@ -263,30 +251,44 @@ const SedeDetalle: React.FC = () => {
         <div className="space-y-2 px-1">
           {organizacion && (
             <p className="text-sm text-slate-700">
-              Organización:{' '}
+              Sede de{' '}
               <Link to={`/organizaciones/${organizacion._id}`} className="font-semibold text-brand-600 hover:underline">
                 {organizacion.nombre}
               </Link>
             </p>
           )}
-          {equiposSede.length > 0 && (
+          {equipoDuenio && (
+            <p className="text-sm text-slate-700">
+              Sede de{' '}
+              <Link to={`/equipos/${equipoDuenio._id}`} className="font-semibold text-brand-600 hover:underline">
+                {equipoDuenio.nombre}
+              </Link>
+            </p>
+          )}
+          {/* Con quién la comparte el dueño (dato real). Si no hay, se infiere de los partidos. */}
+          {compartida.length > 0 && (
             <div>
-              <p className="mb-1 text-2xs font-semibold uppercase tracking-wide text-muted">Equipos que juegan acá</p>
-              <div className="flex flex-wrap gap-1.5">
-                {equiposSede.map((e) => (
-                  <Link key={e.id} to={`/equipos/${e.id}`} className="flex items-center gap-1.5 rounded-full border border-slate-200 py-0.5 pl-0.5 pr-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50">
-                    {e.escudo ? (
-                      <img src={e.escudo} alt="" className="h-5 w-5 rounded-full object-cover" />
-                    ) : (
-                      <span className="flex h-5 w-5 items-center justify-center rounded-full bg-slate-100 text-2xs font-black" aria-hidden="true">{e.nombre.charAt(0)}</span>
-                    )}
-                    {e.nombre}
-                  </Link>
-                ))}
-              </div>
+              <p className="mb-1 text-2xs font-semibold uppercase tracking-wide text-muted">La comparte con</p>
+              <ul className="space-y-1">
+                {compartida.map((c) => {
+                  const ref = c.tipo === 'equipo' ? c.equipo : c.organizacion;
+                  if (!ref) return null;
+                  return (
+                    <li key={`${c.tipo}-${ref._id}`} className="flex items-center justify-between gap-2 text-sm">
+                      <Link to={c.tipo === 'equipo' ? `/equipos/${ref._id}` : `/organizaciones/${ref._id}`} className="min-w-0 truncate font-medium text-slate-800 hover:text-brand-600">
+                        {ref.nombre}
+                      </Link>
+                      <span className="shrink-0 text-2xs text-muted">{c.usos.map((u) => ETIQUETA_USO[u] ?? u).join(' · ')}</span>
+                    </li>
+                  );
+                })}
+              </ul>
             </div>
           )}
-          {!organizacion && equiposSede.length === 0 && <p className="text-sm text-muted">Esta sede todavía no tiene organización ni equipos asociados.</p>}
+          {/* Sólo vínculos reales (dueño y compartida con). No se infieren equipos de los partidos. */}
+          {!organizacion && !equipoDuenio && compartida.length === 0 && (
+            <p className="text-sm text-muted">Esta sede todavía no tiene dueño ni equipos vinculados.</p>
+          )}
         </div>
         {hayMapa && (
           <div className="min-h-[8rem] flex-1 overflow-hidden rounded-lg">
