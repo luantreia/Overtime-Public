@@ -2,6 +2,15 @@
 const ACCESS_TOKEN_KEY = 'overtime_token';
 const API_BASE_URL = process.env.REACT_APP_API_URL || 'https://overtime-ddyl.onrender.com/api';
 
+/**
+ * Agrega el código de soporte al mensaje de error: los primeros 8 caracteres del X-Request-Id
+ * del backend. Quien reporta un problema lo pasa, y se busca en los logs por ese prefijo.
+ */
+const conCodigoSoporte = (mensaje: string, respuesta: Response): string => {
+  const id = respuesta.headers.get('X-Request-Id');
+  return id ? `${mensaje} (código: ${id.slice(0, 8)})` : mensaje;
+};
+
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH';
 
 async function request<T>(
@@ -38,7 +47,7 @@ async function request<T>(
         if (txt) message = txt;
       }
     } catch {}
-    throw new Error(message);
+    throw new Error(conCodigoSoporte(message, res));
   }
 
   return res.status === 204 ? (undefined as unknown as T) : res.json();
