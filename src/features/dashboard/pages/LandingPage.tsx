@@ -251,6 +251,9 @@ const useTv = () => {
 
 /** Fondo de TV en celular: lo que está al aire, sin sonido. Con "reducir movimiento" o ahorro de datos, sólo la miniatura. */
 const FondoTv = ({ videoId, segundo }: { videoId?: string; segundo: number }) => {
+  // El segundo de arranque se fija al cambiar de video: si siguiera a cada render, el iframe se recargaría.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const inicio = React.useMemo(() => segundo, [videoId]);
   if (!videoId) return null;
   const miniatura = `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
   return (
@@ -260,7 +263,7 @@ const FondoTv = ({ videoId, segundo }: { videoId?: string; segundo: number }) =>
         <iframe
           title="Overtime TV de fondo"
           tabIndex={-1}
-          src={`https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&mute=1&controls=0&playsinline=1&modestbranding=1&rel=0&start=${Math.max(0, Math.floor(segundo))}`}
+          src={`https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&mute=1&controls=0&playsinline=1&modestbranding=1&rel=0&start=${Math.max(0, Math.floor(inicio))}`}
           allow="autoplay; encrypted-media"
           className="pointer-events-none absolute left-1/2 top-1/2 h-[180%] w-[320%] -translate-x-1/2 -translate-y-1/2"
         />
@@ -275,11 +278,12 @@ const TvDetalle = ({ tv }: { tv: ReturnType<typeof useTv> }) => {
   if (isLoading) return <Cargando />;
   if (!catalogo || catalogo.items.length === 0) return <Vacio texto="Todavía no hay videos en Overtime TV." />;
   const v = actual?.video;
+  const canalVivo = catalogo.canales.find((c) => c.soloVivo);
   const vivosPorCanal = (slug: string) => vivo?.canales?.find((c) => c.slug === slug)?.vivos.length ?? 0;
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       {vivoAhora ? (
-        <Link to="/tv?canal=en-vivo" className="relative z-10 block rounded-xl bg-red-600 p-3 ring-2 ring-white/30 hover:bg-red-500">
+        <Link to={canalVivo ? `/tv?canal=${encodeURIComponent(canalVivo.slug)}` : '/tv'} className="relative z-10 block rounded-xl bg-red-600 p-3 ring-2 ring-white/30 hover:bg-red-500">
           <span className="flex items-center gap-1.5 text-2xs font-black uppercase tracking-wider">
             <span className="h-2 w-2 animate-pulse rounded-full bg-white" aria-hidden="true" /> En vivo ahora
           </span>
