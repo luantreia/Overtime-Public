@@ -117,8 +117,37 @@ const miniatura = (v: VideoTv) => `https://i.ytimg.com/vi/${v.partes?.[0]?.video
 const minutos = (s: number) => `${Math.max(1, Math.round(s / 60))} min`;
 
 /** Tarjeta de video: miniatura 16:9, título, competencia y duración; barra de progreso si se empezó a ver. */
-const TarjetaVideo: React.FC<{ video: VideoTv; progreso?: number; onVer: () => void; copia?: boolean }> = ({ video, progreso, onVer, copia }) => (
-  <li className="w-40 shrink-0 sm:w-64" aria-hidden={copia || undefined}>
+const TarjetaVideo: React.FC<{
+  video: VideoTv;
+  progreso?: number;
+  onVer: () => void;
+  copia?: boolean;
+  /** En la grilla de "Ver todo": ocupa el ancho de su celda en vez de un ancho fijo. */
+  enGrilla?: boolean;
+  /** "Seguí viendo": muestra una ✕ para sacarlo de la fila. */
+  onQuitar?: () => void;
+  /** "Seguí viendo": tarjeta ancha con los detalles del partido a la derecha de la miniatura. */
+  detallada?: boolean;
+}> = ({ video, progreso, onVer, copia, enGrilla, onQuitar, detallada }) =>
+  detallada && !enGrilla ? (
+    <TarjetaDetallada video={video} progreso={progreso} onVer={onVer} copia={copia} onQuitar={onQuitar} />
+  ) : (
+  <li className={`relative ${enGrilla ? 'min-w-0' : 'w-40 shrink-0 sm:w-64'}`} aria-hidden={copia || undefined}>
+    {onQuitar && (
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          onQuitar();
+        }}
+        tabIndex={copia ? -1 : undefined}
+        aria-label={`Sacar ${titulo(video)} de Seguí viendo`}
+        title="Sacar de Seguí viendo"
+        className="absolute right-1.5 top-1.5 z-10 flex h-7 w-7 items-center justify-center rounded-full bg-black/75 text-sm text-white ring-1 ring-white/20 hover:bg-black"
+      >
+        ✕
+      </button>
+    )}
     <button
       type="button"
       onClick={onVer}
@@ -143,13 +172,97 @@ const TarjetaVideo: React.FC<{ video: VideoTv; progreso?: number; onVer: () => v
   </li>
 );
 
-/** Fila horizontal deslizable, con flechas en escritorio. */
-const FilaCatalogo: React.FC<{ titulo: string; videos: VideoTv[]; progreso?: (v: VideoTv) => number | undefined; onVer: (id: string) => void }> = ({
-  titulo: tituloFila,
-  videos,
+/**
+ * Tarjeta ancha de "Seguí viendo": miniatura a la izquierda y, a la derecha, los equipos con sus
+ * escudos, competencia y fase, fecha, cuánto falta y "Continuar". Sin resultado (no spoilear).
+ */
+const TarjetaDetallada: React.FC<{ video: VideoTv; progreso?: number; onVer: () => void; copia?: boolean; onQuitar?: () => void }> = ({
+  video,
   progreso,
   onVer,
+  copia,
+  onQuitar,
 }) => {
+  const restanMin = progreso !== undefined ? Math.max(1, Math.round((video.duracion * (1 - Math.min(1, progreso))) / 60)) : null;
+  const equipos = esPartido(video)
+    ? [
+        { e: video.equipoLocal, f: 'Local' },
+        { e: video.equipoVisitante, f: 'Visitante' },
+      ]
+    : [];
+  return (
+    <li className="relative w-72 shrink-0 sm:w-[26rem]" aria-hidden={copia || undefined}>
+      <button
+        type="button"
+        onClick={onVer}
+        tabIndex={copia ? -1 : undefined}
+        aria-label={`Seguir viendo ${titulo(video)}`}
+        className="group flex w-full gap-3 rounded-xl bg-white/5 p-2 text-left ring-1 ring-white/10 transition hover:bg-white/10 hover:ring-white/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
+      >
+        <span className="relative w-28 shrink-0 self-start overflow-hidden rounded-lg bg-slate-800 sm:w-44">
+          <img src={miniatura(video)} alt="" loading="lazy" draggable={false} className="aspect-video w-full object-cover" />
+          <span className="absolute inset-0 flex items-center justify-center bg-black/30 opacity-0 transition group-hover:opacity-100" aria-hidden="true">
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-slate-950">▶</span>
+          </span>
+          {progreso !== undefined && (
+            <span className="absolute inset-x-0 bottom-0 h-1 bg-white/20">
+              <span className="block h-full bg-red-600" style={{ width: `${Math.min(100, Math.max(4, progreso * 100))}%` }} />
+            </span>
+          )}
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col gap-1 pr-6">
+          {equipos.length > 0 ? (
+            equipos.map(({ e, f }) => (
+              <span key={f} className="flex min-w-0 items-center gap-1.5">
+                {e?.escudo ? (
+                  <img src={e.escudo} alt="" className="h-4 w-4 shrink-0 rounded-full bg-white object-contain" loading="lazy" />
+                ) : (
+                  <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-slate-700 text-2xs font-bold" aria-hidden="true">
+                    {(e?.nombre ?? f).charAt(0)}
+                  </span>
+                )}
+                <span className="truncate text-xs font-semibold text-white sm:text-sm">{e?.nombre ?? f}</span>
+              </span>
+            ))
+          ) : (
+            <span className="line-clamp-2 text-xs font-semibold text-white sm:text-sm">{titulo(video)}</span>
+          )}
+          <span className="truncate text-2xs text-slate-400 sm:text-xs">
+            {[nombreCompetencia(video), video.fase?.nombre].filter(Boolean).join(' · ')}
+          </span>
+          <span className="mt-auto flex items-center gap-2 text-2xs sm:text-xs">
+            {restanMin !== null && <span className="font-semibold text-slate-200">Te quedan {restanMin} min</span>}
+            {video.fecha && <span className="hidden text-slate-400 sm:inline">· {fechaCorta(video.fecha)}</span>}
+          </span>
+        </span>
+      </button>
+      {onQuitar && (
+        <button
+          type="button"
+          onClick={onQuitar}
+          tabIndex={copia ? -1 : undefined}
+          aria-label={`Sacar ${titulo(video)} de Seguí viendo`}
+          title="Sacar de Seguí viendo"
+          className="absolute right-2 top-2 z-10 flex h-6 w-6 items-center justify-center rounded-full text-xs text-slate-300 hover:bg-white/15 hover:text-white"
+        >
+          ✕
+        </button>
+      )}
+    </li>
+  );
+};
+
+/** Fila horizontal deslizable, con flechas en escritorio. */
+const MAX_EN_FILA = 20;
+const FilaCatalogo: React.FC<{
+  titulo: string;
+  videos: VideoTv[];
+  progreso?: (v: VideoTv) => number | undefined;
+  onVer: (id: string) => void;
+  onVerTodo?: () => void;
+  onQuitar?: (id: string) => void;
+}> = ({ titulo: tituloFila, videos: todos, progreso, onVer, onVerTodo, onQuitar }) => {
+  const videos = todos.length > MAX_EN_FILA ? todos.slice(0, MAX_EN_FILA) : todos;
   const pista = useRef<HTMLUListElement>(null);
   // Arrastre con el mouse (click y deslizar). Con el dedo ya desliza el scroll nativo.
   const arrastre = useRef({ activo: false, x: 0, scroll: 0, movido: 0 });
@@ -261,7 +374,19 @@ const FilaCatalogo: React.FC<{ titulo: string; videos: VideoTv[]; progreso?: (v:
   };
   return (
     <section className="group/fila relative min-w-0" aria-label={tituloFila}>
-      <h2 className="mb-2 text-base font-bold text-white sm:text-lg">{tituloFila}</h2>
+      <div className="mb-2 flex items-baseline gap-3">
+        <h2 className="text-base font-bold text-white sm:text-lg">{tituloFila}</h2>
+        {/* "Ver todo" (como "Explorar todos" de Netflix): siempre visible en celular, al pasar el mouse en escritorio. */}
+        {onVerTodo && (
+          <button
+            type="button"
+            onClick={onVerTodo}
+            className="text-xs font-semibold text-sky-300 hover:text-sky-200 focus:opacity-100 lg:opacity-0 lg:transition lg:group-hover/fila:opacity-100"
+          >
+            Ver todo{todos.length > videos.length ? ` (${todos.length})` : ''} ›
+          </button>
+        )}
+      </div>
       <ul
         ref={pista}
         onScroll={infinito ? alScrollear : undefined}
@@ -284,7 +409,15 @@ const FilaCatalogo: React.FC<{ titulo: string; videos: VideoTv[]; progreso?: (v:
           // Sólo la copia del medio es "real" para el teclado y los lectores de pantalla.
           const copia = infinito && Math.floor(i / videos.length) !== 1;
           return (
-            <TarjetaVideo key={`${v._id}-${i}`} video={v} progreso={progreso?.(v)} onVer={() => onVer(v._id)} copia={copia} />
+            <TarjetaVideo
+              key={`${v._id}-${i}`}
+              video={v}
+              progreso={progreso?.(v)}
+              onVer={() => onVer(v._id)}
+              copia={copia}
+              onQuitar={onQuitar ? () => onQuitar(v._id) : undefined}
+              detallada={Boolean(onQuitar)}
+            />
           );
         })}
       </ul>
@@ -587,9 +720,9 @@ const TvPage: React.FC = () => {
   };
 
   /**
-   * Botón de encendido (estilo control remoto): apaga/prende la pantalla. Apagada, el reproductor
-   * se oculta y queda en silencio, pero sigue corriendo por detrás: al prender, la emisión está en
-   * el segundo que corresponde (es TV, no se pausa). Se recuerda entre visitas.
+   * Achicar/agrandar (estilo Spotify): `encendida = false` = mini reproductor flotante abajo a la
+   * derecha. Es el mismo player (no se recrea), así que sigue sonando y en el segundo que va.
+   * Elegir un partido lo vuelve a agrandar. Se recuerda entre visitas.
    */
   const [encendida, setEncendida] = useState(() => {
     try {
@@ -598,13 +731,22 @@ const TvPage: React.FC = () => {
       return true;
     }
   });
+  /**
+   * Cerrar el mini reproductor: desaparece y queda en silencio (el player sigue montado, así al
+   * volver la emisión está en el segundo que corresponde). Se reabre con el botón del encabezado o
+   * eligiendo un partido.
+   */
+  const [cerrado, setCerrado] = useState(false);
+  const cerrarMini = () => {
+    player.current?.mute();
+    setSilenciado(true);
+    setCerrado(true);
+  };
   const alternarEncendido = (forzar?: boolean) => {
     const nueva = forzar ?? !encendida;
+    setCerrado(false);
     if (nueva === encendida) return;
-    if (!nueva) {
-      player.current?.mute();
-      setSilenciado(true);
-    }
+    // Achicado = mini reproductor: sigue sonando (como Spotify), no se silencia.
     setEncendida(nueva);
     try {
       localStorage.setItem('tv-encendida', nueva ? '1' : '0');
@@ -612,6 +754,42 @@ const TvPage: React.FC = () => {
       /* sin almacenamiento: no se recuerda */
     }
   };
+
+  // Volumen 0–100 (además del silencio). Subir desde 0 o silenciado activa el sonido.
+  const [volumen, setVolumen] = useState(() => {
+    const v = Number(sessionStorage.getItem('tv-volumen'));
+    return Number.isFinite(v) && v > 0 ? v : 100;
+  });
+  const [volumenAbierto, setVolumenAbierto] = useState(false);
+  // Modal de información del partido en pantalla (equipos, resultado, competencia, ficha).
+  const [infoAbierta, setInfoAbierta] = useState(false);
+  useEffect(() => {
+    if (!infoAbierta) return;
+    const alTeclear = (e: KeyboardEvent) => e.key === 'Escape' && setInfoAbierta(false);
+    window.addEventListener('keydown', alTeclear);
+    return () => window.removeEventListener('keydown', alTeclear);
+  }, [infoAbierta]);
+  const cambiarVolumen = (v: number) => {
+    const p = player.current;
+    setVolumen(v);
+    sessionStorage.setItem('tv-volumen', String(v));
+    if (!p) return;
+    p.setVolume?.(v);
+    if (v === 0) {
+      p.mute();
+      setSilenciado(true);
+    } else if (p.isMuted()) {
+      p.unMute();
+      p.playVideo();
+      sessionStorage.setItem('tv-sonido', '1');
+      setSilenciado(false);
+    }
+  };
+  // Al crearse el player, aplicar el volumen elegido.
+  useEffect(() => {
+    if (listo) player.current?.setVolume?.(volumen);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [listo]);
 
   // --- Compartir ---------------------------------------------------------------------------
   // El link abre ese partido on demand; la vista previa (OG) la arma api/seo.js para los bots.
@@ -778,23 +956,54 @@ const TvPage: React.FC = () => {
   // Fondo oscuro de borde a borde mientras se está en la TV (como las plataformas de streaming).
   useEffect(() => {
     const anterior = document.body.style.backgroundColor;
+    const anteriorX = document.body.style.overflowX;
     document.body.style.backgroundColor = '#0b0f19';
+    // El fondo de imagen usa w-screen (incluye la barra de scroll): sin esto aparecería scroll horizontal.
+    document.body.style.overflowX = 'clip';
     return () => {
       document.body.style.backgroundColor = anterior;
+      document.body.style.overflowX = anteriorX;
     };
   }, []);
 
   // Filas del catálogo (estilo Netflix): seguí viendo, recientes, finales y una por canal.
-  const progresoVod = useCallback((v: VideoTv) => {
-    const { segundo } = leerVod(v._id);
-    if (!segundo) return undefined;
-    return (segundo - v.inicio) / Math.max(1, v.duracion);
-  }, []);
+  // `versionVod` fuerza a recalcular "Seguí viendo" cuando se saca un video de la fila.
+  const [versionVod, setVersionVod] = useState(0);
+  const progresoVod = useCallback(
+    (v: VideoTv) => {
+      void versionVod;
+      const { segundo } = leerVod(v._id);
+      if (!segundo) return undefined;
+      return (segundo - v.inicio) / Math.max(1, v.duracion);
+    },
+    [versionVod],
+  );
+  const quitarDeSeguir = (id: string) => {
+    try {
+      sessionStorage.removeItem(claveVod(id));
+    } catch {
+      /* sin almacenamiento */
+    }
+    setVersionVod((n) => n + 1);
+  };
+  // "Ver todo": grilla completa de una fila, en un panel sobre la página.
+  const [filaCompleta, setFilaCompleta] = useState<{ titulo: string; videos: VideoTv[]; conProgreso?: boolean } | null>(null);
+  useEffect(() => {
+    if (!filaCompleta) return;
+    const alTeclear = (e: KeyboardEvent) => e.key === 'Escape' && setFilaCompleta(null);
+    const previo = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', alTeclear);
+    return () => {
+      window.removeEventListener('keydown', alTeclear);
+      document.body.style.overflow = previo;
+    };
+  }, [filaCompleta]);
   const filasCatalogo = useMemo(() => {
     const filas: { titulo: string; videos: VideoTv[]; conProgreso?: boolean }[] = [];
     const seguir = items.filter((v) => progresoVod(v) !== undefined);
     filas.push({ titulo: 'Seguí viendo', videos: seguir, conProgreso: true });
-    filas.push({ titulo: canal ? 'Lo último del canal' : 'Agregados recientemente', videos: catalogoCanal.slice(0, 20) });
+    filas.push({ titulo: canal ? 'Lo último del canal' : 'Agregados recientemente', videos: catalogoCanal });
     filas.push({
       titulo: 'Finales',
       videos: catalogoCanal.filter((v) => /final/i.test(v.fase?.nombre ?? '') && !/semi|cuarto|octavo/i.test(v.fase?.nombre ?? '')),
@@ -802,7 +1011,7 @@ const TvPage: React.FC = () => {
     if (!canal) {
       for (const [valor, nombre] of canales) {
         if (canalesAdmin.find((c) => c.slug === valor)?.soloVivo) continue;
-        filas.push({ titulo: nombre, videos: videosDelCanal(items, valor, canalesAdmin).slice(0, 20) });
+        filas.push({ titulo: nombre, videos: videosDelCanal(items, valor, canalesAdmin) });
       }
     }
     return filas;
@@ -851,19 +1060,17 @@ const TvPage: React.FC = () => {
         <button
           type="button"
           onClick={() => alternarEncendido()}
-          aria-pressed={encendida}
-          aria-label={encendida ? 'Apagar la pantalla' : 'Prender la pantalla'}
-          title={encendida ? 'Apagar' : 'Prender'}
-          className={`flex h-9 w-9 items-center justify-center rounded-full border-2 transition ${
-            encendida
-              ? 'border-red-500 bg-red-600 text-white shadow-[0_0_12px_rgba(239,68,68,0.6)] hover:bg-red-500'
-              : 'border-white/25 bg-slate-800 text-slate-300 hover:text-white'
+          aria-pressed={!encendida}
+          aria-label={encendida ? 'Achicar el reproductor' : 'Agrandar el reproductor'}
+          title={encendida ? 'Achicar (sigue en un mini reproductor)' : 'Agrandar'}
+          className={`flex h-9 w-9 items-center justify-center rounded-full transition ${
+            encendida ? 'bg-white/10 text-slate-100 hover:bg-white/20' : 'bg-white text-slate-950 hover:bg-slate-200'
           }`}
         >
-          {/* Ícono de encendido (⏻) */}
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" className="h-4 w-4" aria-hidden="true">
-            <path d="M12 3v8" />
-            <path d="M6.3 6.6a8 8 0 1 0 11.4 0" />
+          {/* Ícono "imagen en imagen": un recuadro chico dentro de la pantalla. */}
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true">
+            <rect x="2.5" y="4.5" width="19" height="15" rx="2" />
+            <rect x="12" y="12" width="7" height="5" rx="1" fill="currentColor" stroke="none" />
           </svg>
         </button>
       )}
@@ -1003,7 +1210,15 @@ const TvPage: React.FC = () => {
           // Sólo se oculta la pantalla (no el contenedor): la guía, que es un modal, vive al lado.
           className={`min-w-0 overflow-hidden bg-black text-white ${
             inmersivo ? 'fixed inset-0 z-50 flex flex-col' : 'relative rounded-xl'
-          } ${encendida ? '' : 'hidden'}`}
+          } ${
+            // Mini reproductor (Spotify): el MISMO reproductor, chico y flotando abajo a la derecha,
+            // por encima de la barra inferior del celular. Sigue sonando mientras se navega.
+            !encendida && !inmersivo
+              ? cerrado
+                ? 'hidden'
+                : '!fixed bottom-[calc(var(--alto-barra-inferior,0px)+0.75rem)] right-3 z-40 w-56 shadow-2xl ring-1 ring-white/20 sm:w-80'
+              : ''
+          }`}
         >
           <div
             className={`relative w-full [&_iframe]:absolute [&_iframe]:inset-0 [&_iframe]:h-full [&_iframe]:w-full ${
@@ -1011,6 +1226,60 @@ const TvPage: React.FC = () => {
             }`}
           >
             <div ref={contenedor} className="absolute inset-0" />
+
+            {/* Capa del mini reproductor: título, tiempo, sonido y agrandar. Tocar el video lo agranda. */}
+            {!encendida && !inmersivo && enPantalla && (
+              <div className="absolute inset-0 z-30 flex flex-col justify-between bg-gradient-to-t from-black/90 via-black/20 to-black/40">
+                <button
+                  type="button"
+                  onClick={() => alternarEncendido(true)}
+                  className="absolute inset-0"
+                  aria-label="Agrandar el reproductor"
+                />
+                <div className="relative flex justify-end gap-1 p-1">
+                  <button
+                    type="button"
+                    onClick={alternarSonido}
+                    className="flex h-8 w-8 items-center justify-center rounded-full bg-black/60 hover:bg-black/80"
+                    aria-label={silenciado ? 'Activar sonido' : 'Silenciar'}
+                  >
+                    {silenciado ? <SpeakerXMarkIcon className="h-4 w-4" aria-hidden="true" /> : <SpeakerWaveIcon className="h-4 w-4" aria-hidden="true" />}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => alternarEncendido(true)}
+                    className="flex h-8 w-8 items-center justify-center rounded-full bg-black/60 hover:bg-black/80"
+                    aria-label="Agrandar el reproductor"
+                  >
+                    <ArrowsPointingOutIcon className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={cerrarMini}
+                    className="flex h-8 w-8 items-center justify-center rounded-full bg-black/60 text-sm hover:bg-black/80"
+                    aria-label="Cerrar el reproductor"
+                  >
+                    ✕
+                  </button>
+                </div>
+                <div className="pointer-events-none relative px-2 pb-1.5">
+                  <p className="truncate text-xs font-bold">{titulo(enPantalla)}</p>
+                  <p className="truncate text-2xs text-slate-300">
+                    {modo === 'vivo' && actual
+                      ? `En la TV · termina ${hora(actual.hasta)}`
+                      : `On demand · ${minutos(enPantalla.duracion)}`}
+                  </p>
+                  {modo === 'vivo' && actual && (
+                    <span className="mt-1 block h-1 overflow-hidden rounded bg-white/20">
+                      <span
+                        className="block h-full bg-red-600"
+                        style={{ width: `${Math.min(100, ((ahora - actual.desde) / (actual.hasta - actual.desde)) * 100)}%` }}
+                      />
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
 
             {/* En vivo, una capa transparente evita pausar o adelantar clickeando el video;
                 mientras está silenciado, tocarla activa el sonido. */}
@@ -1026,43 +1295,13 @@ const TvPage: React.FC = () => {
                 <div className="absolute inset-0 z-[5]" aria-hidden="true" />
               ))}
 
-            <span
-              className={`absolute left-2 top-2 z-10 max-w-[60%] truncate rounded px-2 py-0.5 text-xs font-bold uppercase tracking-wider sm:left-3 sm:top-3 ${
-                modo === 'vivo' ? 'bg-brand-600' : 'bg-slate-800/90'
-              }`}
-            >
-              {modo === 'vivo' ? `Repetición${enPantalla?.fecha ? ` · ${fechaCorta(enPantalla.fecha)}` : ''}` : 'On demand'}
-            </span>
-
-            {modo === 'vod' && (
-              <button
-                type="button"
-                onClick={volverAlVivo}
-                className="absolute right-2 top-2 z-10 flex items-center gap-1.5 rounded-lg bg-slate-950/80 px-3 py-1.5 text-xs font-semibold hover:bg-slate-950 sm:right-3 sm:top-3"
-              >
-                <SignalIcon className="h-4 w-4" aria-hidden="true" /> Volver a la TV
-              </button>
-            )}
-
+            {/* Sin carteles fijos sobre el video (modo, sonido): esa info vive en la barra de abajo. */}
             {repitiendo && (
               <span className="absolute left-1/2 top-10 z-10 -translate-x-1/2 whitespace-nowrap rounded bg-slate-950/80 px-2 py-0.5 text-xs font-bold uppercase tracking-wider sm:top-3">
                 Cámara lenta
               </span>
             )}
 
-            {silenciado && listo && !noDisponible && (
-              <button
-                type="button"
-                onClick={tocarVideo}
-                className={`absolute left-2 z-10 flex items-center gap-1.5 rounded-full bg-slate-950/80 px-3 py-1.5 text-xs font-semibold hover:bg-slate-950 sm:left-3 ${
-                  modo === 'vod' ? 'bottom-14' : 'bottom-2 sm:bottom-3'
-                }`}
-              >
-                <SpeakerXMarkIcon className="h-4 w-4" aria-hidden="true" />
-                <span className="sm:hidden">Tocá para verlo en horizontal</span>
-                <span className="hidden sm:inline">Tocá para activar el sonido</span>
-              </button>
-            )}
 
             {modo === 'vivo' && proxima && restante < AVISO_PROXIMO_MS && !noDisponible && (
               <div className="absolute bottom-2 right-2 z-10 max-w-[45%] rounded-lg bg-slate-950/90 px-3 py-2 text-right text-sm shadow-lg sm:bottom-3 sm:right-3">
@@ -1091,29 +1330,43 @@ const TvPage: React.FC = () => {
             )}
           </div>
 
-          {enPantalla && (
+          {enPantalla && (encendida || inmersivo) && (
             <div
               className={`flex min-w-0 bg-slate-900 ${
                 inmersivo ? 'items-center gap-2 px-2 py-1' : 'flex-col gap-2 px-3 py-3 sm:px-4'
               }`}
             >
-              <div className="min-w-0 flex-1">
-                <Marcador video={enPantalla} mostrarResultado={mostrarResultado} />
-                {!inmersivo && <p className="mt-1 truncate text-center text-xs text-slate-400">{subtitulo(enPantalla)}</p>}
-              </div>
+              {/* Una sola línea: título (abre el modal con equipos, info y resultado) + controles. */}
+              <button
+                type="button"
+                onClick={() => setInfoAbierta(true)}
+                aria-haspopup="dialog"
+                className="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-1 py-1 text-left hover:bg-white/5"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold">{titulo(enPantalla)}</span>
+                  {!inmersivo && <span className="block truncate text-xs text-slate-400">{subtitulo(enPantalla)}</span>}
+                </span>
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/25 text-xs font-bold text-slate-200" aria-hidden="true">
+                  i
+                </span>
+                <span className="sr-only">Ver información del partido</span>
+              </button>
               <div
                 className={`flex shrink-0 items-center gap-1 ${
                   inmersivo ? '' : 'justify-between border-t border-white/10 pt-2'
                 }`}
               >
-                <button
-                  type="button"
-                  onClick={() => setMostrarResultado((v) => !v)}
-                  className="h-11 rounded-lg px-3 text-xs font-semibold text-slate-300 hover:bg-white/10"
-                  aria-pressed={mostrarResultado}
-                >
-                  {mostrarResultado ? 'Ocultar resultado' : 'Resultado'}
-                </button>
+                {/* On demand: volver a la emisión de la TV (antes era un cartel sobre el video). */}
+                {modo === 'vod' && (
+                  <button
+                    type="button"
+                    onClick={volverAlVivo}
+                    className="flex h-11 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-slate-300 hover:bg-white/10 hover:text-white"
+                  >
+                    <SignalIcon className="h-4 w-4" aria-hidden="true" /> Volver a la TV
+                  </button>
+                )}
                 <div className="relative flex items-center">
                   {copiado && (
                     <span
@@ -1134,13 +1387,44 @@ const TvPage: React.FC = () => {
                   >
                     <ArrowPathIcon className="h-5 w-5" aria-hidden="true" />
                   </BotonIcono>
-                  <BotonIcono onClick={alternarSonido} aria-label={silenciado ? 'Activar sonido' : 'Silenciar'}>
-                    {silenciado ? (
-                      <SpeakerXMarkIcon className="h-5 w-5" aria-hidden="true" />
-                    ) : (
-                      <SpeakerWaveIcon className="h-5 w-5" aria-hidden="true" />
+                  {/* Volumen: click en el parlante abre la barra para subir/bajar; tocar de nuevo la cierra. */}
+                  <div className="relative">
+                    <BotonIcono
+                      onClick={() => setVolumenAbierto((v) => !v)}
+                      aria-label="Volumen"
+                      aria-expanded={volumenAbierto}
+                      title="Volumen"
+                    >
+                      {silenciado || volumen === 0 ? (
+                        <SpeakerXMarkIcon className="h-5 w-5" aria-hidden="true" />
+                      ) : (
+                        <SpeakerWaveIcon className="h-5 w-5" aria-hidden="true" />
+                      )}
+                    </BotonIcono>
+                    {volumenAbierto && (
+                      <div className="absolute bottom-full right-0 z-30 mb-2 flex items-center gap-2 rounded-xl bg-slate-950/95 px-3 py-2 shadow-xl ring-1 ring-white/15">
+                        <button
+                          type="button"
+                          onClick={alternarSonido}
+                          className="rounded p-1 hover:bg-white/10"
+                          aria-label={silenciado ? 'Activar sonido' : 'Silenciar'}
+                        >
+                          {silenciado ? <SpeakerXMarkIcon className="h-4 w-4" aria-hidden="true" /> : <SpeakerWaveIcon className="h-4 w-4" aria-hidden="true" />}
+                        </button>
+                        <input
+                          type="range"
+                          min={0}
+                          max={100}
+                          step={1}
+                          value={silenciado ? 0 : volumen}
+                          onChange={(e) => cambiarVolumen(Number(e.target.value))}
+                          aria-label="Nivel de volumen"
+                          className="h-1.5 w-28 cursor-pointer accent-red-500"
+                        />
+                        <span className="w-7 text-right text-2xs tabular-nums text-slate-300">{silenciado ? 0 : volumen}</span>
+                      </div>
                     )}
-                  </BotonIcono>
+                  </div>
                   {!apaisado && (
                     <BotonIcono
                       onClick={pantallaCompleta}
@@ -1155,14 +1439,84 @@ const TvPage: React.FC = () => {
                   )}
                 </div>
               </div>
-              {!inmersivo && esPartido(enPantalla) && (
-                <Link
-                  to={`/partidos/${enPantalla._id}`}
-                  className="border-t border-white/10 pt-2 text-center text-sm font-semibold text-brand-300 hover:underline"
-                >
-                  Ver ficha del partido →
-                </Link>
-              )}
+            </div>
+          )}
+
+          {/* Modal con todo lo del partido: equipos, resultado (a pedido, sin spoilear), competencia, fase, fecha y ficha. */}
+          {infoAbierta && enPantalla && (
+            <div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-labelledby="tv-info-titulo">
+              <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setInfoAbierta(false)} aria-hidden="true" />
+              <div className="relative w-full max-w-lg rounded-t-2xl bg-slate-900 p-5 text-slate-100 shadow-2xl ring-1 ring-white/10 sm:rounded-2xl">
+                <div className="mb-4 flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-2xs font-bold uppercase tracking-wider text-slate-400">
+                      {modo === 'vivo' ? 'En la TV ahora' : 'On demand'}
+                    </p>
+                    <h2 id="tv-info-titulo" className="truncate text-base font-bold">{nombreCompetencia(enPantalla)}</h2>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setInfoAbierta(false)}
+                    autoFocus
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-lg text-slate-300 hover:bg-white/10 hover:text-white"
+                    aria-label="Cerrar"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <div className="rounded-xl bg-black/30 p-4">
+                  <Marcador video={enPantalla} mostrarResultado={mostrarResultado} />
+                </div>
+
+                <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
+                  {enPantalla.fase?.nombre && (
+                    <div>
+                      <dt className="text-2xs uppercase tracking-wider text-slate-400">Fase</dt>
+                      <dd className="font-semibold">{enPantalla.fase.nombre}</dd>
+                    </div>
+                  )}
+                  {enPantalla.fecha && (
+                    <div>
+                      <dt className="text-2xs uppercase tracking-wider text-slate-400">Fecha</dt>
+                      <dd className="font-semibold">{fechaCorta(enPantalla.fecha)}</dd>
+                    </div>
+                  )}
+                  <div>
+                    <dt className="text-2xs uppercase tracking-wider text-slate-400">Duración</dt>
+                    <dd className="font-semibold">{minutos(enPantalla.duracion)}</dd>
+                  </div>
+                  {modo === 'vivo' && actual && (
+                    <div>
+                      <dt className="text-2xs uppercase tracking-wider text-slate-400">En la TV</dt>
+                      <dd className="font-semibold tabular-nums">
+                        {hora(actual.desde)} – {hora(actual.hasta)}
+                      </dd>
+                    </div>
+                  )}
+                </dl>
+
+                <div className="mt-5 flex flex-wrap gap-2">
+                  {esPartido(enPantalla) && typeof enPantalla.marcadorLocal === 'number' && (
+                    <button
+                      type="button"
+                      onClick={() => setMostrarResultado((v) => !v)}
+                      aria-pressed={mostrarResultado}
+                      className="rounded-lg bg-white/10 px-4 py-2 text-sm font-semibold hover:bg-white/20"
+                    >
+                      {mostrarResultado ? 'Ocultar resultado' : 'Ver resultado'}
+                    </button>
+                  )}
+                  {esPartido(enPantalla) && (
+                    <Link
+                      to={`/partidos/${enPantalla._id}`}
+                      className="rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-slate-200"
+                    >
+                      Ver ficha del partido →
+                    </Link>
+                  )}
+                </div>
+              </div>
             </div>
           )}
         </div>
@@ -1324,9 +1678,50 @@ const TvPage: React.FC = () => {
             videos={f.videos}
             progreso={f.conProgreso ? progresoVod : undefined}
             onVer={verDesdeFila}
+            onVerTodo={() => setFilaCompleta(f)}
+            onQuitar={f.conProgreso ? quitarDeSeguir : undefined}
           />
         ))}
       </div>
+
+      {filaCompleta && (
+        <div className="fixed inset-0 z-[60] overflow-y-auto overscroll-contain bg-[#0b0f19]/95 backdrop-blur" role="dialog" aria-modal="true" aria-labelledby="tv-fila-completa">
+          <div className="mx-auto max-w-6xl px-4 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-4">
+            <div className="sticky top-0 z-10 -mx-4 mb-4 flex items-center justify-between gap-3 bg-[#0b0f19]/90 px-4 py-3 backdrop-blur">
+              <h2 id="tv-fila-completa" className="text-lg font-bold text-white sm:text-xl">
+                {filaCompleta.titulo} <span className="text-sm font-semibold text-slate-400">· {filaCompleta.videos.length}</span>
+              </h2>
+              <button
+                type="button"
+                onClick={() => setFilaCompleta(null)}
+                autoFocus
+                className="flex h-9 w-9 items-center justify-center rounded-lg text-lg text-slate-300 hover:bg-white/10 hover:text-white"
+                aria-label="Cerrar"
+              >
+                ✕
+              </button>
+            </div>
+            <ul className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 lg:grid-cols-4">
+              {(filaCompleta.conProgreso
+                ? filaCompleta.videos.filter((v) => progresoVod(v) !== undefined)
+                : filaCompleta.videos
+              ).map((v) => (
+                <TarjetaVideo
+                  key={v._id}
+                  video={v}
+                  enGrilla
+                  progreso={filaCompleta.conProgreso ? progresoVod(v) : undefined}
+                  onVer={() => {
+                    setFilaCompleta(null);
+                    verDesdeFila(v._id);
+                  }}
+                  onQuitar={filaCompleta.conProgreso ? () => quitarDeSeguir(v._id) : undefined}
+                />
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

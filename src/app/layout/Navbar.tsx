@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { ChevronDownIcon, HomeIcon, CalendarDaysIcon, TrophyIcon, Bars3Icon } from '@heroicons/react/24/outline';
+import { ChevronDownIcon, HomeIcon, TrophyIcon, ChartBarIcon, TvIcon, Bars3Icon } from '@heroicons/react/24/outline';
 import { useAuth } from '../providers/AuthContext';
 
 const LOD_LINKS = [
@@ -10,22 +10,29 @@ const LOD_LINKS = [
 
 const LOD_PATHS = ['/ranking', '/lod'];
 
-const links = [
-  { to: '/jugadores', label: 'Jugadores' },
-  { to: '/equipos', label: 'Equipos' },
-  { to: '/competencias', label: 'Competencias' },
-  { to: '/partidos', label: 'Partidos' },
-  { to: '/sedes', label: 'Sedes' },
-  { to: '/tv', label: 'TV' },
-  { to: '/como-se-juega', label: 'Cómo se juega' },
+/**
+ * Navegación principal = los pilares de la home + Inicio: Inicio, Competencias, Ranking, TV.
+ * Todo lo demás va en "Más" (desplegable en escritorio, hoja desde abajo en celular).
+ */
+const PRINCIPALES = [
+  { to: '/', label: 'Inicio', Icon: HomeIcon, end: true },
+  { to: '/ranking', label: 'Ranking', Icon: ChartBarIcon, end: false },
+  { to: '/competencias', label: 'Competencias', Icon: TrophyIcon, end: false },
+  { to: '/tv', label: 'TV', Icon: TvIcon, end: false },
 ];
 
-// Barra inferior mobile: lo que se usa en la cancha. "Más" abre el mismo menú del header.
-const BOTTOM_LINKS = [
-  { to: '/', label: 'Inicio', Icon: HomeIcon, end: true },
-  { to: '/partidos', label: 'Partidos', Icon: CalendarDaysIcon, end: false },
-  { to: '/ranking', label: 'Ranking', Icon: TrophyIcon, end: false },
+// Secundarias: dentro de "Más".
+const links = [
+  { to: '/partidos', label: 'Partidos' },
+  { to: '/jugadores', label: 'Jugadores' },
+  { to: '/equipos', label: 'Equipos' },
+  { to: '/sedes', label: 'Sedes' },
+  { to: '/como-se-juega', label: 'Cómo se juega' },
+  { to: '/reglamento', label: 'Reglamento' },
 ];
+
+// Barra inferior mobile: las mismas principales (4) + "Más".
+const BOTTOM_LINKS = PRINCIPALES;
 
 const Navbar: React.FC = () => {
   const { isAuthenticated, user, isLoading } = useAuth();
@@ -65,6 +72,10 @@ const Navbar: React.FC = () => {
   };
 
   const isLoDActive = LOD_PATHS.some(p => location.pathname.startsWith(p));
+  // "Más" se marca activo si estás en alguna de sus secciones (no en las principales).
+  const masActivo =
+    links.some((l) => location.pathname.startsWith(l.to)) ||
+    LOD_PATHS.some((p) => p !== '/ranking' && location.pathname.startsWith(p));
 
   useEffect(() => {
     setIsMenuOpen(false);
@@ -127,28 +138,62 @@ const Navbar: React.FC = () => {
 
         {/* Nav desktop */}
         <nav className="hidden flex-1 items-center justify-center gap-2 text-sm font-medium text-slate-600 lg:flex">
-          {/* LoD dropdown */}
+          {PRINCIPALES.map(({ to, label, end, Icon }) => (
+            <NavLink
+              key={to}
+              to={to}
+              end={end}
+              title={label}
+              // Sólo ícono y mismo ancho para las cinco: mismo peso visual. El nombre, para lectores y tooltip.
+              className={({ isActive }) =>
+                `flex w-14 items-center justify-center rounded-lg py-2 transition-colors ${
+                  isActive ? 'bg-brand-100 text-brand-700' : 'hover:bg-slate-100'
+                }`
+              }
+            >
+              <Icon className="h-6 w-6" aria-hidden="true" />
+              <span className="sr-only">{label}</span>
+            </NavLink>
+          ))}
+
+          {/* "Más": secciones secundarias + el circuito ranked (LoD). */}
           <div className="relative" ref={lodRef}>
             <button
               onClick={() => setIsLoDOpen((v) => !v)}
-              className={`flex items-center gap-1 rounded-lg px-3 py-2 transition-colors ${
-                isLoDActive ? 'bg-brand-100 text-brand-700' : 'hover:bg-slate-100'
+              aria-expanded={isLoDOpen}
+              title="Más"
+              className={`flex w-14 items-center justify-center rounded-lg py-2 transition-colors ${
+                masActivo || isLoDOpen ? 'bg-brand-100 text-brand-700' : 'hover:bg-slate-100'
               }`}
             >
-              {/* "LoD" solo no le dice nada a quien llega: es el circuito ranked (adentro está "¿Qué es LoD?"). */}
-              Ranked
-              <ChevronDownIcon className={`h-3.5 w-3.5 transition-transform duration-150 ${isLoDOpen ? 'rotate-180' : ''}`} />
+              <Bars3Icon className="h-6 w-6" aria-hidden="true" />
+              <span className="sr-only">Más</span>
             </button>
             {isLoDOpen && (
-              <div className="absolute left-0 top-full mt-1 w-52 rounded-xl border border-slate-200 bg-white py-1.5 shadow-lg z-50">
-                {LOD_LINKS.map(({ to, label }) => (
+              <div className="absolute right-0 top-full z-50 mt-1 w-60 rounded-xl border border-slate-200 bg-white py-1.5 shadow-lg">
+                {links.map(({ to, label }) => (
                   <NavLink
                     key={to}
                     to={to}
                     onClick={() => setIsLoDOpen(false)}
                     className={({ isActive }) =>
                       `block px-4 py-2 text-sm transition-colors ${
-                        isActive ? 'bg-brand-50 text-brand-700 font-medium' : 'text-slate-700 hover:bg-slate-50'
+                        isActive ? 'bg-brand-50 font-medium text-brand-700' : 'text-slate-700 hover:bg-slate-50'
+                      }`
+                    }
+                  >
+                    {label}
+                  </NavLink>
+                ))}
+                <p className="mt-1 border-t border-slate-100 px-4 pb-1 pt-2 text-2xs font-bold uppercase tracking-wider text-muted">Ranked</p>
+                {LOD_LINKS.filter((l) => l.to !== '/ranking').map(({ to, label }) => (
+                  <NavLink
+                    key={to}
+                    to={to}
+                    onClick={() => setIsLoDOpen(false)}
+                    className={({ isActive }) =>
+                      `block px-4 py-2 text-sm transition-colors ${
+                        isActive ? 'bg-brand-50 font-medium text-brand-700' : 'text-slate-700 hover:bg-slate-50'
                       }`
                     }
                   >
@@ -158,20 +203,6 @@ const Navbar: React.FC = () => {
               </div>
             )}
           </div>
-
-          {links.map(({ to, label }) => (
-            <NavLink
-              key={to}
-              to={to}
-              className={({ isActive }) =>
-                `rounded-lg px-3 py-2 transition-colors ${
-                  isActive ? 'bg-brand-100 text-brand-700' : 'hover:bg-slate-100'
-                }`
-              }
-            >
-              {label}
-            </NavLink>
-          ))}
 
           {isLoading ? (
             <div className="h-9 w-24 animate-pulse rounded-lg bg-slate-200"></div>
@@ -230,12 +261,14 @@ const Navbar: React.FC = () => {
             <NavLink
               to={to}
               end={end}
+              title={label}
+              // Sólo ícono: el nombre queda para lectores de pantalla (sr-only) y como tooltip.
               className={({ isActive }) =>
-                `flex flex-col items-center gap-0.5 py-2 text-2xs font-semibold ${isActive ? 'text-brand-600' : 'text-slate-600'}`
+                `flex items-center justify-center py-3 ${isActive ? 'text-brand-600' : 'text-slate-600'}`
               }
             >
               <Icon className="h-6 w-6" aria-hidden="true" />
-              {label}
+              <span className="sr-only">{label}</span>
             </NavLink>
           </li>
         ))}
@@ -246,10 +279,11 @@ const Navbar: React.FC = () => {
             onClick={() => (isMenuOpen ? cerrarMenu() : setIsMenuOpen(true))}
             aria-expanded={isMenuOpen}
             aria-controls="menu-mas"
-            className={`flex w-full flex-col items-center gap-0.5 py-2 text-2xs font-semibold ${isMenuOpen ? 'text-brand-600' : 'text-slate-600'}`}
+            title="Más"
+            className={`flex w-full items-center justify-center py-3 ${isMenuOpen ? 'text-brand-600' : 'text-slate-600'}`}
           >
             <Bars3Icon className="h-6 w-6" aria-hidden="true" />
-            Más
+            <span className="sr-only">Más</span>
           </button>
         </li>
       </ul>

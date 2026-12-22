@@ -327,6 +327,12 @@ const FondoRankingVivo = () => {
   const [fase, setFase] = useState<FaseSim>('calma');
   const [partido, setPartido] = useState<PartidoSim | null>(null);
   const [movidos, setMovidos] = useState<Record<number, 'sube' | 'baja'>>({});
+  /**
+   * Hitos del partido (se muestran sobre la fila mientras se reacomoda la tabla):
+   * 👑 nuevo número 1 · 🔥 racha de 3+ victorias seguidas · 🚀 subió 2+ puestos de una.
+   */
+  const [hitos, setHitos] = useState<Record<number, string>>({});
+  const rachasRef = useRef<Record<number, number>>({});
   const filasRef = useRef(filas);
   filasRef.current = filas;
 
@@ -355,17 +361,28 @@ const FondoRankingVivo = () => {
         const nuevas = filasRef.current.map((f) => ({ ...f, rating: f.rating + (p!.deltas[f.id] ?? 0) }));
         const despues = ordenar(nuevas).map((f) => f.id);
         const m: Record<number, 'sube' | 'baja'> = {};
+        const h: Record<number, string> = {};
         despues.forEach((id, i) => {
           const j = antes.indexOf(id);
           if (i < j) m[id] = 'sube';
           else if (i > j) m[id] = 'baja';
+          if (j - i >= 2) h[id] = `🚀 +${j - i} puestos`;
         });
+        // Rachas: ganar suma, perder corta.
+        for (const [idStr, d] of Object.entries(p.deltas)) {
+          const id = Number(idStr);
+          rachasRef.current[id] = d > 0 ? (rachasRef.current[id] ?? 0) + 1 : 0;
+          if (d > 0 && rachasRef.current[id] >= 3) h[id] = `🔥 ${rachasRef.current[id]} seguidas`;
+        }
+        if (despues[0] !== antes[0]) h[despues[0]] = '👑 Nuevo número 1';
         setMovidos(m);
+        setHitos(h);
         setFilas(nuevas);
       } else if (siguiente === 'calma') {
         p = null;
         setPartido(null);
         setMovidos({});
+        setHitos({});
       }
       setFase(siguiente);
       const orden: FaseSim[] = ['final', 'luz', 'mover', 'calma'];
@@ -380,7 +397,9 @@ const FondoRankingVivo = () => {
   const prendido = fase === 'luz' || fase === 'mover';
 
   return (
-    <div className="absolute inset-y-0 right-0 flex w-[65%] flex-col justify-center pr-3 [mask-image:linear-gradient(to_bottom,black_55%,transparent)]">
+    <div className="absolute inset-y-0 right-0 flex w-[65%] items-center justify-end pr-3">
+    <AjustarAlto>
+      <div className="flex w-full flex-col">
       <p
         className={`mb-1.5 self-start rounded-full px-2 py-0.5 text-2xs font-black uppercase tracking-wider transition-opacity duration-500 ${
           partido ? 'opacity-100' : 'opacity-0'
@@ -410,7 +429,17 @@ const FondoRankingVivo = () => {
                   equipo === 'azul' ? 'bg-sky-400' : 'bg-red-500'
                 }`}
               />
-              <span className="h-2 flex-1 rounded-full bg-white/10" style={{ maxWidth: `${85 - f.id * 7}%` }} />
+              <span className="relative flex h-full flex-1 items-center">
+                <span className="h-2 w-full rounded-full bg-white/10" style={{ maxWidth: `${85 - f.id * 7}%` }} />
+                {/* Hito sobre la barra de la fila (no ocupa lugar extra). */}
+                <span
+                  className={`absolute left-0 whitespace-nowrap rounded-full bg-amber-400/90 px-1.5 py-px text-2xs font-black text-slate-950 shadow transition-all duration-500 ${
+                    hitos[f.id] && fase === 'mover' ? 'scale-100 opacity-100' : 'scale-75 opacity-0'
+                  }`}
+                >
+                  {hitos[f.id] ?? ''}
+                </span>
+              </span>
               <span className={`w-3 text-xs font-black transition-opacity ${mov && fase === 'mover' ? 'opacity-80' : 'opacity-0'} ${mov === 'sube' ? 'text-emerald-300' : 'text-rose-300'}`}>
                 {mov === 'sube' ? '↑' : mov === 'baja' ? '↓' : ''}
               </span>
@@ -425,6 +454,41 @@ const FondoRankingVivo = () => {
             </div>
           );
         })}
+      </div>
+      </div>
+    </AjustarAlto>
+    </div>
+  );
+};
+
+/**
+ * Escala su contenido (proporcionalmente, sin recortarlo) para que entre en el alto del contenedor
+ * padre. En celulares chicos la tarjeta es más baja y la tabla de fondo se achica entera en vez de
+ * perder filas por abajo. Nunca agranda (máximo 1).
+ */
+const AjustarAlto = ({ children }: { children: React.ReactNode }) => {
+  const caja = useRef<HTMLDivElement>(null);
+  const contenido = useRef<HTMLDivElement>(null);
+  const [escala, setEscala] = useState(1);
+  useEffect(() => {
+    const c = caja.current;
+    const k = contenido.current;
+    if (!c || !k) return;
+    const medir = () => {
+      const disponible = c.clientHeight - 16; // un poco de aire arriba y abajo
+      const natural = k.scrollHeight;
+      setEscala(natural > 0 ? Math.min(1, Math.max(0.4, disponible / natural)) : 1);
+    };
+    medir();
+    const ro = new ResizeObserver(medir);
+    ro.observe(c);
+    ro.observe(k);
+    return () => ro.disconnect();
+  }, []);
+  return (
+    <div ref={caja} className="flex h-full w-full items-center justify-end">
+      <div ref={contenido} className="w-full origin-right" style={{ transform: `scale(${escala})` }}>
+        {children}
       </div>
     </div>
   );
@@ -678,22 +742,41 @@ const FondoTv = ({ videoId, segundo }: { videoId?: string; segundo: number }) =>
   // El segundo de arranque se fija al cambiar de video: si siguiera a cada render, el iframe se recargaría.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const inicio = React.useMemo(() => segundo, [videoId]);
+  // Tamaño "cover" del video 16:9 según la tarjeta real (en celulares chicos la tarjeta es más baja):
+  // cubre todo sin franjas negras y agrandado un 20% para esconder los bordes de YouTube.
+  const cajaRef = useRef<HTMLDivElement>(null);
+  const [tam, setTam] = useState({ w: 0, h: 0 });
+  useEffect(() => {
+    const el = cajaRef.current;
+    if (!el) return;
+    const medir = () => {
+      const W = el.clientWidth;
+      const H = el.clientHeight;
+      const w = Math.max(W, (H * 16) / 9) * 1.2;
+      setTam({ w, h: (w * 9) / 16 });
+    };
+    medir();
+    const ro = new ResizeObserver(medir);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [videoId]);
   if (!videoId) return null;
   const miniatura = `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
   return (
-    <>
+    <div ref={cajaRef} className="absolute inset-0 overflow-hidden">
       <img src={miniatura} alt="" className="h-full w-full object-cover" />
-      {!sinMovimiento() && (
+      {!sinMovimiento() && tam.w > 0 && (
         <iframe
           title="Overtime TV de fondo"
           tabIndex={-1}
           src={`https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&mute=1&controls=0&playsinline=1&modestbranding=1&rel=0&start=${Math.max(0, Math.floor(inicio))}`}
           allow="autoplay; encrypted-media"
-          className="pointer-events-none absolute left-1/2 top-1/2 h-[180%] w-[320%] -translate-x-1/2 -translate-y-1/2"
+          className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"
+          style={{ width: tam.w, height: tam.h }}
         />
       )}
       <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/50 to-black/30" />
-    </>
+    </div>
   );
 };
 
