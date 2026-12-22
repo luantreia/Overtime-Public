@@ -75,6 +75,7 @@ const Navbar: React.FC = () => {
   // "Más" se marca activo si estás en alguna de sus secciones (no en las principales).
   const masActivo =
     links.some((l) => location.pathname.startsWith(l.to)) ||
+    ['/perfil', '/solicitudes', '/login', '/register'].some((p) => location.pathname.startsWith(p)) ||
     LOD_PATHS.some((p) => p !== '/ranking' && location.pathname.startsWith(p));
 
   useEffect(() => {
@@ -137,7 +138,7 @@ const Navbar: React.FC = () => {
 
 
         {/* Nav desktop */}
-        <nav className="hidden flex-1 items-center justify-center gap-2 text-sm font-medium text-slate-600 lg:flex">
+        <nav className="hidden flex-1 items-center justify-end gap-2 text-sm font-medium text-slate-600 lg:flex">
           {PRINCIPALES.map(({ to, label, end, Icon }) => (
             <NavLink
               key={to}
@@ -200,51 +201,50 @@ const Navbar: React.FC = () => {
                     {label}
                   </NavLink>
                 ))}
+
+                {/* Cuenta: igual que en el celular, dentro de "Más". */}
+                <div className="mt-1 border-t border-slate-100 px-2 pt-2">
+                  {isLoading ? (
+                    <div className="mx-2 h-9 animate-pulse rounded-lg bg-slate-200" />
+                  ) : isAuthenticated ? (
+                    <>
+                      <NavLink
+                        to="/perfil"
+                        onClick={() => setIsLoDOpen(false)}
+                        className="block truncate rounded-lg px-2 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+                      >
+                        {user?.nombre || 'Perfil'}
+                      </NavLink>
+                      <NavLink
+                        to="/solicitudes"
+                        onClick={() => setIsLoDOpen(false)}
+                        className="block rounded-lg px-2 py-2 text-sm text-slate-700 hover:bg-slate-50"
+                      >
+                        Mis Solicitudes
+                      </NavLink>
+                    </>
+                  ) : (
+                    <div className="flex gap-2 pb-1">
+                      <NavLink
+                        to="/login"
+                        onClick={() => setIsLoDOpen(false)}
+                        className="flex-1 rounded-lg border border-slate-200 px-2 py-2 text-center text-sm font-medium text-slate-700 hover:bg-slate-50"
+                      >
+                        Iniciar sesión
+                      </NavLink>
+                      <NavLink
+                        to="/register"
+                        onClick={() => setIsLoDOpen(false)}
+                        className="flex-1 rounded-lg bg-brand-600 px-2 py-2 text-center text-sm font-medium text-white hover:bg-brand-700"
+                      >
+                        Registrarse
+                      </NavLink>
+                    </div>
+                  )}
+                </div>
               </div>
             )}
           </div>
-
-          {isLoading ? (
-            <div className="h-9 w-24 animate-pulse rounded-lg bg-slate-200"></div>
-          ) : isAuthenticated ? (
-            <>
-              <NavLink
-                to="/solicitudes"
-                className={({ isActive }) =>
-                  `rounded-lg px-3 py-2 transition-colors ${
-                    isActive ? 'bg-brand-100 text-brand-700' : 'hover:bg-slate-100'
-                  }`
-                }
-              >
-                Mis Solicitudes
-              </NavLink>
-              <NavLink
-                to="/perfil"
-                className={({ isActive }) =>
-                  `rounded-lg px-3 py-2 transition-colors ${
-                    isActive ? 'bg-brand-100 text-brand-700' : 'hover:bg-slate-100'
-                  }`
-                }
-              >
-                {user?.nombre || 'Perfil'}
-              </NavLink>
-            </>
-          ) : (
-            <>
-              <NavLink
-                to="/login"
-                className="rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100"
-              >
-                Iniciar sesión
-              </NavLink>
-              <NavLink
-                to="/register"
-                className="rounded-lg bg-brand-600 px-3 py-2 text-sm font-medium text-white transition hover:bg-brand-700"
-              >
-                Registrarse
-              </NavLink>
-            </>
-          )}
         </nav>
 
       </div>
