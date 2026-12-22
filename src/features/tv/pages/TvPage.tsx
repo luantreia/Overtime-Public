@@ -112,6 +112,117 @@ const BotonIcono: React.FC<React.ButtonHTMLAttributes<HTMLButtonElement>> = ({ c
   />
 );
 
+// --- Catálogo estilo streaming (paso 1 del rediseño: Netflix/Prime/Spotify) ----------------
+const miniatura = (v: VideoTv) => `https://i.ytimg.com/vi/${v.partes?.[0]?.videoId ?? v.videoId}/mqdefault.jpg`;
+const minutos = (s: number) => `${Math.max(1, Math.round(s / 60))} min`;
+
+/** Tarjeta de video: miniatura 16:9, título, competencia y duración; barra de progreso si se empezó a ver. */
+const TarjetaVideo: React.FC<{ video: VideoTv; progreso?: number; onVer: () => void }> = ({ video, progreso, onVer }) => (
+  <li className="w-56 shrink-0 snap-start sm:w-64">
+    <button
+      type="button"
+      onClick={onVer}
+      className="group block w-full text-left focus:outline-none"
+      aria-label={`Ver ${titulo(video)}`}
+    >
+      <span className="relative block overflow-hidden rounded-lg bg-slate-800 ring-1 ring-white/10 transition duration-200 group-hover:scale-[1.04] group-hover:ring-2 group-hover:ring-white/60 group-focus-visible:ring-2 group-focus-visible:ring-brand-400">
+        <img src={miniatura(video)} alt="" loading="lazy" draggable={false} className="aspect-video w-full object-cover" />
+        <span className="absolute bottom-1.5 right-1.5 rounded bg-black/80 px-1.5 py-0.5 text-2xs font-semibold tabular-nums text-white">
+          {minutos(video.duracion)}
+        </span>
+        {progreso !== undefined && (
+          <span className="absolute inset-x-0 bottom-0 h-1 bg-white/20">
+            <span className="block h-full bg-red-600" style={{ width: `${Math.min(100, Math.max(4, progreso * 100))}%` }} />
+          </span>
+        )}
+      </span>
+      <span className="mt-2 block truncate text-sm font-semibold text-white">{titulo(video)}</span>
+      <span className="block truncate text-xs text-slate-400">{subtitulo(video)}</span>
+    </button>
+  </li>
+);
+
+/** Fila horizontal deslizable, con flechas en escritorio. */
+const FilaCatalogo: React.FC<{ titulo: string; videos: VideoTv[]; progreso?: (v: VideoTv) => number | undefined; onVer: (id: string) => void }> = ({
+  titulo: tituloFila,
+  videos,
+  progreso,
+  onVer,
+}) => {
+  const pista = useRef<HTMLUListElement>(null);
+  // Arrastre con el mouse (click y deslizar). Con el dedo ya desliza el scroll nativo.
+  const arrastre = useRef({ activo: false, x: 0, scroll: 0, movido: 0 });
+  if (videos.length === 0) return null;
+  const mover = (dir: 1 | -1) => pista.current?.scrollBy({ left: dir * pista.current.clientWidth * 0.85, behavior: 'smooth' });
+  const alApretar = (e: React.PointerEvent<HTMLUListElement>) => {
+    if (e.pointerType !== 'mouse' || e.button !== 0 || !pista.current) return;
+    arrastre.current = { activo: true, x: e.clientX, scroll: pista.current.scrollLeft, movido: 0 };
+  };
+  const alMover = (e: React.PointerEvent<HTMLUListElement>) => {
+    const a = arrastre.current;
+    const el = pista.current;
+    if (!a.activo || !el) return;
+    const dx = e.clientX - a.x;
+    a.movido = Math.max(a.movido, Math.abs(dx));
+    if (a.movido > 5) {
+      // Mientras se arrastra, sin snap (pelea con el scroll manual) y con el puntero capturado.
+      el.style.scrollSnapType = 'none';
+      if (!el.hasPointerCapture(e.pointerId)) el.setPointerCapture(e.pointerId);
+      el.scrollLeft = a.scroll - dx;
+    }
+  };
+  const alSoltar = () => {
+    arrastre.current.activo = false;
+    if (pista.current) pista.current.style.scrollSnapType = '';
+  };
+  return (
+    <section className="group/fila relative min-w-0" aria-label={tituloFila}>
+      <h2 className="mb-2 text-base font-bold text-white sm:text-lg">{tituloFila}</h2>
+      <ul
+        ref={pista}
+        onPointerDown={alApretar}
+        onPointerMove={alMover}
+        onPointerUp={alSoltar}
+        onPointerCancel={alSoltar}
+        onDragStart={(e) => e.preventDefault()}
+        // Un arrastre no abre el video.
+        onClickCapture={(e) => {
+          if (arrastre.current.movido > 5) {
+            e.preventDefault();
+            e.stopPropagation();
+            arrastre.current.movido = 0;
+          }
+        }}
+        className="-mx-4 flex cursor-grab snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 select-none active:cursor-grabbing [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {videos.map((v) => (
+          <TarjetaVideo key={v._id} video={v} progreso={progreso?.(v)} onVer={() => onVer(v._id)} />
+        ))}
+      </ul>
+      {videos.length > 3 && (
+        <>
+          <button
+            type="button"
+            onClick={() => mover(-1)}
+            aria-label={`Anteriores de ${tituloFila}`}
+            className="absolute -left-2 top-[45%] hidden h-10 w-10 items-center justify-center rounded-full bg-black/70 text-xl text-white opacity-0 transition group-hover/fila:opacity-100 lg:flex"
+          >
+            ‹
+          </button>
+          <button
+            type="button"
+            onClick={() => mover(1)}
+            aria-label={`Siguientes de ${tituloFila}`}
+            className="absolute -right-2 top-[45%] hidden h-10 w-10 items-center justify-center rounded-full bg-black/70 text-xl text-white opacity-0 transition group-hover/fila:opacity-100 lg:flex"
+          >
+            ›
+          </button>
+        </>
+      )}
+    </section>
+  );
+};
+
 /** Celular en horizontal: el video pasa a ocupar toda la pantalla. */
 const CONSULTA_APAISADO = '(orientation: landscape) and (max-height: 500px)';
 const useApaisado = () => {
@@ -465,7 +576,65 @@ const TvPage: React.FC = () => {
     setSearchParams(next);
   };
 
-  const [pestana, setPestana] = useState<'guia' | 'ondemand'>('guia');
+  // Guía como modal sobre la página (panel lateral en escritorio, hoja desde abajo en celular):
+  // el reproductor siempre ocupa todo el ancho. Escape o tocar afuera la cierra.
+  const [guiaAbierta, setGuiaAbierta] = useState(false);
+  const botonGuiaRef = useRef<HTMLButtonElement>(null);
+  const panelGuiaRef = useRef<HTMLDivElement>(null);
+  const cerrarGuia = useCallback(() => {
+    setGuiaAbierta(false);
+    botonGuiaRef.current?.focus();
+  }, []);
+  useEffect(() => {
+    if (!guiaAbierta) return;
+    panelGuiaRef.current?.querySelector<HTMLElement>('button')?.focus();
+    const alTeclear = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') cerrarGuia();
+    };
+    const previo = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', alTeclear);
+    return () => {
+      window.removeEventListener('keydown', alTeclear);
+      document.body.style.overflow = previo;
+    };
+  }, [guiaAbierta, cerrarGuia]);
+  // Canales desplegados en la guía: arranca abierto el que se está viendo.
+  const [expandidos, setExpandidos] = useState<Set<string>>(() => new Set([canal]));
+  useEffect(() => {
+    if (guiaAbierta) setExpandidos((s) => (s.has(canal) ? s : new Set(s).add(canal)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [guiaAbierta]);
+  const alternarCanal = (valor: string) =>
+    setExpandidos((s) => {
+      const n = new Set(s);
+      if (n.has(valor)) n.delete(valor);
+      else n.add(valor);
+      return n;
+    });
+  /** Ir a un canal (en vivo) o a un partido on demand dentro de ese canal, y cerrar la guía. */
+  const irA = (valor: string, videoId?: string) => {
+    const next = new URLSearchParams(searchParams);
+    if (valor) next.set('canal', valor);
+    else next.delete('canal');
+    if (videoId) next.set('ver', videoId);
+    else next.delete('ver');
+    setSearchParams(next);
+    cerrarGuia();
+  };
+
+  // Qué pasa ahora (y qué sigue) en cada canal, para elegir sin tener que cambiar.
+  const alAirePorCanal = useMemo(
+    () =>
+      ([['', 'Todo', items.length], ...canales] as [string, string, number][]).map(([valor, nombre]) => {
+        const g = grilla(items, valor, ahora, 4, 10, canalesAdmin);
+        const sigue = g.actual ? g.emisiones.find((e) => e.desde === g.actual!.hasta) : undefined;
+        const meta = canalesAdmin.find((c) => c.slug === valor);
+        const vivos = valor ? vivoData?.canales.find((c) => c.slug === valor)?.vivos ?? [] : [];
+        return { valor, nombre, actual: g.actual, emisiones: g.emisiones, sigue, soloVivo: meta?.soloVivo ?? false, vivos: vivosAlAire(valor) > 0 ? vivos : [] };
+      }),
+    [items, canales, canalesAdmin, ahora, vivoData, vivosAlAire],
+  );
   const catalogoCanal = useMemo(
     () =>
       videosDelCanal(items, canal, canalesAdmin)
@@ -474,33 +643,95 @@ const TvPage: React.FC = () => {
     [items, canal, canalesAdmin],
   );
 
+  // Fondo oscuro de borde a borde mientras se está en la TV (como las plataformas de streaming).
+  useEffect(() => {
+    const anterior = document.body.style.backgroundColor;
+    document.body.style.backgroundColor = '#0b0f19';
+    return () => {
+      document.body.style.backgroundColor = anterior;
+    };
+  }, []);
+
+  // Filas del catálogo (estilo Netflix): seguí viendo, recientes, finales y una por canal.
+  const progresoVod = useCallback((v: VideoTv) => {
+    const { segundo } = leerVod(v._id);
+    if (!segundo) return undefined;
+    return (segundo - v.inicio) / Math.max(1, v.duracion);
+  }, []);
+  const filasCatalogo = useMemo(() => {
+    const filas: { titulo: string; videos: VideoTv[]; conProgreso?: boolean }[] = [];
+    const seguir = items.filter((v) => progresoVod(v) !== undefined);
+    filas.push({ titulo: 'Seguí viendo', videos: seguir, conProgreso: true });
+    filas.push({ titulo: canal ? 'Lo último del canal' : 'Agregados recientemente', videos: catalogoCanal.slice(0, 20) });
+    filas.push({
+      titulo: 'Finales',
+      videos: catalogoCanal.filter((v) => /final/i.test(v.fase?.nombre ?? '') && !/semi|cuarto|octavo/i.test(v.fase?.nombre ?? '')),
+    });
+    if (!canal) {
+      for (const [valor, nombre] of canales) {
+        if (canalesAdmin.find((c) => c.slug === valor)?.soloVivo) continue;
+        filas.push({ titulo: nombre, videos: videosDelCanal(items, valor, canalesAdmin).slice(0, 20) });
+      }
+    }
+    return filas;
+  }, [items, canal, canales, canalesAdmin, catalogoCanal, progresoVod]);
+
+  const verDesdeFila = (id: string) => {
+    verOnDemand(id);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   // --- Render -----------------------------------------------------------------------------
+  // Canales como chips: sólo en las pantallas sin guía (transmisión en vivo / canal sólo-vivo),
+  // para poder cambiar de canal desde ahí. En la vista normal los canales están en la guía.
+  const chipsCanales = (
+    <div role="group" aria-label="Canales" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      {([['', 'Todo', items.length], ...canales] as [string, string, number][]).map(([valor, nombre, n]) => {
+        const activo = canal === valor;
+        const enVivo = valor ? vivosAlAire(valor) > 0 : false;
+        return (
+          <button
+            key={valor || 'todo'}
+            type="button"
+            onClick={() => cambiarCanal(valor)}
+            aria-pressed={activo}
+            className={`flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-semibold transition ${
+              activo ? 'bg-white text-slate-950' : 'bg-white/10 text-slate-200 hover:bg-white/20'
+            }`}
+          >
+            {enVivo && <span className="h-2 w-2 animate-pulse rounded-full bg-red-500" aria-label="en vivo" />}
+            {nombre}
+            <span className={`text-xs tabular-nums ${activo ? 'text-slate-600' : 'text-slate-400'}`}>{n}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+
   const encabezado = (
     <header className="flex min-w-0 items-center justify-between gap-3">
-      <h1 className="flex shrink-0 items-center gap-2 text-xl font-bold text-slate-900 sm:text-2xl">
-        <TvIcon className="h-6 w-6 text-brand-600 sm:h-7 sm:w-7" aria-hidden="true" /> Overtime TV
+      <h1 className="flex items-center gap-2 text-xl font-black tracking-tight text-white sm:text-2xl">
+        <TvIcon className="h-6 w-6 text-red-500 sm:h-7 sm:w-7" aria-hidden="true" /> Overtime TV
       </h1>
-      <label className="flex min-w-0 items-center gap-2 text-sm text-slate-700">
-        <span className="sr-only sm:not-sr-only">Canal</span>
-        <select
-          value={canal}
-          onChange={(e) => cambiarCanal(e.target.value)}
-          className="min-w-0 max-w-full truncate rounded-lg border border-slate-300 bg-white py-2 pl-3 pr-8 text-sm sm:max-w-xs"
-        >
-          <option value="">Todos los canales ({items.length})</option>
-          {canales.map(([valor, nombre, n]) => (
-            <option key={valor} value={valor}>
-              {nombre} ({n})
-            </option>
-          ))}
-        </select>
-      </label>
+      {/* En la pantalla de vivo no hay guía: ahí se cambia de canal con los chips. */}
+      {!enVivoVisible && !soloVivo && (
+      <button
+        ref={botonGuiaRef}
+        type="button"
+        onClick={() => setGuiaAbierta(true)}
+        aria-haspopup="dialog"
+        aria-expanded={guiaAbierta}
+        className="flex h-9 items-center gap-1.5 rounded-full bg-white/10 px-3.5 text-sm font-semibold text-slate-100 hover:bg-white/20"
+      >
+        <span aria-hidden="true">☰</span> Guía
+      </button>
+      )}
     </header>
   );
 
   if (isLoading) {
     return (
-      <div className="flex min-h-[50vh] items-center justify-center text-slate-600">
+      <div className="flex min-h-[50vh] items-center justify-center text-slate-300">
         <TvIcon className="mr-2 h-6 w-6 animate-pulse" aria-hidden="true" /> Sintonizando Overtime TV…
       </div>
     );
@@ -509,8 +740,8 @@ const TvPage: React.FC = () => {
   if (isError || errorApi) {
     return (
       <div className="mx-auto max-w-md py-16 text-center">
-        <p className="mb-4 text-slate-700">No pudimos encender Overtime TV.</p>
-        {codigoSoporteDe(error) && <p className="mb-4 text-xs text-slate-500">Código de soporte:{codigoSoporteDe(error)}</p>}
+        <p className="mb-4 text-slate-200">No pudimos encender Overtime TV.</p>
+        {codigoSoporteDe(error) && <p className="mb-4 text-xs text-slate-400">Código de soporte:{codigoSoporteDe(error)}</p>}
         <button
           type="button"
           onClick={() => (errorApi ? window.location.reload() : refetch())}
@@ -526,6 +757,7 @@ const TvPage: React.FC = () => {
     return (
       <div className="min-w-0 space-y-3 sm:space-y-4">
         {encabezado}
+        {chipsCanales}
         <EnVivo
           vivos={vivosCanal}
           senal={senal}
@@ -540,7 +772,8 @@ const TvPage: React.FC = () => {
     return (
       <div className="min-w-0 space-y-3 sm:space-y-4">
         {encabezado}
-        <div className="mx-auto max-w-md py-16 text-center text-slate-700">
+        {chipsCanales}
+        <div className="mx-auto max-w-md py-16 text-center text-slate-200">
           <p className="mb-4">Ahora no hay nada transmitiéndose en vivo. Cuando empiece una transmisión, aparece acá sola.</p>
           {items.length > 0 && (
             <button
@@ -558,7 +791,7 @@ const TvPage: React.FC = () => {
 
   if (items.length === 0) {
     return (
-      <div className="mx-auto max-w-md py-16 text-center text-slate-700">
+      <div className="mx-auto max-w-md py-16 text-center text-slate-200">
         Todavía no hay partidos con video. Cuando se carguen links de YouTube a los partidos, van a aparecer acá.
       </div>
     );
@@ -573,8 +806,8 @@ const TvPage: React.FC = () => {
       {encabezado}
 
       {vivosCanal.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-2">
-          <p className="flex min-w-0 items-center gap-2 text-sm font-medium text-red-900">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-500/40 bg-red-950/60 px-4 py-2">
+          <p className="flex min-w-0 items-center gap-2 text-sm font-medium text-red-100">
             <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-red-600" aria-hidden="true" />
             <span className="truncate">
               {vivosCanal.length > 1 ? `${vivosCanal.length} transmisiones en vivo ahora` : `En vivo ahora: ${vivosCanal[0].titulo}`}
@@ -590,7 +823,7 @@ const TvPage: React.FC = () => {
         </div>
       )}
 
-      <div className="grid min-w-0 gap-3 sm:gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="grid min-w-0 gap-3 sm:gap-4">
         <div
           ref={pantalla}
           className={`min-w-0 overflow-hidden bg-black text-white ${
@@ -757,54 +990,129 @@ const TvPage: React.FC = () => {
           )}
         </div>
 
-        <aside className="flex min-w-0 flex-col rounded-xl border border-slate-200 bg-white lg:max-h-[36rem]">
-          <div role="tablist" aria-label="Programación" className="flex border-b border-slate-200">
-            {(
-              [
-                ['guia', 'Guía'],
-                ['ondemand', 'On demand'],
-              ] as const
-            ).map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={pestana === id}
-                onClick={() => setPestana(id)}
-                className={`min-h-11 flex-1 px-4 py-2.5 text-sm font-semibold ${
-                  pestana === id ? 'border-b-2 border-brand-600 text-brand-700' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
+        {guiaAbierta && (
+        <div className="fixed inset-0 z-[60]">
+        <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={cerrarGuia} aria-hidden="true" />
+        <div
+          ref={panelGuiaRef}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="tv-guia-titulo"
+          className="absolute inset-x-0 bottom-0 flex max-h-[80dvh] min-w-0 flex-col rounded-t-2xl border border-white/10 bg-slate-900 text-slate-100 shadow-2xl sm:inset-x-auto sm:inset-y-0 sm:right-0 sm:max-h-none sm:w-96 sm:rounded-none sm:rounded-l-2xl"
+        >
+          <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
+            <h2 id="tv-guia-titulo" className="text-sm font-bold uppercase tracking-wider text-slate-200">Guía</h2>
+            <button
+              type="button"
+              onClick={cerrarGuia}
+              className="flex h-9 w-9 items-center justify-center rounded-lg text-lg text-slate-300 hover:bg-white/10 hover:text-white"
+              aria-label="Cerrar la guía"
+            >
+              ✕
+            </button>
           </div>
 
-          <div className="min-w-0 p-2 lg:overflow-y-auto">
-            {pestana === 'guia' ? (
-              <ol>
-                {emisiones.map((e) => {
-                  const esActual = actual !== null && e.desde === actual.desde;
+          <div className="min-w-0 flex-1 overflow-y-auto overscroll-contain p-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
+            {/* Canales con lo que está al aire en cada uno; el elegido se despliega con su programación. */}
+            <ul className="space-y-1">
+              {alAirePorCanal.map((c) => {
+                const activo = canal === c.valor;
+                const enVivo = c.vivos.length > 0;
+                const linea = enVivo
+                  ? c.vivos[0].titulo
+                  : c.soloVivo
+                    ? 'Sin transmisión ahora'
+                    : c.actual
+                      ? titulo(c.actual.video)
+                      : 'Sin programación';
+                const abierto = expandidos.has(c.valor);
+                const idProg = `tv-prog-${c.valor || 'todo'}`;
+                return (
+                  <li key={c.valor || 'todo'}>
+                    {/* Tocar el canal sólo despliega/colapsa su programación; se cambia al tocar un partido. */}
+                    <button
+                      type="button"
+                      onClick={() => alternarCanal(c.valor)}
+                      aria-expanded={abierto}
+                      aria-controls={idProg}
+                      className={`flex w-full min-w-0 items-start gap-2 rounded-lg px-2 py-2 text-left text-sm transition ${
+                        activo ? 'bg-white/10 ring-1 ring-white/20' : 'hover:bg-white/5'
+                      }`}
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center gap-1.5">
+                          {enVivo && <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-red-500" aria-label="en vivo" />}
+                          <span className={`truncate font-bold ${activo ? 'text-white' : 'text-slate-200'}`}>{c.nombre}</span>
+                        </span>
+                        <span className="block truncate text-xs text-slate-300">{linea}</span>
+                        {!enVivo && c.actual && (
+                          <span className="mt-1 block h-1 overflow-hidden rounded bg-white/15">
+                            <span
+                              className="block h-full bg-red-600"
+                              style={{ width: `${Math.min(100, ((ahora - c.actual.desde) / (c.actual.hasta - c.actual.desde)) * 100)}%` }}
+                            />
+                          </span>
+                        )}
+                        {!enVivo && c.sigue && (
+                          <span className="mt-0.5 block truncate text-2xs text-slate-400">
+                            {hora(c.sigue.desde)} · {titulo(c.sigue.video)}
+                          </span>
+                        )}
+                      </span>
+                      <span className="flex shrink-0 items-center gap-1.5">
+                        {activo && <span className="text-2xs font-bold uppercase text-red-400">Viendo</span>}
+                        <span className={`text-slate-400 transition-transform ${abierto ? 'rotate-90' : ''}`} aria-hidden="true">›</span>
+                      </span>
+                    </button>
+
+                    {abierto && c.soloVivo && (
+                      <div id={idProg} className="mb-2 ml-2 border-l border-white/10 pl-1">
+                        {c.vivos.length > 0 ? (
+                          c.vivos.map((v) => (
+                            <button
+                              key={v.videoId}
+                              type="button"
+                              onClick={() => irA(c.valor)}
+                              className="flex w-full min-w-0 items-center gap-2 rounded-lg px-2 py-2 text-left text-sm hover:bg-white/5"
+                            >
+                              <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-red-500" aria-hidden="true" />
+                              <span className="min-w-0 flex-1 truncate font-semibold text-white">{v.titulo}</span>
+                              <span className="shrink-0 text-xs font-bold text-red-400">VIVO</span>
+                            </button>
+                          ))
+                        ) : (
+                          <p className="px-2 py-2 text-xs text-slate-400">Cuando empiece una transmisión, aparece acá.</p>
+                        )}
+                      </div>
+                    )}
+
+                    {abierto && !c.soloVivo && (
+              <ol id={idProg} className="mb-2 ml-2 border-l border-white/10 pl-1">
+                {c.emisiones.map((e) => {
+                  const esActual = c.actual !== null && e.desde === c.actual.desde;
                   const yaPaso = e.hasta <= ahora;
+                  const futuro = e.desde > ahora;
                   return (
                     <li key={`${e.desde}-${e.video._id}`}>
                       <button
                         type="button"
-                        onClick={() => (esActual ? volverAlVivo() : verOnDemand(e.video._id))}
-                        className={`flex w-full min-w-0 gap-3 rounded-lg px-2 py-2 text-left text-sm hover:bg-slate-50 ${
-                          esActual ? 'bg-red-50' : ''
+                        // Lo que está al aire → ese canal en vivo; lo ya emitido o lo que viene → on demand.
+                        onClick={() => irA(c.valor, esActual ? undefined : e.video._id)}
+                        title={futuro ? 'Todavía no se emitió: lo ves on demand desde el principio' : undefined}
+                        className={`flex w-full min-w-0 gap-3 rounded-lg px-2 py-2 text-left text-sm hover:bg-white/5 ${
+                          esActual ? 'bg-red-500/15' : ''
                         }`}
                       >
-                        <span className={`w-12 shrink-0 tabular-nums ${yaPaso ? 'text-slate-500' : 'text-slate-700'}`}>
+                        <span className={`w-12 shrink-0 tabular-nums ${yaPaso ? 'text-slate-400' : 'text-slate-200'}`}>
                           {hora(e.desde)}
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className={`block truncate font-semibold ${yaPaso ? 'text-slate-500' : 'text-slate-900'}`}>
+                          <span className={`block truncate font-semibold ${yaPaso ? 'text-slate-400' : 'text-white'}`}>
                             {titulo(e.video)}
                           </span>
-                          <span className="block truncate text-xs text-slate-600">{subtitulo(e.video)}</span>
+                          <span className="block truncate text-xs text-slate-400">{subtitulo(e.video)}</span>
                           {esActual && (
-                            <span className="mt-1 block h-1 overflow-hidden rounded bg-red-100">
+                            <span className="mt-1 block h-1 overflow-hidden rounded bg-white/15">
                               <span
                                 className="block h-full bg-red-600"
                                 style={{ width: `${Math.min(100, ((ahora - e.desde) / (e.hasta - e.desde)) * 100)}%` }}
@@ -812,35 +1120,35 @@ const TvPage: React.FC = () => {
                             </span>
                           )}
                         </span>
-                        {esActual && <span className="shrink-0 text-xs font-bold text-red-600">AHORA</span>}
-                        {yaPaso && <span className="shrink-0 text-xs font-semibold text-brand-700">Ver</span>}
+                        {esActual && <span className="shrink-0 text-xs font-bold text-red-400">AHORA</span>}
+                        {!esActual && <span className="shrink-0 text-xs font-semibold text-slate-200">Ver</span>}
                       </button>
                     </li>
                   );
                 })}
               </ol>
-            ) : (
-              <ul>
-                {catalogoCanal.map((v) => (
-                  <li key={v._id}>
-                    <button
-                      type="button"
-                      onClick={() => verOnDemand(v._id)}
-                      className={`w-full min-w-0 rounded-lg px-2 py-2 text-left text-sm hover:bg-slate-50 ${
-                        vod?._id === v._id ? 'bg-brand-50' : ''
-                      }`}
-                    >
-                      <span className="block truncate font-semibold text-slate-900">{titulo(v)}</span>
-                      <span className="block truncate text-xs text-slate-600">
-                        {subtitulo(v)} · {Math.round(v.duracion / 60)} min
-                      </span>
-                    </button>
+                    )}
                   </li>
-                ))}
-              </ul>
-            )}
+                );
+              })}
+            </ul>
           </div>
-        </aside>
+        </div>
+        </div>
+        )}
+      </div>
+
+      {/* Catálogo en filas (Netflix): todo se ve on demand desde el principio. */}
+      <div className="space-y-6 pt-2 sm:space-y-8 sm:pt-4">
+        {filasCatalogo.map((f) => (
+          <FilaCatalogo
+            key={f.titulo}
+            titulo={f.titulo}
+            videos={f.videos}
+            progreso={f.conProgreso ? progresoVod : undefined}
+            onVer={verDesdeFila}
+          />
+        ))}
       </div>
     </div>
   );
