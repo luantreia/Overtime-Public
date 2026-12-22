@@ -3,7 +3,7 @@ import { type Temporada } from '../services/temporadaService';
 import { type Fase } from '../services/faseService';
 import { type Partido, type PartidoEstado } from '../../partidos/services/partidoService';
 import { TablaPosiciones } from '../../../shared/components/TablaPosiciones/TablaPosiciones';
-import { Bracket } from '../../../shared/components/Bracket/Bracket';
+import { ArbolLlave, BracketMovil, MarcoEpico } from '../../../shared/components/Bracket/Bracket';
 import PartidoCard from '../../../shared/components/PartidoCard/PartidoCard';
 import { EquipoCompetenciaModal } from './EquipoCompetenciaModal';
 
@@ -47,6 +47,7 @@ export const CompetenciaResultadosTab: React.FC<CompetenciaResultadosTabProps> =
   onPartidoClick,
 }) => {
   const [selectedEstado, setSelectedEstado] = useState<EstadoFiltro>('');
+  const [vistaLlave, setVistaLlave] = useState<'arbol' | 'rondas'>('arbol');
   const [selectedTeam, setSelectedTeam] = useState<{ _id: string; nombre: string; escudo?: string } | null>(null);
 
   const noTemporadas = temporadas.length === 0;
@@ -60,16 +61,18 @@ export const CompetenciaResultadosTab: React.FC<CompetenciaResultadosTabProps> =
   const isListView = faseDetails && faseDetails.tipo !== 'grupo' && faseDetails.tipo !== 'liga' && faseDetails.tipo !== 'playoff';
 
   return (
-    <div className="p-6">
+    // Una sola vista: filtros en una línea fija arriba y el contenido (tabla/llave/partidos) ocupa el
+    // resto con su propio scroll, dentro del panel de la página.
+    <div className="flex h-full flex-col">
       {/* Selectors */}
-      <div className="flex flex-wrap gap-4 mb-6">
-        <div className="w-full sm:w-auto sm:min-w-[180px]">
-          <label htmlFor="temporada" className="block text-xs font-medium text-slate-500 mb-1">Temporada</label>
+      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-slate-100 p-2">
+        <div className="min-w-0 flex-1 sm:flex-none sm:min-w-[160px]">
+          <label htmlFor="temporada" className="sr-only">Temporada</label>
           <select
             id="temporada"
             value={selectedTemporada}
             onChange={(e) => onTemporadaChange(e.target.value)}
-            className="block w-full rounded-md border-slate-300 shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm p-2 border"
+            className="block w-full rounded-lg border border-slate-300 bg-white py-1.5 pl-2 pr-7 text-sm focus:border-brand-500 focus:ring-brand-500"
             disabled={noTemporadas}
           >
             {noTemporadas
@@ -81,13 +84,13 @@ export const CompetenciaResultadosTab: React.FC<CompetenciaResultadosTabProps> =
           </select>
         </div>
 
-        <div className="w-full sm:w-auto sm:min-w-[160px]">
-          <label htmlFor="fase" className="block text-xs font-medium text-slate-500 mb-1">Fase</label>
+        <div className="min-w-0 flex-1 sm:flex-none sm:min-w-[150px]">
+          <label htmlFor="fase" className="sr-only">Fase</label>
           <select
             id="fase"
             value={selectedFase}
             onChange={(e) => onFaseChange(e.target.value)}
-            className="block w-full rounded-md border-slate-300 shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm p-2 border"
+            className="block w-full rounded-lg border border-slate-300 bg-white py-1.5 pl-2 pr-7 text-sm focus:border-brand-500 focus:ring-brand-500"
             disabled={!selectedTemporada || fases.length === 0}
           >
             <option value="">{fases.length === 0 ? 'Sin fases' : 'Seleccionar fase'}</option>
@@ -99,13 +102,13 @@ export const CompetenciaResultadosTab: React.FC<CompetenciaResultadosTabProps> =
 
         {/* Estado filter — only relevant for plain-partidos view */}
         {isListView && (
-          <div className="w-full sm:w-auto sm:min-w-[150px]">
-            <label htmlFor="estado-resultados" className="block text-xs font-medium text-slate-500 mb-1">Estado</label>
+          <div className="min-w-0 flex-1 sm:flex-none sm:min-w-[130px]">
+            <label htmlFor="estado-resultados" className="sr-only">Estado</label>
             <select
               id="estado-resultados"
               value={selectedEstado}
               onChange={(e) => setSelectedEstado(e.target.value as EstadoFiltro)}
-              className="block w-full rounded-md border-slate-300 shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm p-2 border"
+              className="block w-full rounded-lg border border-slate-300 bg-white py-1.5 pl-2 pr-7 text-sm focus:border-brand-500 focus:ring-brand-500"
             >
               {(Object.keys(ESTADO_LABELS) as EstadoFiltro[]).map(k => (
                 <option key={k} value={k}>{ESTADO_LABELS[k]}</option>
@@ -116,6 +119,7 @@ export const CompetenciaResultadosTab: React.FC<CompetenciaResultadosTabProps> =
       </div>
 
       {/* Content */}
+      <div className="min-h-0 flex-1 overflow-auto overscroll-contain p-2 sm:p-3">
       {loading ? (
         <div className="p-12 text-center">
           <div className="inline-block h-6 w-6 animate-spin rounded-full border-2 border-brand-600 border-t-transparent"></div>
@@ -134,11 +138,42 @@ export const CompetenciaResultadosTab: React.FC<CompetenciaResultadosTabProps> =
           </p>
         </div>
       ) : (
-        <div>
+        <div className="h-full">
           {faseDetails?.tipo === 'grupo' || faseDetails?.tipo === 'liga' ? (
-            <TablaPosiciones faseId={selectedFase} onEquipoClick={setSelectedTeam} />
+            <TablaPosiciones faseId={selectedFase} onEquipoClick={setSelectedTeam} zonasEnGrilla />
           ) : faseDetails?.tipo === 'playoff' ? (
-            <Bracket matches={fasePartidos} onMatchClick={onPartidoClick} />
+            <>
+              {/* Celular: una ronda por vez, sin scroll. Escritorio: el árbol completo, achicado para entrar. */}
+              {/* El árbol (camino al campeón) en todos los tamaños; en celular se puede pasar a
+                  "Rondas" para ver las tarjetas completas de una ronda. */}
+              <MarcoEpico matches={fasePartidos}>
+                <div className="flex h-full flex-col gap-2">
+                  <div role="group" aria-label="Vista de la llave" className="flex shrink-0 self-end rounded-md bg-slate-100 p-0.5 text-2xs font-bold md:hidden">
+                    {(['arbol', 'rondas'] as const).map((v) => (
+                      <button
+                        key={v}
+                        type="button"
+                        aria-pressed={vistaLlave === v}
+                        onClick={() => setVistaLlave(v)}
+                        className={`rounded px-2 py-0.5 ${vistaLlave === v ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}`}
+                      >
+                        {v === 'arbol' ? 'Árbol' : 'Rondas'}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="min-h-0 flex-1">
+                    {vistaLlave === 'rondas' ? (
+                      <div className="h-full md:hidden">
+                        <BracketMovil matches={fasePartidos} onMatchClick={onPartidoClick} />
+                      </div>
+                    ) : null}
+                    <div className={`h-full ${vistaLlave === 'rondas' ? 'hidden md:block' : ''}`}>
+                      <ArbolLlave matches={fasePartidos} onMatchClick={onPartidoClick} />
+                    </div>
+                  </div>
+                </div>
+              </MarcoEpico>
+            </>
           ) : (
             <>
               {filteredPartidos.length === 0 ? (
@@ -160,7 +195,7 @@ export const CompetenciaResultadosTab: React.FC<CompetenciaResultadosTabProps> =
               ) : (
                 <>
                   <p className="text-xs text-muted mb-3">{filteredPartidos.length} partido{filteredPartidos.length !== 1 ? 's' : ''}</p>
-                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     {filteredPartidos.map((partido) => (
                       <PartidoCard
                         key={partido.id}
@@ -175,6 +210,7 @@ export const CompetenciaResultadosTab: React.FC<CompetenciaResultadosTabProps> =
           )}
         </div>
       )}
+      </div>
 
       {selectedTeam && (
         <EquipoCompetenciaModal

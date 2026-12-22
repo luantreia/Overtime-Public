@@ -47,7 +47,66 @@ interface TablaPosicionesProps {
   destacarEquipo?: string;
   /** Si se pasa, cada fila de equipo se vuelve clickeable e invoca esto en vez de no hacer nada. */
   onEquipoClick?: (equipo: { _id: string; nombre: string; escudo?: string }) => void;
+  /**
+   * Zonas/grupos lado a lado (2 columnas en tablet, 3 en escritorio) en vez de apiladas, para que
+   * una fase con varias zonas entre en una sola vista. Opt-in: quien no lo pasa no ve cambios.
+   */
+  zonasEnGrilla?: boolean;
+  /** 'cancha': para ir sobre el fondo verde (FondoCancha): translúcida, marfil y dorado viejo. */
+  variante?: 'clara' | 'cancha';
 }
+
+/** Clases por variante: la clara es la de siempre; 'cancha' va sobre el paño verde. */
+const ESTILOS = {
+  clara: {
+    bloque: 'border border-slate-200',
+    cabecera: 'border-b border-slate-100 bg-slate-50',
+    titulo: 'text-slate-900',
+    tabla: 'bg-white',
+    th: 'text-slate-500',
+    pos: 'text-muted',
+    pos1: 'text-muted',
+    equipo: 'text-slate-900',
+    num: 'text-slate-600',
+    pts: 'text-slate-900',
+    difPos: 'text-emerald-600',
+    difNeg: 'text-red-600',
+    difCero: 'text-slate-500',
+    clasif: 'bg-emerald-50/60',
+    elim: 'bg-red-50/50',
+    linea: 'border-slate-50',
+    corte: 'border-emerald-400',
+    hover: 'hover:bg-slate-50',
+    pie: 'border-t border-slate-100 bg-slate-50 text-slate-500',
+    marcaClasif: 'bg-emerald-200',
+    marcaElim: 'bg-red-200',
+  },
+  cancha: {
+    bloque: 'border border-white/15 bg-black/15 shadow-lg backdrop-blur-sm',
+    cabecera: 'border-b border-white/10 bg-black/20',
+    titulo: 'text-[#f5f1e3] tracking-wide uppercase',
+    tabla: 'bg-transparent',
+    th: 'text-white/60',
+    pos: 'text-white/60',
+    pos1: 'text-[#e6c36a]',
+    equipo: 'text-white',
+    num: 'text-white/80',
+    pts: 'text-[#e6c36a]',
+    difPos: 'text-emerald-200',
+    difNeg: 'text-rose-200',
+    difCero: 'text-white/60',
+    // Sin fondos de color en las filas (rompían el estilo): el corte de clasificación lo marca la
+    // línea punteada dorada, y los eliminados se atenúan.
+    clasif: '',
+    elim: 'opacity-60',
+    linea: 'border-white/10',
+    corte: 'border-[#e6c36a]/70',
+    hover: 'hover:bg-white/10',
+    pie: 'border-t border-white/10 bg-black/20 text-white/70',
+    marcaClasif: 'bg-[#f5f1e3]/60',
+    marcaElim: 'bg-black/40 ring-1 ring-white/30',
+  },
+} as const;
 
 /** Fila normalizada: las dos vías de entrada (fetch y props) terminan acá. */
 type Fila = {
@@ -109,7 +168,8 @@ const desdeProps = (p: ParticipacionFase): Fila => ({
  * Reordenar acá por puntos —como hacía antes— descartaba silenciosamente esos criterios y podía
  * mostrar un orden distinto al oficial en cuanto dos equipos empataban.
  */
-export const TablaPosiciones: React.FC<TablaPosicionesProps> = ({ faseId, participaciones: participacionesProp, destacarEquipo, onEquipoClick }) => {
+export const TablaPosiciones: React.FC<TablaPosicionesProps> = ({ faseId, participaciones: participacionesProp, destacarEquipo, onEquipoClick, zonasEnGrilla, variante = 'clara' }) => {
+  const e = ESTILOS[variante];
   const [filas, setFilas] = useState<Fila[]>(() =>
     participacionesProp ? participacionesProp.map(desdeProps) : [],
   );
@@ -203,6 +263,7 @@ export const TablaPosiciones: React.FC<TablaPosicionesProps> = ({ faseId, partic
         </div>
       )}
 
+      <div className={zonasEnGrilla && bloques.length > 1 ? `grid items-start gap-3 md:grid-cols-2 ${bloques.length > 2 ? 'xl:grid-cols-3' : ''} [&>div]:mb-0` : ''}>
       {bloques.map(([clave, lista]) => {
         const hayClasificados = lista.some((f) => f.clasificado);
         const hayEliminados = lista.some((f) => f.eliminado);
@@ -214,9 +275,9 @@ export const TablaPosiciones: React.FC<TablaPosicionesProps> = ({ faseId, partic
         }
 
         return (
-          <div key={clave} className="mb-4 last:mb-0 overflow-hidden rounded-xl border border-slate-200">
-            <div className="flex flex-wrap items-baseline gap-2 border-b border-slate-100 bg-slate-50 px-3 py-2">
-              <b className="text-[13px] font-extrabold text-slate-900">
+          <div key={clave} className={`mb-4 last:mb-0 overflow-hidden rounded-xl ${e.bloque}`}>
+            <div className={`flex flex-wrap items-baseline gap-2 px-3 py-2 ${e.cabecera}`}>
+              <b className={`text-[13px] font-extrabold ${e.titulo}`}>
                 {clave === 'general' ? 'Tabla de posiciones' : clave}
               </b>
             </div>
@@ -231,19 +292,19 @@ export const TablaPosiciones: React.FC<TablaPosicionesProps> = ({ faseId, partic
                 alineaban entre sí. Anchos fijos e iguales en las siete columnas garantizan que
                 todas las zonas de una fase se vean con la misma proporción.
               */}
-              <table className="w-full table-fixed border-collapse bg-white [font-variant-numeric:tabular-nums]">
+              <table className={`w-full table-fixed border-collapse [font-variant-numeric:tabular-nums] ${e.tabla}`}>
                 <caption className="sr-only">
                   {clave === 'general' ? 'Tabla de posiciones' : `Tabla de posiciones, ${clave}`}
                 </caption>
                 <thead>
                   <tr>
-                    <th scope="col" className="w-8 py-1.5 px-2 text-left text-2xs font-extrabold uppercase tracking-wide text-slate-500">#</th>
-                    <th scope="col" className="py-1.5 px-2 text-left text-2xs font-extrabold uppercase tracking-wide text-slate-500">Equipo</th>
-                    <th scope="col" className="w-11 py-1.5 px-1 text-center text-2xs font-extrabold uppercase tracking-wide text-slate-500"><abbr title="Partidos jugados" className="no-underline">PJ</abbr></th>
-                    <th scope="col" className="w-11 py-1.5 px-1 text-center text-2xs font-extrabold uppercase tracking-wide text-slate-500 hidden sm:table-cell"><abbr title="Partidos ganados" className="no-underline">PG</abbr></th>
-                    <th scope="col" className="w-11 py-1.5 px-1 text-center text-2xs font-extrabold uppercase tracking-wide text-slate-500 hidden sm:table-cell"><abbr title="Partidos perdidos" className="no-underline">PP</abbr></th>
-                    <th scope="col" className="w-14 py-1.5 px-1 text-center text-2xs font-extrabold uppercase tracking-wide text-slate-500 hidden md:table-cell"><abbr title="Diferencia de puntos" className="no-underline">Dif</abbr></th>
-                    <th scope="col" className="w-14 py-1.5 px-1 text-center text-2xs font-extrabold uppercase tracking-wide text-slate-500"><abbr title="Puntos" className="no-underline">Pts</abbr></th>
+                    <th scope="col" className={`w-8 py-1.5 px-2 text-left text-2xs font-extrabold uppercase tracking-wide ${e.th}`}>#</th>
+                    <th scope="col" className={`py-1.5 px-2 text-left text-2xs font-extrabold uppercase tracking-wide ${e.th}`}>Equipo</th>
+                    <th scope="col" className={`w-11 py-1.5 px-1 text-center text-2xs font-extrabold uppercase tracking-wide ${e.th}`}><abbr title="Partidos jugados" className="no-underline">PJ</abbr></th>
+                    <th scope="col" className={`w-11 py-1.5 px-1 text-center text-2xs font-extrabold uppercase tracking-wide hidden sm:table-cell ${e.th}`}><abbr title="Partidos ganados" className="no-underline">PG</abbr></th>
+                    <th scope="col" className={`w-11 py-1.5 px-1 text-center text-2xs font-extrabold uppercase tracking-wide hidden sm:table-cell ${e.th}`}><abbr title="Partidos perdidos" className="no-underline">PP</abbr></th>
+                    <th scope="col" className={`w-14 py-1.5 px-1 text-center text-2xs font-extrabold uppercase tracking-wide hidden md:table-cell ${e.th}`}><abbr title="Diferencia de puntos" className="no-underline">Dif</abbr></th>
+                    <th scope="col" className={`w-14 py-1.5 px-1 text-center text-2xs font-extrabold uppercase tracking-wide ${e.th}`}><abbr title="Puntos" className="no-underline">Pts</abbr></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -263,16 +324,16 @@ export const TablaPosiciones: React.FC<TablaPosicionesProps> = ({ faseId, partic
                         // click sube hasta acá.
                         onClick={handleClick}
                         className={[
-                          p.clasificado ? 'bg-emerald-50/60' : p.eliminado ? 'bg-red-50/50' : '',
+                          p.clasificado ? e.clasif : p.eliminado ? e.elim : '',
                           esPropio ? 'bg-brand-50 shadow-[inset_3px_0_0_0_#3b5dff]' : '',
-                          esCorte ? 'border-b-2 border-dashed border-emerald-400' : 'border-b border-slate-50 last:border-b-0',
-                          clickable ? 'cursor-pointer hover:bg-slate-50' : '',
+                          esCorte ? `border-b-2 border-dashed ${e.corte}` : `border-b last:border-b-0 ${e.linea}`,
+                          clickable ? `cursor-pointer ${e.hover}` : '',
                         ].filter(Boolean).join(' ')}
                       >
-                        <td className="py-1.5 px-2 text-[11px] font-bold text-muted">
+                        <td className={`py-1.5 px-2 text-2xs font-bold ${(p.posicion ?? index + 1) === 1 ? e.pos1 : e.pos}`}>
                           {p.posicion ?? index + 1}
                         </td>
-                        <td className="py-1.5 px-2 text-[12.5px] font-semibold text-slate-900">
+                        <td className={`py-1.5 px-2 text-[12.5px] font-semibold ${e.equipo}`}>
                           <div className="flex min-w-0 items-center gap-1.5">
                             <Escudo nombre={p.nombre} semilla={p.equipoId ?? p.id} src={p.escudo} />
                             {/* Sin max-w fijo: con table-fixed el ancho real de esta celda ya
@@ -294,30 +355,31 @@ export const TablaPosiciones: React.FC<TablaPosicionesProps> = ({ faseId, partic
                             {!p.clasificado && p.eliminado && <span className="sr-only">(eliminado)</span>}
                           </div>
                         </td>
-                        <td className="py-1.5 px-2 text-center text-[12.5px] text-slate-600">{p.partidosJugados}</td>
-                        <td className="py-1.5 px-2 text-center text-[12.5px] text-slate-600 hidden sm:table-cell">{p.partidosGanados}</td>
-                        <td className="py-1.5 px-2 text-center text-[12.5px] text-slate-600 hidden sm:table-cell">{p.partidosPerdidos}</td>
-                        <td className={`py-1.5 px-2 text-center text-[12.5px] hidden md:table-cell ${p.diferenciaPuntos > 0 ? 'text-emerald-600' : p.diferenciaPuntos < 0 ? 'text-red-600' : 'text-slate-500'}`}>
+                        <td className={`py-1.5 px-2 text-center text-[12.5px] ${e.num}`}>{p.partidosJugados}</td>
+                        <td className={`py-1.5 px-2 text-center text-[12.5px] hidden sm:table-cell ${e.num}`}>{p.partidosGanados}</td>
+                        <td className={`py-1.5 px-2 text-center text-[12.5px] hidden sm:table-cell ${e.num}`}>{p.partidosPerdidos}</td>
+                        <td className={`py-1.5 px-2 text-center text-[12.5px] hidden md:table-cell ${p.diferenciaPuntos > 0 ? e.difPos : p.diferenciaPuntos < 0 ? e.difNeg : e.difCero}`}>
                           {p.diferenciaPuntos > 0 ? `+${p.diferenciaPuntos}` : p.diferenciaPuntos}
                         </td>
-                        <td className="py-1.5 px-2 text-center text-[12.5px] font-extrabold text-slate-900">{p.puntos}</td>
+                        <td className={`py-1.5 px-2 text-center text-[12.5px] font-extrabold ${e.pts}`}>{p.puntos}</td>
                       </tr>
                     );
                   })}
                 </tbody>
               </table>
             </div>
-            {(hayClasificados || hayEliminados) && (
-              <div className="flex flex-wrap gap-3 border-t border-slate-100 bg-slate-50 px-3 py-1.5 text-2xs text-slate-500">
+            {/* En 'cancha' no hay colores de fila que explicar: la leyenda sobra. */}
+            {variante === 'clara' && (hayClasificados || hayEliminados) && (
+              <div className={`flex flex-wrap gap-3 px-3 py-1.5 text-2xs ${e.pie}`}>
                 {hayClasificados && (
                   <span className="flex items-center gap-1.5">
-                    <i className="inline-block h-2 w-2 rounded-sm bg-emerald-200" />
+                    <i className={`inline-block h-2 w-2 rounded-sm ${e.marcaClasif}`} />
                     Clasifica
                   </span>
                 )}
                 {hayEliminados && (
                   <span className="flex items-center gap-1.5">
-                    <i className="inline-block h-2 w-2 rounded-sm bg-red-200" />
+                    <i className={`inline-block h-2 w-2 rounded-sm ${e.marcaElim}`} />
                     Eliminado
                   </span>
                 )}
@@ -326,6 +388,7 @@ export const TablaPosiciones: React.FC<TablaPosicionesProps> = ({ faseId, partic
           </div>
         );
       })}
+      </div>
     </div>
   );
 };

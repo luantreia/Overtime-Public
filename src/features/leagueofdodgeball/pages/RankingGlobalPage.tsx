@@ -1,12 +1,13 @@
 import React, { useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { RankedService, type LeaderboardItem } from '../../competencias/services/rankedService';
 import { CompetenciaService, type Competencia } from '../../competencias/services/competenciaService';
 import { TemporadaService } from '../../competencias/services/temporadaService';
 import { PlayerRankedHistoryModal } from '../../competencias/components/PlayerRankedHistoryModal';
 import { type RankingScope } from '../../competencias/components/RankingCardHeader';
-import { MagnifyingGlassIcon, TrophyIcon } from '@heroicons/react/24/outline';
+import { MagnifyingGlassIcon } from '@heroicons/react/24/outline';
+import { TablaRanking } from '../components/TablaRanking';
 import { usePageTitle } from '../../../shared/hooks/usePageTitle';
 import { ErrorMessage } from '../../../shared/components/ErrorMessage';
 import { codigoSoporteDe } from '../../../shared/utils/codigoSoporte';
@@ -156,15 +157,6 @@ const CintaInfinita = ({ n, render }: { n: number; render: (i: number, copia: bo
   );
 };
 
-const Delta = ({ v }: { v?: number }) =>
-  !v ? (
-    <span className="w-9 text-right text-2xs tabular-nums text-muted">—</span>
-  ) : (
-    <span className={`w-9 text-right text-2xs font-bold tabular-nums ${v > 0 ? 'text-emerald-700' : 'text-red-700'}`}>
-      {v > 0 ? '+' : ''}
-      {Math.round(v)}
-    </span>
-  );
 
 export default function RankingGlobalPage() {
   usePageTitle('Ranking ELO de dodgeball', {
@@ -235,9 +227,6 @@ export default function RankingGlobalPage() {
     ? rankeds.filter((c) => c.nombre.toLowerCase().includes(q) || (c.organizacion?.nombre ?? '').toLowerCase().includes(q) || c.id === compActual?.id)
     : rankeds;
   // La posición es la del ranking completo, aunque se filtre por nombre.
-  const filas = leaderboard
-    .map((it, i) => ({ it, pos: i + 1 }))
-    .filter(({ it }) => !q || (it.playerName ?? '').toLowerCase().includes(q));
 
   const scope: RankingScope = compActual
     ? temporadaId
@@ -327,6 +316,12 @@ export default function RankingGlobalPage() {
             <span className="text-xs font-semibold text-slate-600">
               {modalidad} · {categoria}
             </span>
+            <Link
+              to={`/competencias/${compActual.id}`}
+              className="rounded-full bg-slate-900 px-3 py-1 text-xs font-semibold text-white hover:bg-slate-800"
+            >
+              Ver competencia →
+            </Link>
             {temporadas.length > 0 && (
               <label className="ml-auto flex items-center gap-1.5 text-xs text-slate-600">
                 <span className="sr-only sm:not-sr-only">Temporada</span>
@@ -366,71 +361,15 @@ export default function RankingGlobalPage() {
               onRetry={() => refetch()}
             />
           </div>
-        ) : isPending ? (
-          <div className="space-y-2 p-3" aria-hidden="true">
-            {Array.from({ length: 8 }, (_, i) => (
-              <div key={i} className="h-8 animate-pulse rounded bg-slate-100" />
-            ))}
-          </div>
-        ) : leaderboard.length === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center">
-            <TrophyIcon className="h-10 w-10 text-muted" aria-hidden="true" />
-            <p className="text-sm font-semibold text-slate-700">
-              Sin jugadores rankeados en {compActual ? compActual.nombre : `${modalidad} · ${categoria}`}
-            </p>
-          </div>
         ) : (
           <div className="h-full overflow-y-auto overscroll-contain">
-            <table className="w-full text-sm">
-              <thead className="sticky top-0 z-10 bg-slate-50 text-2xs uppercase tracking-wider text-muted">
-                <tr>
-                  <th scope="col" className="w-10 px-3 py-2 text-left font-semibold">#</th>
-                  <th scope="col" className="px-2 py-2 text-left font-semibold">Jugador</th>
-                  <th scope="col" className="hidden px-2 py-2 text-right font-semibold sm:table-cell">PJ</th>
-                  <th scope="col" className="hidden px-2 py-2 text-right font-semibold sm:table-cell">G-P</th>
-                  <th scope="col" className="px-2 py-2 text-right font-semibold">Rating</th>
-                  <th scope="col" className="px-3 py-2 text-right font-semibold">Últ.</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filas.map(({ it, pos }) => (
-                  <tr
-                    key={it.playerId}
-                    onClick={() => setSelectedPlayer({ id: it.playerId, name: it.playerName || 'Jugador' })}
-                    className="cursor-pointer hover:bg-slate-50"
-                  >
-                    <td className={`px-3 py-1.5 font-black tabular-nums ${pos === 1 ? 'text-amber-600' : pos <= 3 ? 'text-slate-700' : 'text-muted'}`}>{pos}</td>
-                    <td className="max-w-0 px-2 py-1.5">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setSelectedPlayer({ id: it.playerId, name: it.playerName || 'Jugador' });
-                        }}
-                        className="block w-full truncate text-left font-semibold text-slate-900 hover:text-brand-600"
-                      >
-                        {it.playerName || 'Jugador'}
-                      </button>
-                    </td>
-                    <td className="hidden px-2 py-1.5 text-right tabular-nums text-slate-600 sm:table-cell">{it.matchesPlayed}</td>
-                    <td className="hidden px-2 py-1.5 text-right tabular-nums text-slate-600 sm:table-cell">
-                      {it.wins ?? 0}-{it.losses ?? 0}
-                    </td>
-                    <td className="px-2 py-1.5 text-right font-black tabular-nums text-slate-900">{Math.round(it.rating)}</td>
-                    <td className="px-3 py-1.5 text-right">
-                      <Delta v={it.lastDelta} />
-                    </td>
-                  </tr>
-                ))}
-                {filas.length === 0 && (
-                  <tr>
-                    <td colSpan={6} className="px-3 py-6 text-center text-sm text-muted">
-                      Nadie coincide con “{busqueda}”.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
+            <TablaRanking
+              items={leaderboard}
+              cargando={isPending}
+              filtro={busqueda}
+              vacio={`Sin jugadores rankeados en ${compActual ? compActual.nombre : `${modalidad} · ${categoria}`}`}
+              onJugador={setSelectedPlayer}
+            />
           </div>
         )}
       </div>

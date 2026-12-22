@@ -49,14 +49,17 @@ export function useConectoresLlave(enlaces: Map<string, EnlacePartido>) {
     const cont = containerRef.current;
     if (!cont) return;
     const contRect = cont.getBoundingClientRect();
+    // Si la llave está escalada (transform: scale, ej. para entrar en una sola vista), los rects
+    // de pantalla vienen escalados pero el SVG dibuja en coordenadas sin escalar: se divide por k.
+    const k = cont.offsetWidth ? contRect.width / cont.offsetWidth || 1 : 1;
     const nuevos: Conector[] = [];
 
     for (const [hijoId, { padreLocalId, padreVisitanteId }] of enlaces) {
       const hijoEl = tarjetasRef.current.get(hijoId);
       if (!hijoEl) continue;
       const hijoRect = hijoEl.getBoundingClientRect();
-      const xHijo = Math.round(hijoRect.left - contRect.left);
-      const yHijo = Math.round(hijoRect.top - contRect.top + hijoRect.height / 2);
+      const xHijo = Math.round((hijoRect.left - contRect.left) / k);
+      const yHijo = Math.round((hijoRect.top - contRect.top + hijoRect.height / 2) / k);
 
       for (const [lado, padreId] of [
         ['local', padreLocalId],
@@ -69,8 +72,8 @@ export function useConectoresLlave(enlaces: Map<string, EnlacePartido>) {
         nuevos.push({
           id: `${hijoId}-${lado}`,
           lado,
-          x1: Math.round(padreRect.right - contRect.left),
-          y1: Math.round(padreRect.top - contRect.top + padreRect.height / 2),
+          x1: Math.round((padreRect.right - contRect.left) / k),
+          y1: Math.round((padreRect.top - contRect.top + padreRect.height / 2) / k),
           x2: xHijo,
           y2: yHijo,
         });

@@ -28,6 +28,10 @@ type Actividad = {
   fechaFin: string;
   descripcion?: string;
   visibilidadPublica?: boolean;
+  /** Plantilla de la que nació esta instancia (si es de una recurrente). */
+  origenRecurrente?: string | null;
+  /** Generada en el front a partir de una recurrente (todavía sin instancia real). */
+  recurrente?: boolean;
 };
 type ActividadRecurrente = {
   _id: string;
@@ -39,7 +43,6 @@ type ActividadRecurrente = {
   visibilidadPublica?: boolean;
 };
 
-const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
 const ETIQUETA_TIPO: Record<string, string> = { lod: 'Ranked', recreativo: 'Recreativo', jornada: 'Jornada', evento: 'Evento', taller: 'Taller' };
 
 const fechaHoraValue = (p: Partido): number => {
@@ -50,7 +53,6 @@ const fechaHoraValue = (p: Partido): number => {
 const fechaCorta = (iso?: string) =>
   iso ? new Date(iso).toLocaleDateString('es-AR', { weekday: 'short', day: 'numeric', month: 'short' }) : '';
 const horaDe = (iso?: string) => (iso ? new Date(iso).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }) : '');
-const nombreDia = (d: number | string) => (typeof d === 'number' ? DIAS[d] ?? String(d) : String(d).charAt(0).toUpperCase() + String(d).slice(1));
 
 // ── Piezas ──────────────────────────────────────────────────────────────────
 const Panel = ({ titulo, extra, children, className = '' }: { titulo: string; extra?: React.ReactNode; children: React.ReactNode; className?: string }) => (
@@ -97,11 +99,160 @@ const PartidoMini = ({ p, conResultado }: { p: Partido; conResultado?: boolean }
   );
 };
 
+// ── Calendario semanal (actividades recurrentes) ────────────────────────────
+const SEMANA = [
+  { k: 'lunes', c: 'Lun' },
+  { k: 'martes', c: 'Mar' },
+  { k: 'miercoles', c: 'Mié' },
+  { k: 'jueves', c: 'Jue' },
+  { k: 'viernes', c: 'Vie' },
+  { k: 'sabado', c: 'Sáb' },
+  { k: 'domingo', c: 'Dom' },
+];
+// diaSemana viene como 'lunes'…'domingo' (backend); se acepta también 0–6 (0 = domingo) por las dudas.
+const claveDia = (d: number | string) => (typeof d === 'number' ? ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'][d] : String(d).toLowerCase());
+
+const CalendarioSemanal = ({ items }: { items: ActividadRecurrente[] }) => {
+  // Hoy resaltado: getDay() 0 = domingo → índice en SEMANA (lunes primero).
+  const hoy = (new Date().getDay() + 6) % 7;
+  return (
+    <div className="grid h-full min-h-[10rem] grid-cols-7 gap-1">
+      {SEMANA.map((d, i) => {
+        const delDia = items.filter((r) => claveDia(r.diaSemana) === d.k).sort((a, b) => a.horaInicio.localeCompare(b.horaInicio));
+        return (
+          <div key={d.k} className={`flex min-w-0 flex-col rounded-lg ${i === hoy ? 'bg-brand-50 ring-1 ring-brand-200' : 'bg-slate-50'}`}>
+            <p className={`py-1 text-center text-2xs font-bold uppercase ${i === hoy ? 'text-brand-700' : 'text-muted'}`}>{d.c}</p>
+            <ul className="flex-1 space-y-1 p-0.5">
+              {delDia.map((r) => (
+                <li
+                  key={r._id}
+                  title={`${r.nombre} · ${r.horaInicio}–${r.horaFin}`}
+                  className={`rounded px-1 py-0.5 text-2xs leading-tight ${ETIQUETA_TIPO[r.tipo] === 'Ranked' ? 'bg-violet-100 text-violet-900' : 'bg-white text-slate-800 ring-1 ring-slate-200'}`}
+                >
+                  <span className="block font-bold tabular-nums">{r.horaInicio}</span>
+                  <span className="block truncate">{r.nombre}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+
+// ── Calendario mensual (actividades y eventos) ──────────────────────────────
+const claveFecha = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+
+const CalendarioMensual = ({
+  mes,
+  onMes,
+  items,
+  cargando,
+  error,
+}: {
+  mes: Date;
+  onMes: (d: Date) => void;
+  items: Actividad[];
+  cargando: boolean;
+  error: boolean;
+}) => {
+  const hoy = new Date();
+  const [elegido, setElegido] = useState<string | null>(null);
+  const porDia = useMemo(() => {
+    const m = new Map<string, Actividad[]>();
+    for (const a of items) {
+      const k = claveFecha(new Date(a.fechaInicio));
+      m.set(k, [...(m.get(k) ?? []), a]);
+    }
+    return m;
+  }, [items]);
+
+  // Grilla de lunes a domingo, con los días del mes anterior/siguiente para completar semanas.
+  const primero = new Date(mes.getFullYear(), mes.getMonth(), 1);
+  const offset = (primero.getDay() + 6) % 7;
+  const diasMes = new Date(mes.getFullYear(), mes.getMonth() + 1, 0).getDate();
+  const celdas = Array.from({ length: Math.ceil((offset + diasMes) / 7) * 7 }, (_, i) => new Date(mes.getFullYear(), mes.getMonth(), i - offset + 1));
+
+  // Día a listar: el elegido, o hoy si es este mes, o el primero con actividades.
+  const claveLista =
+    elegido ?? (hoy.getMonth() === mes.getMonth() && hoy.getFullYear() === mes.getFullYear() ? claveFecha(hoy) : [...porDia.keys()][0] ?? null);
+  const lista = claveLista ? porDia.get(claveLista) ?? [] : [];
+  const cambiarMes = (n: number) => {
+    setElegido(null);
+    onMes(new Date(mes.getFullYear(), mes.getMonth() + n, 1));
+  };
+
+  return (
+    <div className="flex h-full flex-col gap-2">
+      <div className="flex items-center justify-between">
+        <button type="button" onClick={() => cambiarMes(-1)} className="rounded px-2 py-0.5 text-sm text-slate-600 hover:bg-slate-100" aria-label="Mes anterior">‹</button>
+        <p className="text-xs font-bold capitalize text-slate-800">{mes.toLocaleDateString('es-AR', { month: 'long', year: 'numeric' })}</p>
+        <button type="button" onClick={() => cambiarMes(1)} className="rounded px-2 py-0.5 text-sm text-slate-600 hover:bg-slate-100" aria-label="Mes siguiente">›</button>
+      </div>
+      <div className="grid grid-cols-7 gap-0.5 text-center">
+        {SEMANA.map((d) => (
+          <span key={d.k} className="text-2xs font-semibold uppercase text-muted">{d.c.charAt(0)}</span>
+        ))}
+        {celdas.map((d) => {
+          const k = claveFecha(d);
+          const delMes = d.getMonth() === mes.getMonth();
+          const acts = porDia.get(k) ?? [];
+          const hayEvento = acts.some((a) => a.tipo === 'evento');
+          const esHoy = k === claveFecha(hoy);
+          const activo = k === claveLista;
+          return (
+            <button
+              key={k}
+              type="button"
+              disabled={!delMes}
+              onClick={() => setElegido(k)}
+              aria-label={`${d.getDate()}${acts.length ? `, ${acts.length} actividad${acts.length > 1 ? 'es' : ''}` : ''}`}
+              aria-pressed={activo}
+              className={`relative flex h-7 items-center justify-center rounded text-xs tabular-nums transition ${
+                !delMes ? 'text-slate-300' : activo ? 'bg-slate-900 font-bold text-white' : esHoy ? 'font-bold text-brand-700 ring-1 ring-brand-300' : 'text-slate-700 hover:bg-slate-100'
+              }`}
+            >
+              {d.getDate()}
+              {delMes && acts.length > 0 && (
+                <span className={`absolute bottom-0.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full ${hayEvento ? 'bg-amber-500' : activo ? 'bg-white' : 'bg-brand-500'}`} aria-hidden="true" />
+              )}
+            </button>
+          );
+        })}
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto border-t border-slate-100 pt-1">
+        {cargando ? (
+          <Vacio texto="Cargando…" />
+        ) : error ? (
+          <Vacio texto="No pudimos cargar las actividades. Probá de nuevo en un rato." />
+        ) : lista.length === 0 ? (
+          <Vacio texto={items.length === 0 ? 'No hay actividades este mes.' : 'Nada ese día.'} />
+        ) : (
+          <ul className="space-y-1">
+            {lista.map((a) => (
+              <li key={a._id} className="flex items-center gap-2 rounded-lg px-2 py-1 text-sm">
+                <span className="w-10 shrink-0 text-2xs tabular-nums text-muted">{horaDe(a.fechaInicio)}</span>
+                <span className="min-w-0 flex-1 truncate font-medium text-slate-800">
+                  {a.nombre}
+                  {(a.recurrente || a.origenRecurrente) && <span className="ml-1 text-2xs font-normal text-muted" title="Se repite todas las semanas">↻ semanal</span>}
+                </span>
+                <span className={`shrink-0 rounded-full px-2 py-0.5 text-2xs font-bold ${a.tipo === 'evento' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-700'}`}>
+                  {ETIQUETA_TIPO[a.tipo] ?? a.tipo}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+};
+
 // ── Página ──────────────────────────────────────────────────────────────────
 const SedeDetalle: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const [pestana, setPestana] = useState<'partidos' | 'actividades' | 'sede'>('partidos');
-  const [filtroAct, setFiltroAct] = useState<'todas' | 'eventos'>('todas');
 
   const { data: sede, isLoading, error } = useQuery({
     queryKey: ['sede', id],
@@ -116,11 +267,16 @@ const SedeDetalle: React.FC = () => {
     enabled: !!id,
   });
 
-  // Actividades: hoy requieren sesión; si falla, se informa en el panel sin romper la página.
-  const desde = useMemo(() => new Date(Date.now() - 86400000).toISOString(), []);
+  // Actividades del mes que muestra el calendario mensual (se pide un mes a la vez).
+  const [mes, setMes] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const actividadesQ = useQuery({
-    queryKey: ['actividades-sede', id],
-    queryFn: () => fetchWithAuth<Actividad[]>(`/actividades/publicas?sede=${id}&desde=${encodeURIComponent(desde)}`),
+    queryKey: ['actividades-sede', id, mes.getFullYear(), mes.getMonth()],
+    queryFn: () => {
+      const desde = new Date(mes.getFullYear(), mes.getMonth(), 1).toISOString();
+      const hasta = new Date(mes.getFullYear(), mes.getMonth() + 1, 1).toISOString();
+      return fetchWithAuth<Actividad[]>(`/actividades/publicas?sede=${id}&desde=${encodeURIComponent(desde)}&hasta=${encodeURIComponent(hasta)}`);
+    },
+    placeholderData: (prev) => prev,
     enabled: !!id,
     retry: false,
   });
@@ -142,10 +298,35 @@ const SedeDetalle: React.FC = () => {
 
   const publicas = <T extends { visibilidadPublica?: boolean }>(xs?: T[]) => (xs ?? []).filter((x) => x.visibilidadPublica !== false);
   const actividades = publicas(actividadesQ.data);
-  const actividadesFiltradas = filtroAct === 'eventos' ? actividades.filter((a) => a.tipo === 'evento') : actividades;
-  const recurrentes = publicas(recurrentesQ.data).sort(
-    (a, b) => (Number(a.diaSemana) || 0) - (Number(b.diaSemana) || 0) || a.horaInicio.localeCompare(b.horaInicio)
-  );
+  const recurrentes = publicas(recurrentesQ.data);
+  /**
+   * El calendario mensual suma las recurrentes: cada plantilla se repite en su día de la semana a
+   * lo largo del mes. Si esa fecha ya tiene la instancia real (Actividad con origenRecurrente =
+   * plantilla), se muestra la real y no se duplica.
+   */
+  const actividadesDelMes = useMemo(() => {
+    const reales = new Set(actividades.filter((a) => a.origenRecurrente).map((a) => `${a.origenRecurrente}|${new Date(a.fechaInicio).toDateString()}`));
+    const dias = new Date(mes.getFullYear(), mes.getMonth() + 1, 0).getDate();
+    const virtuales: Actividad[] = [];
+    for (let d = 1; d <= dias; d++) {
+      const fecha = new Date(mes.getFullYear(), mes.getMonth(), d);
+      const clave = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'][fecha.getDay()];
+      for (const r of recurrentes) {
+        if (claveDia(r.diaSemana) !== clave || reales.has(`${r._id}|${fecha.toDateString()}`)) continue;
+        const [h, m] = r.horaInicio.split(':').map(Number);
+        fecha.setHours(h || 0, m || 0, 0, 0);
+        virtuales.push({
+          _id: `${r._id}-${d}`,
+          nombre: r.nombre,
+          tipo: r.tipo as Actividad['tipo'],
+          fechaInicio: fecha.toISOString(),
+          fechaFin: fecha.toISOString(),
+          recurrente: true,
+        });
+      }
+    }
+    return [...actividades, ...virtuales].sort((a, b) => a.fechaInicio.localeCompare(b.fechaInicio));
+  }, [actividades, recurrentes, mes]);
 
   if (!id || isLoading || error || !sede) {
     return (
@@ -192,15 +373,7 @@ const SedeDetalle: React.FC = () => {
       {recurrentesQ.isLoading ? <Vacio texto="Cargando…" /> : sinSesion(recurrentesQ) ? (
         <Vacio texto="No pudimos cargar las actividades. Probá de nuevo en un rato." />
       ) : recurrentes.length === 0 ? <Vacio texto="No hay actividades fijas cargadas." /> : (
-        <ul className="space-y-1">
-          {recurrentes.map((r) => (
-            <li key={r._id} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-slate-50">
-              <span className="w-20 shrink-0 text-xs font-bold text-slate-700">{nombreDia(r.diaSemana)}</span>
-              <span className="min-w-0 flex-1 truncate font-medium text-slate-800">{r.nombre}</span>
-              <span className="shrink-0 text-xs tabular-nums text-muted">{r.horaInicio}–{r.horaFin}</span>
-            </li>
-          ))}
-        </ul>
+        <CalendarioSemanal items={recurrentes} />
       )}
     </Panel>
   );
@@ -208,41 +381,13 @@ const SedeDetalle: React.FC = () => {
     <Panel
       titulo="Actividades y eventos"
       extra={
-        <div role="group" aria-label="Filtrar" className="flex rounded-md bg-slate-100 p-0.5 text-2xs font-semibold">
-          {(['todas', 'eventos'] as const).map((f) => (
-            <button
-              key={f}
-              type="button"
-              aria-pressed={filtroAct === f}
-              onClick={() => setFiltroAct(f)}
-              className={`rounded px-2 py-0.5 ${filtroAct === f ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}`}
-            >
-              {f === 'todas' ? 'Todas' : 'Eventos'}
-            </button>
-          ))}
-        </div>
+        <span className="flex items-center gap-2 text-2xs text-muted">
+          <span className="flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-brand-500" aria-hidden="true" />Actividad</span>
+          <span className="flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden="true" />Evento</span>
+        </span>
       }
     >
-      {actividadesQ.isLoading ? <Vacio texto="Cargando…" /> : sinSesion(actividadesQ) ? (
-        <Vacio texto="No pudimos cargar las actividades. Probá de nuevo en un rato." />
-      ) : actividadesFiltradas.length === 0 ? (
-        <Vacio texto={filtroAct === 'eventos' ? 'No hay eventos próximos.' : 'No hay actividades próximas.'} />
-      ) : (
-        <ul className="space-y-1">
-          {actividadesFiltradas.map((a) => (
-            <li key={a._id} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-slate-50">
-              <span className="w-14 shrink-0 text-2xs leading-tight text-muted">
-                <span className="block font-semibold uppercase">{fechaCorta(a.fechaInicio)}</span>
-                <span className="block tabular-nums">{horaDe(a.fechaInicio)}</span>
-              </span>
-              <span className="min-w-0 flex-1 truncate font-medium text-slate-800">{a.nombre}</span>
-              <span className={`shrink-0 rounded-full px-2 py-0.5 text-2xs font-bold ${a.tipo === 'evento' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-700'}`}>
-                {ETIQUETA_TIPO[a.tipo] ?? a.tipo}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
+      <CalendarioMensual mes={mes} onMes={setMes} items={actividadesDelMes} cargando={actividadesQ.isLoading} error={sinSesion(actividadesQ)} />
     </Panel>
   );
   const panelSede = (

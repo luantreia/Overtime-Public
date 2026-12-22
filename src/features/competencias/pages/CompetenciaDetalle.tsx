@@ -15,7 +15,7 @@ import {
   CompetenciaPartidosTab,
   CompetenciaResultadosTab
 } from '../components';
-import { CompetenciaLeaderboardTab } from '../components/CompetenciaLeaderboardTab';
+import { TablaRanking } from '../../leagueofdodgeball/components/TablaRanking';
 import { type RankingScope } from '../components/RankingCardHeader';
 import { BackButton, LoadingSpinner, useSmartBack } from '../../../shared/components';
 
@@ -184,6 +184,7 @@ const CompetenciaDetalle: React.FC = () => {
 
   // Modal Detail state
   const [selectedPlayer, setSelectedPlayer] = useState<{ id: string, name: string } | null>(null);
+  const [busquedaLb, setBusquedaLb] = useState('');
 
   // Sync selectedPlayer with URL param
   useEffect(() => {
@@ -245,8 +246,10 @@ const CompetenciaDetalle: React.FC = () => {
   }
 
   return (
-    <div className="min-h-dvh bg-slate-50 py-8">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+    // Una sola vista: alto = pantalla − header − barra inferior (medidos por Navbar) − padding del <main>.
+    // Encabezado y pestañas fijos; el contenido de la pestaña tiene su propio scroll.
+    <div className="flex h-[calc(100dvh-var(--alto-header,3.5rem)-var(--alto-barra-inferior,4rem)-1.5rem)] flex-col lg:h-[calc(100dvh-var(--alto-header,4rem)-3rem)]">
+      <div className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col gap-2">
         {/* Header */}
         <CompetenciaHeader
           competencia={competencia}
@@ -255,15 +258,15 @@ const CompetenciaDetalle: React.FC = () => {
         />
 
         {/* Tabs */}
-        <div className="mb-6 border-b border-slate-200 overflow-x-auto">
-          <nav className="-mb-px flex space-x-8 whitespace-nowrap" aria-label="Tabs">
+        <div className="shrink-0 overflow-x-auto border-b border-slate-200">
+          <nav className="-mb-px flex space-x-6 whitespace-nowrap" aria-label="Tabs">
             <button
               onClick={() => updateParams({ tab: 'info' })}
               className={`${
                 activeTab === 'info'
                   ? 'border-brand-500 text-brand-600'
                   : 'border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-700'
-              } whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium`}
+              } whitespace-nowrap border-b-2 py-2.5 px-1 text-sm font-medium`}
             >
               Información
             </button>
@@ -273,7 +276,7 @@ const CompetenciaDetalle: React.FC = () => {
                 activeTab === 'partidos'
                   ? 'border-brand-500 text-brand-600'
                   : 'border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-700'
-              } whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium`}
+              } whitespace-nowrap border-b-2 py-2.5 px-1 text-sm font-medium`}
             >
               Partidos
             </button>
@@ -284,7 +287,7 @@ const CompetenciaDetalle: React.FC = () => {
                   activeTab === 'resultados'
                     ? 'border-brand-500 text-brand-600'
                     : 'border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-700'
-                } whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium`}
+                } whitespace-nowrap border-b-2 py-2.5 px-1 text-sm font-medium`}
               >
                 Posiciones
               </button>
@@ -296,7 +299,7 @@ const CompetenciaDetalle: React.FC = () => {
                   activeTab === 'leaderboard'
                     ? 'border-brand-500 text-brand-600'
                     : 'border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-700'
-                } whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium`}
+                } whitespace-nowrap border-b-2 py-2.5 px-1 text-sm font-medium`}
               >
                 Leaderboard
               </button>
@@ -305,7 +308,16 @@ const CompetenciaDetalle: React.FC = () => {
         </div>
 
         {/* Content */}
-        <div className="bg-white rounded-lg shadow-sm border border-slate-200 min-h-[400px]">
+        {/* Fondo con algo de textura, sin romper el estilo claro: degradé suave + grilla de puntos
+            muy tenue (como una pizarra táctica) y un toque de la marca arriba. */}
+        <div
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-lg border border-slate-200 bg-gradient-to-b from-brand-50/60 via-white to-slate-50 shadow-sm"
+          style={{
+            backgroundImage:
+              'radial-gradient(rgba(15,23,42,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(245,247,255,0.6), #ffffff 40%, #f8fafc)',
+            backgroundSize: '16px 16px, 100% 100%',
+          }}
+        >
           {activeTab === 'info' && (
             <CompetenciaInfoTab
               competencia={competencia}
@@ -350,20 +362,41 @@ const CompetenciaDetalle: React.FC = () => {
             />
           )}
 
+          {/* Igual que /ranking: buscador + temporada arriba (fijos) y la misma tabla compacta. */}
           {activeTab === 'leaderboard' && (
-            <CompetenciaLeaderboardTab
-              temporadas={temporadas}
-              selectedTemporada={selectedTemporada}
-              onTemporadaChange={(tid: string) => updateParams({ temporada: tid })}
-              loading={loadingLeaderboard}
-              leaderboard={leaderboard}
-              jugadoresComp={jugadoresComp}
-              onPlayerClick={handlePlayerClick}
-              competenciaId={id!}
-              scope={leaderboardScope}
-              modalidad={(competencia as any)?.modalidad || 'Foam'}
-              categoria={(competencia as any)?.categoria || 'Libre'}
-            />
+            <div className="flex h-full flex-col">
+              <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-slate-100 p-2">
+                <label className="relative min-w-0 flex-1 sm:max-w-xs">
+                  <span className="sr-only">Buscar jugador</span>
+                  <input
+                    type="search"
+                    value={busquedaLb}
+                    onChange={(e) => setBusquedaLb(e.target.value)}
+                    placeholder="Buscar jugador…"
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                  />
+                </label>
+                {temporadas.length > 0 && (
+                  <label className="flex items-center gap-1.5 text-xs text-slate-600">
+                    <span className="sr-only sm:not-sr-only">Temporada</span>
+                    <select
+                      value={selectedTemporada === 'global' ? '' : selectedTemporada || ''}
+                      onChange={(e) => updateParams({ temporada: e.target.value || 'global' })}
+                      className="rounded-lg border border-slate-300 bg-white py-1 pl-2 pr-7 text-xs"
+                    >
+                      <option value="">Todas</option>
+                      {temporadas.map((t: any) => (
+                        <option key={t._id} value={t._id}>{t.nombre}</option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                <span className="ml-auto text-2xs text-muted">{leaderboard.length} jugadores</span>
+              </div>
+              <div className="min-h-0 flex-1 overflow-y-auto">
+                <TablaRanking items={leaderboard} cargando={loadingLeaderboard} filtro={busquedaLb} onJugador={handlePlayerClick} />
+              </div>
+            </div>
           )}
         </div>
       </div>

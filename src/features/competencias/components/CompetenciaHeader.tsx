@@ -8,41 +8,39 @@ interface CompetenciaHeaderProps {
   onBack: () => void;
 }
 
+/**
+ * Encabezado compacto (una o dos líneas): volver, nombre, organización y chips de modalidad,
+ * categoría, ranked y estado. La descripción larga queda en la pestaña Información.
+ */
 export const CompetenciaHeader: React.FC<CompetenciaHeaderProps> = ({ competencia, isRanked, onBack }) => {
+  const c = competencia as any;
   return (
-    <div className="mb-8 bg-white rounded-lg shadow-sm p-6 border border-slate-200">
-      <button onClick={onBack} className="mb-4 text-sm text-slate-500 hover:text-slate-700 flex items-center gap-1">
-        ← Volver
+    <div className="flex items-center gap-3">
+      <button
+        type="button"
+        onClick={onBack}
+        aria-label="Volver"
+        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-lg text-slate-600 hover:bg-slate-200"
+      >
+        ←
       </button>
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold text-slate-900">{competencia.nombre}</h1>
-          {(competencia as any).organizacion?.nombre && (
-            <Link
-              to={`/organizaciones/${(competencia as any).organizacion._id || (competencia as any).organizacion.id}`}
-              className="mt-1 inline-block text-sm font-medium text-brand-600 hover:underline"
-            >
-              {(competencia as any).organizacion.nombre}
+      {(c.foto || c.imagen || c.organizacion?.logo) && (
+        <img src={c.foto || c.imagen || c.organizacion?.logo} alt="" className="h-10 w-10 shrink-0 rounded-lg bg-white object-cover ring-1 ring-slate-200" />
+      )}
+      <div className="min-w-0 flex-1">
+        <h1 className="truncate text-lg font-black tracking-tight text-slate-900 sm:text-xl">{competencia.nombre}</h1>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+          {c.organizacion?.nombre && (
+            <Link to={`/organizaciones/${c.organizacion._id || c.organizacion.id}`} className="truncate font-medium text-brand-600 hover:underline">
+              {c.organizacion.nombre}
             </Link>
           )}
-          <p className="mt-1 text-slate-600">{competencia.descripcion || 'Sin descripción'}</p>
-          <div className="mt-2 flex gap-2">
-            <span className="inline-flex items-center rounded-full bg-brand-50 px-2 py-1 text-xs font-medium text-brand-700 ring-1 ring-inset ring-brand-700/10">
-              {(competencia as any).modalidad || 'General'}
-            </span>
-            <span className="inline-flex items-center rounded-full bg-purple-50 px-2 py-1 text-xs font-medium text-purple-700 ring-1 ring-inset ring-purple-700/10">
-              {(competencia as any).categoria || 'General'}
-            </span>
-            {isRanked && (
-              <span className="inline-flex items-center rounded-full bg-yellow-50 px-2 py-1 text-xs font-medium text-yellow-800 ring-1 ring-inset ring-yellow-600/20">
-                🏆 Ranked
-              </span>
-            )}
-          </div>
-        </div>
-        <div className="text-right">
-          <div className="text-sm text-slate-500">Estado</div>
-          <div className="font-medium capitalize text-slate-900">{competencia.estado?.replace('_', ' ') || 'Desconocido'}</div>
+          <span className="rounded-full bg-brand-50 px-2 py-0.5 font-medium text-brand-700">{c.modalidad || 'General'}</span>
+          <span className="rounded-full bg-purple-50 px-2 py-0.5 font-medium text-purple-700">{c.categoria || 'General'}</span>
+          {isRanked && <span className="rounded-full bg-yellow-50 px-2 py-0.5 font-medium text-yellow-800">🏆 Ranked</span>}
+          {competencia.estado && (
+            <span className="rounded-full bg-slate-100 px-2 py-0.5 font-medium capitalize text-slate-700">{competencia.estado.replace('_', ' ')}</span>
+          )}
         </div>
       </div>
     </div>

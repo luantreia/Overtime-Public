@@ -95,6 +95,9 @@ export const CompetenciaInfoTab: React.FC<CompetenciaInfoTabProps> = ({
 
   return (
     <div className="p-6 space-y-8">
+      {/* La descripción vivía en el encabezado; ahora que es compacto, va acá. */}
+      {(competencia as any).descripcion && <p className="text-sm text-slate-700">{(competencia as any).descripcion}</p>}
+
       {/* Base details */}
       <div>
         <h3 className="text-sm font-semibold uppercase tracking-wider text-muted mb-3">Detalles</h3>
