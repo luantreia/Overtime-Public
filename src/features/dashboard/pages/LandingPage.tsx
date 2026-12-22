@@ -24,9 +24,9 @@ const fechaCorta = (iso: string) =>
   new Date(iso).toLocaleDateString('es-AR', { weekday: 'short', day: 'numeric', month: 'short' });
 
 const SectionHeader = ({ title, subtitle, href, cta = 'Ver todos' }: { title: string; subtitle?: string; href: string; cta?: string }) => (
-  <div className="mb-4 flex items-end justify-between gap-4">
+  <div className="mb-2 flex items-end justify-between gap-4">
     <div className="min-w-0">
-      <h2 className="text-lg font-black tracking-tight text-slate-900 sm:text-xl">{title}</h2>
+      <h2 className="text-base font-black tracking-tight text-slate-900 sm:text-lg">{title}</h2>
       {subtitle && <p className="truncate text-sm text-slate-500">{subtitle}</p>}
     </div>
     <Link to={href} className="flex-shrink-0 text-sm font-semibold text-brand-600 hover:text-brand-700">
@@ -103,15 +103,15 @@ const PartidoTile = ({ p }: { p: Partido }) => {
   return (
     <Link
       to={`/partidos/${idDe(p)}`}
-      className={`relative block w-[82%] min-w-0 flex-shrink-0 snap-start rounded-2xl border bg-white p-4 shadow-sm transition hover:shadow-md sm:w-auto ${
+      className={`relative block w-[82%] min-w-0 flex-shrink-0 snap-start rounded-xl border bg-white p-3 shadow-sm transition hover:shadow-md sm:w-auto ${
         p.estado === 'en_juego' ? 'border-red-200' : 'border-slate-200 hover:border-brand-300'
       }`}
     >
-      <div className="mb-3 flex items-center justify-between gap-2">
+      <div className="mb-2 flex items-center justify-between gap-2">
         <EstadoBadge p={p} />
         <span className="truncate text-2xs text-muted">{p.competencia?.nombre || p.sede?.nombre || ''}</span>
       </div>
-      <ul className="space-y-2">
+      <ul className="space-y-1">
         {filas.map(({ eq, pts, lado }) => (
           <li key={lado} className="flex items-center gap-2">
             <Escudo src={eq?.escudo} nombre={eq?.nombre} />
@@ -126,7 +126,7 @@ const PartidoTile = ({ p }: { p: Partido }) => {
           Sets: {sets.map((s) => `set ${s.numeroSet} ${ETIQUETA_GANADOR[s.ganadorSet ?? 'pendiente']}`).join(', ')}.
         </p>
       )}
-      <div className="mt-3 flex flex-wrap items-center gap-1.5 text-2xs font-bold">
+      <div className="mt-2 flex flex-wrap items-center gap-1.5 text-2xs font-bold empty:hidden">
         {chipsDe(p).map((c) => (
           <span key={c} className="rounded-full bg-brand-50 px-2 py-0.5 text-brand-700">{c}</span>
         ))}
@@ -154,11 +154,11 @@ const CompetenciaFila = ({ c }: { c: Competencia }) => {
   const chips = [c.modalidad, c.categoria].filter(Boolean).map((v) => capitalizar(String(v)));
   return (
     <li>
-      <Link to={`/competencias/${c.id}`} className="flex items-center gap-3 p-3 transition hover:bg-slate-50">
+      <Link to={`/competencias/${c.id}`} className="flex items-center gap-3 px-3 py-2 transition hover:bg-slate-50">
         {img ? (
-          <img src={img} alt="" className="h-11 w-11 flex-shrink-0 rounded-xl object-cover" loading="lazy" />
+          <img src={img} alt="" className="h-9 w-9 flex-shrink-0 rounded-lg object-cover" loading="lazy" />
         ) : (
-          <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-brand-50 text-xs font-black text-brand-700" aria-hidden="true">
+          <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl bg-brand-50 text-xs font-black text-brand-700" aria-hidden="true">
             {(c.nombre || '?').slice(0, 2).toUpperCase()}
           </span>
         )}
@@ -198,8 +198,8 @@ const TopRanking = () => {
 
   return (
     <section aria-labelledby="home-ranking">
-      <div className="mb-4 flex items-end justify-between gap-4">
-        <h2 id="home-ranking" className="text-lg font-black tracking-tight text-slate-900 sm:text-xl">Mejores del ranking</h2>
+      <div className="mb-2 flex items-end justify-between gap-4">
+        <h2 id="home-ranking" className="text-base font-black tracking-tight text-slate-900 sm:text-lg">Mejores del ranking</h2>
         <div role="group" aria-label="Modalidad" className="flex rounded-lg bg-slate-100 p-0.5 text-xs font-bold">
           {MODALIDADES.map((m) => (
             <button
@@ -222,7 +222,7 @@ const TopRanking = () => {
         ) : (
           <ol className="divide-y divide-slate-100 text-sm">
             {items.map((it, i) => (
-              <li key={it.playerId} className="flex items-center gap-3 px-4 py-2.5">
+              <li key={it.playerId} className="flex items-center gap-3 px-3 py-1.5">
                 <span className="w-5 flex-shrink-0 font-black tabular-nums text-slate-500">{i + 1}</span>
                 <Link to={`/jugadores/${it.playerId}`} className="min-w-0 flex-1 truncate font-semibold text-slate-900 hover:text-brand-600">
                   {it.playerName || 'Jugador'}
@@ -278,18 +278,18 @@ const TusEquipos = () => {
 
   return (
     <section aria-labelledby="home-tus-equipos">
-      <div className="mb-4 flex items-end justify-between gap-4">
+      <div className="mb-2 flex items-end justify-between gap-4">
         <div className="min-w-0">
-          <h2 id="home-tus-equipos" className="text-lg font-black tracking-tight text-slate-900 sm:text-xl">Tus equipos</h2>
+          <h2 id="home-tus-equipos" className="text-base font-black tracking-tight text-slate-900 sm:text-lg">Tus equipos</h2>
           <p className="truncate text-sm text-slate-500">Lo último y lo próximo de los equipos que seguís.</p>
         </div>
       </div>
       {isLoading ? (
-        <div className="flex gap-4 overflow-hidden sm:grid sm:grid-cols-2 lg:grid-cols-3">
+        <div className="flex gap-3 overflow-hidden sm:grid sm:grid-cols-2 lg:grid-cols-3">
           {seguidos.slice(0, 3).map((e) => <Skeleton key={e.id} className="h-40 w-[82%] flex-shrink-0 sm:w-auto" />)}
         </div>
       ) : (
-        <div className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-3">
+        <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-3">
           {(data ?? []).map(({ equipo, partido }) =>
             partido ? (
               <PartidoTile key={equipo.id} p={partido} />
@@ -367,9 +367,9 @@ const LandingPage: React.FC = () => {
     <div className="-mx-4 -mt-6 lg:pb-4">
       {/* Hero compacto */}
       {/* En mobile es una sola línea: la barra inferior ya da acceso a Partidos, así que el CTA sólo va en desktop. */}
-      <section className="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 px-4 py-3 text-white sm:py-6">
+      <section className="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 px-4 py-3 text-white sm:py-4">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
-          <h1 className="text-base font-black tracking-tight sm:text-2xl">
+          <h1 className="text-base font-black tracking-tight sm:text-xl">
             Dodgeball en vivo: partidos, ligas y ranking.
           </h1>
           <Link to="/partidos" className="hidden flex-shrink-0 rounded-lg bg-white px-4 py-2.5 text-sm font-bold text-slate-900 hover:bg-slate-100 sm:block">
@@ -378,7 +378,7 @@ const LandingPage: React.FC = () => {
         </div>
       </section>
 
-      <div className="mx-auto max-w-6xl space-y-6 px-4 pt-6 sm:space-y-10 sm:pt-8">
+      <div className="mx-auto max-w-6xl space-y-5 px-4 pt-4 sm:space-y-6 sm:pt-5">
         <TusEquipos />
 
         {/* En juego / Próximos */}
@@ -389,20 +389,20 @@ const LandingPage: React.FC = () => {
             href="/partidos"
           />
           {isLoading ? (
-            <div className="flex gap-4 overflow-hidden sm:grid sm:grid-cols-2 lg:grid-cols-3">
-              {[0, 1, 2].map((i) => <Skeleton key={i} className="h-40 w-[82%] flex-shrink-0 sm:w-auto" />)}
+            <div className="flex gap-3 overflow-hidden sm:grid sm:grid-cols-2 lg:grid-cols-3">
+              {[0, 1, 2].map((i) => <Skeleton key={i} className="h-28 w-[82%] flex-shrink-0 sm:w-auto" />)}
             </div>
           ) : partidos.length === 0 ? (
             <p className="rounded-2xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">No hay partidos cargados todavía.</p>
           ) : (
-            <div className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-3">
+            <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-3">
               {partidos.map((p) => <PartidoTile key={idDe(p)} p={p} />)}
             </div>
           )}
         </section>
 
         {/* Competencias 7 / Ranking 5 */}
-        <div className="grid gap-6 lg:grid-cols-12">
+        <div className="grid gap-5 lg:grid-cols-12">
           <section aria-label="Competencias activas" className="min-w-0 lg:col-span-7">
             <SectionHeader title="Competencias activas" subtitle="Ligas y torneos en curso." href="/competencias" />
             {isLoading ? (
@@ -423,8 +423,8 @@ const LandingPage: React.FC = () => {
         <Sumate />
 
         {/* Explorador */}
-        <section aria-labelledby="home-explorar" className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
-          <h2 id="home-explorar" className="mb-3 text-lg font-black tracking-tight text-slate-900">Buscá un jugador o equipo</h2>
+        <section aria-labelledby="home-explorar" className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <h2 id="home-explorar" className="mb-2 text-base font-black tracking-tight text-slate-900">Buscá un jugador o equipo</h2>
           <div role="radiogroup" aria-label="Qué buscar" className="mb-3 inline-flex rounded-lg bg-slate-100 p-1 text-sm font-semibold">
             {([['jugadores', 'Jugadores'], ['equipos', 'Equipos']] as const).map(([valor, etiqueta]) => (
               <button
@@ -458,7 +458,7 @@ const LandingPage: React.FC = () => {
         </section>
 
         {/* Onboarding */}
-        <section aria-label="Para quienes recién llegan" className="grid gap-4 sm:grid-cols-2">
+        <section aria-label="Para quienes recién llegan" className="grid gap-3 sm:grid-cols-2">
           <Link to="/como-se-juega" className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm hover:border-brand-300">
             <p className="font-bold text-slate-900">Cómo se juega al dodgeball</p>
             <p className="text-sm text-slate-500">Lo básico en dos minutos.</p>
