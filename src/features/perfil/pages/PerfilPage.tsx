@@ -53,6 +53,7 @@ const PerfilPage = () => {
     if (!miJugador) return;
     setJugadorForm({
       nombre: miJugador.nombre ?? '',
+      tag: miJugador.tag ?? '',
       alias: miJugador.alias ?? '',
       genero: miJugador.genero,
       foto: miJugador.foto ?? '',
@@ -342,6 +343,16 @@ const PerfilPage = () => {
                       value={jugadorForm.nombre ?? ''}
                       onChange={(e) => setJugadorForm((f) => ({ ...f, nombre: e.target.value }))}
                     />
+                  </div>
+                  <div>
+                    <label htmlFor="perfilpage-tag" className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Tag (opcional)</label>
+                    <input id="perfilpage-tag"
+                      className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                      placeholder="ej: sofia.gonzalez"
+                      value={jugadorForm.tag ?? ''}
+                      onChange={(e) => setJugadorForm((f) => ({ ...f, tag: e.target.value.toLowerCase() }))}
+                    />
+                    <p className="mt-1 text-xs text-slate-500">Identificador único, como un nombre de usuario.</p>
                   </div>
                   <div>
                     <label htmlFor="perfilpage-alias" className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Alias</label>

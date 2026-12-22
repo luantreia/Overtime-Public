@@ -5,6 +5,7 @@ export interface Jugador {
   _id?: string;
   id?: string;
   nombre: string;
+  tag?: string;
   alias?: string;
   genero?: JugadorGenero;
   foto?: string;

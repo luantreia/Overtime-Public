@@ -65,6 +65,7 @@ const JugadorCard = ({ jugador, onClick }: JugadorCardProps) => {
       {/* Footer semitransparente: solo nombre */}
       <div className="absolute bottom-0 left-0 right-0 bg-black/60 p-4 text-white">
         <h3 className="text-lg font-semibold truncate">{jugador.nombre}</h3>
+        {jugador.tag && <p className="text-xs text-white/80 truncate">@{jugador.tag}</p>}
       </div>
     </Tag>
   );
