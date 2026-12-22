@@ -1,7 +1,5 @@
-import React, { useState, useCallback, useEffect, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { EstadisticasPartidoModal } from '../../../shared/components/EstadisticasPartidoModal';
-import PartidoCard from '../../../shared/components/PartidoCard';
+import React, { useState, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import { PartidoCalendar } from '../../../shared/components/PartidoCalendar';
 import { FilterCombobox } from '../../../shared/components/FilterCombobox';
 import CheckboxFilterGroup from '../../../shared/components/CheckboxFilterGroup/CheckboxFilterGroup';
@@ -27,9 +25,62 @@ const ESTADO_OPTIONS = [
   { value: 'cancelado', label: 'Cancelado' },
 ];
 
+const ETIQUETA_ESTADO: Record<string, string> = { suspendido: 'Susp.', cancelado: 'Canc.' };
+
+const FilaPartido = ({ p }: { p: Partido }) => {
+  const id = p._id || p.id;
+  const conMarcador = p.estado === 'en_juego' || p.estado === 'finalizado';
+  const gana = (a?: number, b?: number) => p.estado === 'finalizado' && (a ?? 0) > (b ?? 0);
+  const fecha = p.fecha ? new Date(p.fecha) : null;
+  const filas = [
+    { eq: p.equipoLocal, pts: p.marcadorLocal, gano: gana(p.marcadorLocal, p.marcadorVisitante) },
+    { eq: p.equipoVisitante, pts: p.marcadorVisitante, gano: gana(p.marcadorVisitante, p.marcadorLocal) },
+  ];
+  return (
+    <li className="min-w-0">
+      <Link
+        to={`/partidos/${id}`}
+        className={`flex h-full min-w-0 flex-col gap-1.5 rounded-xl border bg-white p-2.5 shadow-sm transition hover:border-brand-300 hover:shadow ${p.estado === 'en_juego' ? 'border-red-200' : 'border-slate-200'}`}
+      >
+        <span className="flex h-5 items-center gap-1 leading-tight">
+          {p.estado === 'en_juego' ? (
+            <span className="rounded bg-red-600 px-1.5 py-0.5 text-2xs font-black uppercase text-white">Vivo</span>
+          ) : ETIQUETA_ESTADO[p.estado || ''] ? (
+            <span className="text-2xs font-bold uppercase text-muted">{ETIQUETA_ESTADO[p.estado || '']}</span>
+          ) : fecha ? (
+            <>
+              <span className="text-2xs font-semibold uppercase text-muted">{fecha.toLocaleDateString('es-AR', { day: 'numeric', month: 'short' })}</span>
+              {p.estado !== 'finalizado' && (
+                <span className="text-2xs font-bold tabular-nums text-slate-700">· {p.hora || fecha.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}</span>
+              )}
+            </>
+          ) : (
+            <span className="text-2xs text-muted">A confirmar</span>
+          )}
+        </span>
+        <span className="min-w-0 flex-1 space-y-0.5">
+          {filas.map(({ eq, pts, gano }, i) => (
+            <span key={i} className="flex items-center gap-1.5">
+              {eq?.escudo ? (
+                <img src={eq.escudo} alt="" className="h-5 w-5 flex-shrink-0 rounded-full object-cover" loading="lazy" />
+              ) : (
+                <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-slate-100 text-2xs font-black text-slate-600" aria-hidden="true">
+                  {(eq?.nombre || '?').charAt(0).toUpperCase()}
+                </span>
+              )}
+              <span className={`min-w-0 flex-1 truncate text-sm ${gano ? 'font-bold text-slate-900' : 'font-medium text-slate-700'}`}>{eq?.nombre || 'A definir'}</span>
+              {conMarcador && <span className={`text-sm tabular-nums ${gano ? 'font-black text-slate-900' : 'font-semibold text-slate-600'}`}>{pts ?? 0}</span>}
+            </span>
+          ))}
+        </span>
+        {p.competencia?.nombre && <span className="block truncate border-t border-slate-100 pt-1 text-2xs text-muted">{p.competencia.nombre}</span>}
+      </Link>
+    </li>
+  );
+};
+
 const Partidos: React.FC = () => {
   usePageTitle('Partidos', { description: 'Partidos de dodgeball: próximos encuentros, resultados en vivo y marcadores finales de ligas y torneos.' });
-  const navigate = useNavigate();
   const [vista, setVista] = useState<Vista>('lista');
   // Filtros
   const [organizacionId, setOrganizacionId] = useState('');
@@ -91,7 +142,30 @@ const Partidos: React.FC = () => {
   }, [competencias, organizacionId]);
 
   const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(20);
+  // La página trae exactamente las tarjetas que entran en pantalla (columnas × filas visibles), sin scroll.
+  const gridRef = useRef<HTMLDivElement>(null);
+  const [limit, setLimit] = useState(8);
+  useLayoutEffect(() => {
+    const calcular = () => {
+      const el = gridRef.current;
+      if (!el) return;
+      const w = window.innerWidth;
+      const cols = w >= 1280 ? 5 : w >= 1024 ? 4 : w >= 640 ? 3 : 2;
+      const card = (el.querySelector('li') as HTMLElement | null)?.offsetHeight || 112;
+      const GAP = 8;
+      // Debajo del grid: paginación (~44px) + padding inferior real del <main> (= barra inferior medida, o pb-6 en lg).
+      const main = el.closest('main');
+      const padMain = main ? parseFloat(getComputedStyle(main).paddingBottom) || 0 : 0;
+      const abajo = 48 + padMain; // paginación: mt-2 + botón py-2 (~46px)
+      const disponible = window.innerHeight - (el.getBoundingClientRect().top + window.scrollY) - abajo;
+      const filas = Math.max(1, Math.floor((disponible + GAP) / (card + GAP)));
+      setLimit((prev) => (prev === cols * filas ? prev : cols * filas));
+    };
+    calcular();
+    window.addEventListener('resize', calcular);
+    return () => window.removeEventListener('resize', calcular);
+  });
+  useEffect(() => { setPage(1); }, [limit]);
   const fetchPartidosPaginated = useCallback(() => {
     return PartidoService.getPaginated({ page, limit, filters: {
       competencia: competenciaId || (organizacionCompetenciaIds.length ? organizacionCompetenciaIds : undefined),
@@ -141,18 +215,6 @@ const Partidos: React.FC = () => {
     }),
     enabled: vista === 'calendario',
   });
-  const [selectedPartido, setSelectedPartido] = useState<Partido | null>(null);
-  const [showStatsModal, setShowStatsModal] = useState(false);
-
-  const handleShowStats = (partido: Partido) => {
-    setSelectedPartido(partido);
-    setShowStatsModal(true);
-  };
-
-  const handleCloseStats = () => {
-    setShowStatsModal(false);
-    setSelectedPartido(null);
-  };
 
   const equipoItems = useMemo(
     () => equipos.map((e) => ({ id: e.id || e._id || '', label: e.nombre })),
@@ -218,7 +280,7 @@ const Partidos: React.FC = () => {
   }, [equipoId, organizacionId, competenciaId, temporadaId, faseId, estados, soloAConfirmar, equipos, organizacionItems, competencias, temporadas, fases]);
 
   return (
-    <div className="min-h-dvh bg-slate-50 pt-3 pb-8 sm:pt-5">
+    <div className="bg-slate-50 pt-1 sm:pt-3">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Filtros */}
         <FilterBar
@@ -332,7 +394,7 @@ const Partidos: React.FC = () => {
           </div>
         </FilterBar>
 
-        <div className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-600">
+        <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600">
           <span>
             {soloAConfirmar
               ? 'Mostrando sólo partidos con fecha a confirmar.'
@@ -372,7 +434,7 @@ const Partidos: React.FC = () => {
             <PartidoCalendar partidos={partidosCalendario} />
           )
         ) : (
-          <>
+          <div ref={gridRef}>
             {loading ? (
               <div className="flex items-center justify-center py-12">
                 <div className="text-center">
@@ -393,83 +455,39 @@ const Partidos: React.FC = () => {
                 </div>
               </div>
             ) : partidos && partidos.length > 0 ? (
-              <div className="grid gap-3 sm:gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              // Grid de tarjetas chicas: 2 columnas en móvil para ver muchos partidos de un vistazo.
+              <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
                 {partidos.map((partido) => (
-                  <PartidoCard
-                    key={partido._id || partido.id}
-                    partido={partido}
-                    variante={partido.estado === 'finalizado' ? 'resultado' : 'proximo'}
-                    onClick={() => navigate(`/partidos/${partido._id || partido.id}`)}
-                    actions={
-                      partido.sets && partido.sets.length > 0 ? (
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleShowStats(partido);
-                          }}
-                          className="rounded-lg bg-slate-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 transition-colors"
-                        >
-                          📊 Stats
-                        </button>
-                      ) : null
-                    }
-                  />
+                  <FilaPartido key={partido._id || partido.id} p={partido} />
                 ))}
-              </div>
+              </ul>
             ) : (
               <EmptyState icon="🏐" message="No hay partidos disponibles con estos filtros" />
             )}
 
-            {/* Pagination controls */}
-            <div className="mt-8 flex flex-col sm:flex-row items-start sm:items-center gap-3 sm:justify-between">
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600">Mostrar</span>
-                <select
-                  value={limit}
-                  onChange={(e) => { setPage(1); setLimit(parseInt(e.target.value)); }}
-                  className="rounded-lg border border-slate-300 text-sm px-2 py-1"
-                >
-                  <option value={12}>12</option>
-                  <option value={20}>20</option>
-                  <option value={36}>36</option>
-                  <option value={44}>44</option>
-                </select>
-                <span className="text-sm text-slate-600">por página</span>
-              </div>
-              <div className="flex items-center gap-2">
+            {totalPages > 1 && (
+              // Mismo ancho que el grid: botones iguales en los extremos y la página al centro, para equilibrar el peso.
+              <nav aria-label="Paginación" className="mt-2 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
                 <button
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
                   disabled={page <= 1}
-                  className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-700 disabled:opacity-50"
+                  className="rounded-lg border border-slate-300 bg-white py-2 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-40"
                 >
                   ← Anterior
                 </button>
-                <span className="text-sm text-slate-700">Página {page} de {totalPages}</span>
+                <span className="px-2 text-sm font-semibold tabular-nums text-muted">{page} / {totalPages}</span>
                 <button
                   onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                   disabled={page >= totalPages}
-                  className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-700 disabled:opacity-50"
+                  className="rounded-lg bg-slate-900 py-2 text-sm font-semibold text-white shadow-sm hover:bg-slate-800 disabled:opacity-40"
                 >
                   Siguiente →
                 </button>
-              </div>
-            </div>
-          </>
+              </nav>
+            )}
+          </div>
         )}
       </div>
-
-      {selectedPartido && (
-        <EstadisticasPartidoModal
-          isOpen={showStatsModal}
-          onClose={handleCloseStats}
-          partidoId={selectedPartido._id || selectedPartido.id || ''}
-          partido={{
-            _id: selectedPartido._id || selectedPartido.id || '',
-            modoEstadisticas: selectedPartido.modoEstadisticas,
-            modoVisualizacion: selectedPartido.modoVisualizacion,
-          }}
-        />
-      )}
     </div>
   );
 };

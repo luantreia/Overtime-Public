@@ -12,20 +12,7 @@ module.exports = {
   ],
   theme: {
     extend: {
-      colors: {
-        brand: {
-          50: '#f5f7ff',
-          100: '#ebefff',
-          200: '#d6deff',
-          300: '#b0bfff',
-          400: '#7a90ff',
-          500: '#3b5dff',
-          600: '#2b45db',
-          700: '#2135ab',
-          800: '#1f3188',
-          900: '#1f2c6d',
-        },
-      },
+      // `brand` viene del preset del kit (fuente única); no redefinirla acá o pisa la del kit.
       boxShadow: {
         card: '0 10px 25px -15px rgba(15, 23, 42, 0.35)',
       },

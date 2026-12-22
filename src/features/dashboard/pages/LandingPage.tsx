@@ -1,489 +1,428 @@
-import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import React, { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { usePageTitle } from '../../../shared/hooks/usePageTitle';
-import { PartidoService, type Partido, type PartidoDestacado } from '../../partidos/services/partidoService';
 import { CompetenciaService, type Competencia } from '../../competencias/services/competenciaService';
-import { RankedService, type LeaderboardItem } from '../../competencias/services/rankedService';
-import { useEquiposSeguidos } from '../../../shared/hooks/useEquiposSeguidos';
+import { RankedService } from '../../competencias/services/rankedService';
+import { fetchWithAuth } from '../../../utils/apiClient';
+import { grilla, type CanalTv, type VideoTv, type VivoTv } from '../../tv/programacion';
 import InstalarAppModal from '../../../shared/components/InstalarAppModal/InstalarAppModal';
-import Sumate from '../components/Sumate';
 
 /**
- * Home como tablero de acción: qué se juega ahora, dónde sumarse y quién lidera,
- * en ese orden. Las guías (cómo se juega / reglamento) van al pie.
+ * Home como hub de los pilares: 1. League of Dodgeball · 2. Competencias · 3. Overtime TV.
+ *
+ * Celular: cada pilar es título + bajada completa sobre un fondo "épico" (sin listas apretadas).
+ * Tablet/escritorio (md+): 3 columnas a todo el alto con datos que ocupan el lugar que haya:
+ *   - LoD: ranking que rota entre ámbitos (Foam/Cloth · Libre · Global), tantos jugadores como
+ *     entren y "+N jugadores más".
+ *   - Competencias: grilla de competencias recomendadas (en curso primero).
+ *   - TV: lo que está al aire (vivo resaltado) y la lista de canales.
+ * Pilar 4 (guía del ecosistema por rol) pendiente: ver docs/home-pilar-ecosistema.md.
  */
 
 const esStandalone = (): boolean =>
   window.matchMedia?.('(display-mode: standalone)')?.matches || (window.navigator as any).standalone === true;
 
-const idDe = (p: { _id?: string; id?: string }) => p._id || p.id || '';
-const esHoy = (iso?: string) => !!iso && new Date(iso).toDateString() === new Date().toDateString();
-const hora = (iso: string) => new Date(iso).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
-const fechaCorta = (iso: string) =>
-  new Date(iso).toLocaleDateString('es-AR', { weekday: 'short', day: 'numeric', month: 'short' });
+const sinMovimiento = () =>
+  window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || (navigator as any).connection?.saveData === true;
 
-const SectionHeader = ({ title, subtitle, href, cta = 'Ver todos' }: { title: string; subtitle?: string; href: string; cta?: string }) => (
-  <div className="mb-2 flex items-end justify-between gap-4">
-    <div className="min-w-0">
-      <h2 className="text-base font-black tracking-tight text-slate-900 sm:text-lg">{title}</h2>
-      {subtitle && <p className="truncate text-sm text-slate-500">{subtitle}</p>}
+/** Cuántos ítems de alto `alto` (+ `gap`) entran en el elemento: para mostrar "lo que entre". */
+const useCaben = (alto: number, gap = 4) => {
+  const ref = useRef<HTMLDivElement>(null);
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const medir = () => setN(Math.max(0, Math.floor((el.clientHeight + gap) / (alto + gap))));
+    medir();
+    const ro = new ResizeObserver(medir);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [alto, gap]);
+  return { ref, n };
+};
+
+// ── Tarjeta de pilar ────────────────────────────────────────────────────────
+const Flecha = ({ label }: { label: string }) => (
+  <span
+    className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-white text-slate-900 shadow-md transition group-hover:translate-x-0.5 group-hover:bg-slate-100"
+    aria-hidden="true"
+    title={label}
+  >
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={2.5} className="h-5 w-5">
+      <path d="M4 10h11M11 5l5 5-5 5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  </span>
+);
+
+const Pilar = ({
+  to, numero, titulo, bajada, fondo, fondoMovil, enlaces = [], children,
+}: {
+  to: string; numero: string; titulo: string; bajada: string; fondo: string;
+  /** Capa decorativa de fondo (imagen, video); sólo en celular. */
+  fondoMovil?: React.ReactNode;
+  enlaces?: { to: string; label: string }[];
+  children?: React.ReactNode;
+}) => (
+  <article
+    className={`group relative isolate flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl p-4 text-white shadow-sm ring-1 ring-black/5 transition focus-within:ring-4 focus-within:ring-brand-400 hover:shadow-xl md:p-5 ${fondo}`}
+  >
+    {fondoMovil && <div className="absolute inset-0 -z-10 md:hidden" aria-hidden="true">{fondoMovil}</div>}
+    <span className="pointer-events-none absolute -right-2 -top-6 -z-10 select-none text-8xl font-black text-white/10" aria-hidden="true">{numero}</span>
+
+    {/* Celular: centrado vertical y nada más que título + bajada + flecha. */}
+    <div className="my-auto flex items-center gap-3 md:my-0 md:items-start">
+      <div className="min-w-0 flex-1">
+        {/* "Stretched link": el título cubre toda la tarjeta; los enlaces internos van con z-10. */}
+        <h2 className="text-2xl font-black leading-tight tracking-tight drop-shadow">
+          <Link to={to} className="after:absolute after:inset-0 after:content-[''] focus:outline-none">{titulo}</Link>
+        </h2>
+        <p className="mt-1 text-sm leading-snug text-white/90 drop-shadow">{bajada}</p>
+      </div>
+      <Flecha label={`Ir a ${titulo}`} />
     </div>
-    <Link to={href} className="flex-shrink-0 text-sm font-semibold text-brand-600 hover:text-brand-700">
-      {cta} →
-    </Link>
+
+    {children && <div className="mt-4 hidden min-h-0 flex-1 flex-col md:flex">{children}</div>}
+
+    {enlaces.length > 0 && (
+      <nav aria-label={`Más de ${titulo}`} className="relative z-10 mt-3 hidden flex-wrap gap-x-4 gap-y-1 border-t border-white/15 pt-3 text-xs font-semibold lg:flex">
+        {enlaces.map((e) => (
+          <Link key={e.to} to={e.to} className="text-white/85 underline-offset-2 hover:text-white hover:underline">{e.label} →</Link>
+        ))}
+      </nav>
+    )}
+  </article>
+);
+
+const Cargando = () => (
+  <div className="space-y-1.5" aria-hidden="true">
+    {[0, 1, 2, 3].map((i) => <div key={i} className="h-6 animate-pulse rounded bg-white/15" />)}
   </div>
 );
+const Vacio = ({ texto }: { texto: string }) => <p className="text-sm text-white/85">{texto}</p>;
 
-const Skeleton = ({ className = '' }: { className?: string }) => (
-  <div className={`animate-pulse rounded-2xl bg-slate-200/70 ${className}`} aria-hidden="true" />
-);
+// ── 1. LoD: ranking que rota de ámbito ──────────────────────────────────────
+/**
+ * Ámbitos que rota la tarjeta. Hoy sólo existe la categoría Libre; cuando haya Masculino/Femenino/
+ * Mixto, y rankings por competencia o temporada, se agregan acá (con `competition`/`season`).
+ */
+const AMBITOS = [
+  { modalidad: 'Foam', categoria: 'Libre', alcance: 'Global' },
+  { modalidad: 'Cloth', categoria: 'Libre', alcance: 'Global' },
+] as const;
+const ROTACION_MS = 9000;
+const FILA_RANKING = 30;
 
-// ── Partido (en vivo / hoy / final) ─────────────────────────────────────────
-const EstadoBadge = ({ p }: { p: Partido }) => {
-  if (p.estado === 'en_juego') {
-    return (
-      <span className="inline-flex flex-shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-red-600 px-2 py-0.5 text-2xs font-black uppercase tracking-wider text-white">
-        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" aria-hidden="true" />
-        En vivo{setsDe(p).length > 0 && <span className="tabular-nums"> · Set {setsDe(p).length}</span>}
-      </span>
-    );
-  }
-  if (p.estado === 'finalizado') {
-    return <span className="rounded-full bg-slate-900 px-2 py-0.5 text-2xs font-black uppercase tracking-wider text-white">Final</span>;
-  }
-  const label = p.fecha ? `${esHoy(p.fecha) ? 'Hoy' : fechaCorta(p.fecha)} ${p.hora || hora(p.fecha)}` : 'Próximo';
-  return <span className="rounded-full bg-slate-100 px-2 py-0.5 text-2xs font-bold uppercase tracking-wider text-slate-700 tabular-nums">{label}</span>;
-};
+const RankingRotativo = () => {
+  const [idx, setIdx] = useState(0);
+  const [pausado, setPausado] = useState(false);
+  useEffect(() => {
+    if (sinMovimiento() || pausado || AMBITOS.length < 2) return;
+    const t = window.setInterval(() => setIdx((i) => (i + 1) % AMBITOS.length), ROTACION_MS);
+    return () => window.clearInterval(t);
+  }, [pausado]);
 
-const Escudo = ({ src, nombre }: { src?: string; nombre?: string }) =>
-  src ? (
-    <img src={src} alt="" className="h-7 w-7 flex-shrink-0 rounded-full object-cover" loading="lazy" />
-  ) : (
-    <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-slate-100 text-2xs font-black text-slate-600" aria-hidden="true">
-      {(nombre || '?').slice(0, 2).toUpperCase()}
-    </span>
-  );
-
-// Un SetPartido sólo guarda quién lo ganó (no puntos), así que el desglose es la secuencia de ganadores.
-type SetResumen = { numeroSet: number; ganadorSet?: 'local' | 'visitante' | 'empate' | 'pendiente'; estadoSet?: 'en_juego' | 'finalizado' };
-const setsDe = (p: Partido): SetResumen[] =>
-  (Array.isArray(p.sets) ? (p.sets as SetResumen[]) : []).slice().sort((a, b) => a.numeroSet - b.numeroSet);
-
-const ETIQUETA_GANADOR = { local: 'local', visitante: 'visitante', empate: 'empate', pendiente: 'en juego' } as const;
-
-// Cloth llega a 12+ sets: con muchos, puntos y separación más chicos para que la fila no desborde la tarjeta.
-const CeldasSets = ({ sets, lado }: { sets: SetResumen[]; lado: 'local' | 'visitante' }) => {
-  const muchos = sets.length > 6;
-  return (
-    <span className={`flex flex-shrink-0 ${muchos ? 'gap-0.5' : 'gap-1'}`} aria-hidden="true">
-      {sets.map((s) => {
-        const gano = s.ganadorSet === lado;
-        const abierto = s.estadoSet === 'en_juego' || s.ganadorSet === 'pendiente' || !s.ganadorSet;
-        return (
-          <span
-            key={s.numeroSet}
-            className={`${muchos ? 'h-2 w-2' : 'h-2.5 w-2.5'} rounded-full ${
-              abierto ? 'animate-pulse bg-red-300' : gano ? 'bg-slate-900' : s.ganadorSet === 'empate' ? 'bg-slate-400' : 'border border-slate-300'
-            }`}
-          />
-        );
-      })}
-    </span>
-  );
-};
-
-const PartidoTile = ({ p }: { p: Partido }) => {
-  const conMarcador = p.estado === 'en_juego' || p.estado === 'finalizado' || p.estado === 'suspendido';
-  const sets = conMarcador ? setsDe(p) : [];
-  const filas = [
-    { eq: p.equipoLocal, pts: p.marcadorLocal, lado: 'local' as const },
-    { eq: p.equipoVisitante, pts: p.marcadorVisitante, lado: 'visitante' as const },
-  ];
-  return (
-    <Link
-      to={`/partidos/${idDe(p)}`}
-      className={`relative block w-[82%] min-w-0 flex-shrink-0 snap-start rounded-xl border bg-white p-3 shadow-sm transition hover:shadow-md sm:w-auto ${
-        p.estado === 'en_juego' ? 'border-red-200' : 'border-slate-200 hover:border-brand-300'
-      }`}
-    >
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <EstadoBadge p={p} />
-        <span className="truncate text-2xs text-muted">{p.competencia?.nombre || p.sede?.nombre || ''}</span>
-      </div>
-      <ul className="space-y-1">
-        {filas.map(({ eq, pts, lado }) => (
-          <li key={lado} className="flex items-center gap-2">
-            <Escudo src={eq?.escudo} nombre={eq?.nombre} />
-            <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900">{eq?.nombre || 'A definir'}</span>
-            {sets.length > 0 && <CeldasSets sets={sets} lado={lado} />}
-            {conMarcador && <span className="w-7 text-right text-lg font-black tabular-nums text-slate-900">{pts ?? 0}</span>}
-          </li>
-        ))}
-      </ul>
-      {sets.length > 0 && (
-        <p className="sr-only">
-          Sets: {sets.map((s) => `set ${s.numeroSet} ${ETIQUETA_GANADOR[s.ganadorSet ?? 'pendiente']}`).join(', ')}.
-        </p>
-      )}
-      <div className="mt-2 flex flex-wrap items-center gap-1.5 text-2xs font-bold empty:hidden">
-        {chipsDe(p).map((c) => (
-          <span key={c} className="rounded-full bg-brand-50 px-2 py-0.5 text-brand-700">{c}</span>
-        ))}
-        {p.estado === 'finalizado' && p.fecha && <span className="font-semibold text-muted">{fechaCorta(p.fecha)}</span>}
-      </div>
-    </Link>
-  );
-};
-
-// "Gran final" y no "Final": el badge de estado ya dice "Final" para un partido terminado.
-const ETIQUETA_ETAPA: Record<string, string> = {
-  final: 'Gran final', semifinal: 'Semifinal', tercer_puesto: '3er puesto', cuartos: 'Cuartos', octavos: 'Octavos',
-};
-const chipsDe = (p: Partido | PartidoDestacado): string[] => {
-  const s = (p as PartidoDestacado).destacado?.senales;
-  if (!s) return [];
-  return [s.etapa && ETIQUETA_ETAPA[s.etapa], s.video && 'Video', s.estadisticas && 'Estadísticas'].filter(Boolean) as string[];
-};
-
-// ── Competencias ────────────────────────────────────────────────────────────
-const capitalizar = (s?: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : '');
-
-const CompetenciaFila = ({ c }: { c: Competencia }) => {
-  const img: string | undefined = c.foto || c.imagen || c.organizacion?.logo;
-  const chips = [c.modalidad, c.categoria].filter(Boolean).map((v) => capitalizar(String(v)));
-  return (
-    <li>
-      <Link to={`/competencias/${c.id}`} className="flex items-center gap-3 px-3 py-2 transition hover:bg-slate-50">
-        {img ? (
-          <img src={img} alt="" className="h-9 w-9 flex-shrink-0 rounded-lg object-cover" loading="lazy" />
-        ) : (
-          <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl bg-brand-50 text-xs font-black text-brand-700" aria-hidden="true">
-            {(c.nombre || '?').slice(0, 2).toUpperCase()}
-          </span>
-        )}
-        <div className="min-w-0 flex-1">
-          <p className="truncate font-bold text-slate-900">{c.nombre}</p>
-          <p className="truncate text-xs text-slate-500">
-            {[c.organizacion?.nombre, ...chips].filter(Boolean).join(' · ')}
-          </p>
-        </div>
-        <span className="flex-shrink-0 text-slate-400" aria-hidden="true">›</span>
-      </Link>
-    </li>
-  );
-};
-
-// ── Ranking ─────────────────────────────────────────────────────────────────
-const MODALIDADES = ['Foam', 'Cloth'] as const;
-type Modalidad = (typeof MODALIDADES)[number];
-
-const Delta = ({ v }: { v?: number }) => {
-  if (!v) return <span className="w-10 text-right text-xs text-muted tabular-nums">—</span>;
-  return (
-    <span className={`w-10 text-right text-xs font-bold tabular-nums ${v > 0 ? 'text-emerald-700' : 'text-red-700'}`}>
-      {v > 0 ? '+' : ''}{Math.round(v)}
-    </span>
-  );
-};
-
-const TopRanking = () => {
-  const [modalidad, setModalidad] = useState<Modalidad>('Foam');
-  const { data, isLoading } = useQuery({
-    queryKey: ['home-ranking', modalidad],
-    queryFn: () => RankedService.getLeaderboard({ modalidad, categoria: 'Libre', limit: 5 }).then((r) => r.items ?? []).catch(() => [] as LeaderboardItem[]),
+  const ambito = AMBITOS[idx];
+  const { data = [], isLoading } = useQuery({
+    queryKey: ['home-ranking', ambito.modalidad, ambito.categoria],
+    queryFn: () => RankedService.getLeaderboard({ modalidad: ambito.modalidad, categoria: ambito.categoria, limit: 100 }).then((r) => r.items ?? []),
     staleTime: 1000 * 60 * 10,
   });
-  const items = (data ?? []).slice(0, 5);
+  const { ref, n } = useCaben(FILA_RANKING);
+  const hayMas = data.length > n;
+  const visibles = data.slice(0, hayMas ? Math.max(0, n - 1) : n);
+  const href = `/ranking?modalidad=${ambito.modalidad}&categoria=${ambito.categoria}`;
 
   return (
-    <section aria-labelledby="home-ranking">
-      <div className="mb-2 flex items-end justify-between gap-4">
-        <h2 id="home-ranking" className="text-base font-black tracking-tight text-slate-900 sm:text-lg">Mejores del ranking</h2>
-        <div role="group" aria-label="Modalidad" className="flex rounded-lg bg-slate-100 p-0.5 text-xs font-bold">
-          {MODALIDADES.map((m) => (
+    <div className="flex min-h-0 flex-1 flex-col" onMouseEnter={() => setPausado(true)} onMouseLeave={() => setPausado(false)}>
+      <div className="relative z-10 mb-2 flex items-center justify-between gap-2">
+        <p className="text-xs font-bold uppercase tracking-wider text-white/90" aria-live="polite">
+          {ambito.modalidad} · {ambito.categoria} · {ambito.alcance}
+        </p>
+        <div className="flex gap-1" role="group" aria-label="Ámbito del ranking">
+          {AMBITOS.map((a, i) => (
             <button
-              key={m}
+              key={a.modalidad + a.categoria}
               type="button"
-              aria-pressed={modalidad === m}
-              onClick={() => setModalidad(m)}
-              className={`rounded-md px-3 py-1 transition ${modalidad === m ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}`}
-            >
-              {m}
-            </button>
+              onClick={() => setIdx(i)}
+              aria-pressed={i === idx}
+              aria-label={`${a.modalidad} ${a.categoria}`}
+              className={`h-2 rounded-full transition-all ${i === idx ? 'w-5 bg-white' : 'w-2 bg-white/40 hover:bg-white/70'}`}
+            />
           ))}
         </div>
       </div>
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        {isLoading ? (
-          <div className="space-y-2 p-4">{[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-8" />)}</div>
-        ) : items.length === 0 ? (
-          <p className="p-6 text-center text-sm text-slate-500">Todavía no hay jugadores rankeados en {modalidad}.</p>
-        ) : (
-          <ol className="divide-y divide-slate-100 text-sm">
-            {items.map((it, i) => (
-              <li key={it.playerId} className="flex items-center gap-3 px-3 py-1.5">
-                <span className="w-5 flex-shrink-0 font-black tabular-nums text-slate-500">{i + 1}</span>
-                <Link to={`/jugadores/${it.playerId}`} className="min-w-0 flex-1 truncate font-semibold text-slate-900 hover:text-brand-600">
-                  {it.playerName || 'Jugador'}
-                </Link>
-                <span className="hidden flex-shrink-0 text-xs tabular-nums text-muted sm:inline">{it.matchesPlayed} PJ</span>
-                <span className="flex-shrink-0 font-black tabular-nums text-slate-900">{Math.round(it.rating)}</span>
-                <Delta v={it.lastDelta} />
+      <div ref={ref} className="min-h-0 flex-1 overflow-hidden">
+        {isLoading ? <Cargando /> : data.length === 0 ? <Vacio texto={`Todavía no hay jugadores rankeados en ${ambito.modalidad}.`} /> : (
+          <ol className="space-y-1 text-sm">
+            {visibles.map((it, i) => (
+              <li key={it.playerId} className="flex h-[26px] items-center gap-2 rounded-lg bg-white/10 px-2">
+                <span className="w-6 font-black tabular-nums text-white/80">{i + 1}</span>
+                <span className="min-w-0 flex-1 truncate font-semibold">{it.playerName || 'Jugador'}</span>
+                <span className="font-black tabular-nums">{Math.round(it.rating)}</span>
               </li>
             ))}
+            {hayMas && (
+              <li className="relative z-10">
+                <Link to={href} className="flex h-[26px] items-center justify-center rounded-lg border border-dashed border-white/30 text-xs font-bold text-white/90 hover:bg-white/10">
+                  +{data.length - visibles.length}{data.length >= 100 ? '+' : ''} jugadores más
+                </Link>
+              </li>
+            )}
           </ol>
         )}
       </div>
-      <Link to="/ranking" className="mt-3 inline-block text-sm font-semibold text-brand-600 hover:text-brand-700">Ver ranking completo →</Link>
-    </section>
+    </div>
   );
 };
 
-// ── Tus equipos (seguidos desde la página de cada equipo) ──────────────────
-/**
- * Un partido por equipo seguido, el más relevante "ahora": en juego > el próximo > el último
- * resultado. No se muestran todos: la home responde "¿qué pasa con los míos?", el calendario
- * completo sigue estando en la página del equipo.
- */
-const elegirPartido = (lista: Partido[]): Partido | null => {
-  const t = (p: Partido) => new Date(p.fecha || 0).getTime();
-  const vivo = lista.find((p) => p.estado === 'en_juego');
-  if (vivo) return vivo;
-  const prox = lista
-    .filter((p) => p.estado === 'programado' && t(p) > Date.now() - 3 * 3600e3)
-    .sort((a, b) => t(a) - t(b))[0];
-  if (prox) return prox;
-  return lista.filter((p) => p.estado === 'finalizado').sort((a, b) => t(b) - t(a))[0] ?? null;
+// ── 2. Competencias recomendadas ────────────────────────────────────────────
+const ORDEN_ESTADO: Record<string, number> = { en_curso: 0, proximamente: 1, programada: 1, finalizada: 2 };
+const FILA_COMP = 64;
+
+const CompetenciasGrid = ({ competencias, isLoading }: { competencias: Competencia[]; isLoading: boolean }) => {
+  const { ref, n } = useCaben(FILA_COMP, 8);
+  const recomendadas = [...competencias]
+    .filter((c) => c.estado !== 'cancelada')
+    .sort((a, b) => (ORDEN_ESTADO[a.estado || ''] ?? 9) - (ORDEN_ESTADO[b.estado || ''] ?? 9))
+    .slice(0, n * 2);
+  const enCurso = competencias.filter((c) => c.estado === 'en_curso').length;
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <p className="mb-2 text-xs font-bold uppercase tracking-wider text-white/90">
+        {enCurso > 0 ? `${enCurso} en curso · recomendadas` : 'Recomendadas'}
+      </p>
+      <div ref={ref} className="min-h-0 flex-1 overflow-hidden">
+        {isLoading ? <Cargando /> : recomendadas.length === 0 ? <Vacio texto="No hay competencias cargadas todavía." /> : (
+          <ul className="grid grid-cols-2 gap-2">
+            {recomendadas.map((c) => {
+              const img: string | undefined = c.foto || c.imagen || c.organizacion?.logo;
+              return (
+                <li key={c.id} className="relative z-10 min-w-0">
+                  <Link to={`/competencias/${c.id}`} className="flex h-16 items-center gap-2 rounded-xl bg-white/10 p-2 transition hover:bg-white/20">
+                    {img ? (
+                      <img src={img} alt="" className="h-10 w-10 flex-shrink-0 rounded-lg bg-white object-cover" loading="lazy" />
+                    ) : (
+                      <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-white/20 text-xs font-black" aria-hidden="true">
+                        {(c.nombre || '?').slice(0, 2).toUpperCase()}
+                      </span>
+                    )}
+                    <span className="min-w-0">
+                      <span className="line-clamp-2 text-xs font-bold leading-tight">{c.nombre}</span>
+                      {c.estado === 'en_curso' && <span className="mt-0.5 block text-2xs font-semibold text-emerald-200">En curso</span>}
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
 };
 
-const TusEquipos = () => {
-  const { seguidos } = useEquiposSeguidos();
-  const ids = seguidos.map((e) => e.id);
-  const { data, isLoading } = useQuery({
-    queryKey: ['home-tus-equipos', ids],
-    queryFn: async () =>
-      Promise.all(
-        seguidos.map(async (eq) => ({
-          equipo: eq,
-          partido: elegirPartido(await PartidoService.getAll({ equipo: eq.id }).catch(() => [] as Partido[])),
-        }))
-      ),
-    enabled: ids.length > 0,
-    staleTime: 1000 * 60,
-    refetchInterval: 1000 * 60,
+// ── 3. Overtime TV ──────────────────────────────────────────────────────────
+type CatalogoTv = { items: VideoTv[]; canales: CanalTv[]; desfase: number };
+type VivoResp = { vivos: VivoTv[]; canales: { slug: string; vivos: VivoTv[] }[] };
+
+const useTv = () => {
+  const { data: catalogo, isLoading } = useQuery({
+    queryKey: ['tv-catalogo'],
+    queryFn: async (): Promise<CatalogoTv> => {
+      const r = await fetchWithAuth<{ ahora: number; items: VideoTv[]; canales?: CanalTv[] }>('/tv/videos');
+      return { items: r.items ?? [], canales: r.canales ?? [], desfase: (r.ahora ?? Date.now()) - Date.now() };
+    },
+    staleTime: 1000 * 60 * 5,
   });
+  const conVivo = (catalogo?.canales ?? []).some((c) => c.conVivo);
+  const { data: vivo } = useQuery({
+    queryKey: ['tv-vivo'],
+    queryFn: () => fetchWithAuth<VivoResp>('/tv/vivo'),
+    enabled: conVivo,
+    staleTime: 60_000,
+    refetchInterval: 120_000,
+  });
+  const ahora = Date.now() + (catalogo?.desfase ?? 0);
+  const actual = catalogo ? grilla(catalogo.items, '', ahora, 0, 0, catalogo.canales).actual : null;
+  const vivoAhora = vivo?.vivos?.find((v) => v.embebible !== false) ?? null;
+  return { catalogo, isLoading, actual, ahora, vivoAhora, vivo };
+};
 
-  if (ids.length === 0) return null;
-
+/** Fondo de TV en celular: lo que está al aire, sin sonido. Con "reducir movimiento" o ahorro de datos, sólo la miniatura. */
+const FondoTv = ({ videoId, segundo }: { videoId?: string; segundo: number }) => {
+  if (!videoId) return null;
+  const miniatura = `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
   return (
-    <section aria-labelledby="home-tus-equipos">
-      <div className="mb-2 flex items-end justify-between gap-4">
-        <div className="min-w-0">
-          <h2 id="home-tus-equipos" className="text-base font-black tracking-tight text-slate-900 sm:text-lg">Tus equipos</h2>
-          <p className="truncate text-sm text-slate-500">Lo último y lo próximo de los equipos que seguís.</p>
-        </div>
-      </div>
-      {isLoading ? (
-        <div className="flex gap-3 overflow-hidden sm:grid sm:grid-cols-2 lg:grid-cols-3">
-          {seguidos.slice(0, 3).map((e) => <Skeleton key={e.id} className="h-40 w-[82%] flex-shrink-0 sm:w-auto" />)}
-        </div>
-      ) : (
-        <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-3">
-          {(data ?? []).map(({ equipo, partido }) =>
-            partido ? (
-              <PartidoTile key={equipo.id} p={partido} />
-            ) : (
-              <Link
-                key={equipo.id}
-                to={`/equipos/${equipo.id}`}
-                className="flex w-[82%] flex-shrink-0 snap-start items-center gap-3 rounded-2xl border border-dashed border-slate-300 bg-white p-4 text-sm text-slate-600 hover:border-brand-600 sm:w-auto"
-              >
-                <span className="font-bold text-slate-900">{equipo.nombre}</span>
-                <span>no tiene partidos cargados.</span>
-              </Link>
-            )
-          )}
+    <>
+      <img src={miniatura} alt="" className="h-full w-full object-cover" />
+      {!sinMovimiento() && (
+        <iframe
+          title="Overtime TV de fondo"
+          tabIndex={-1}
+          src={`https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&mute=1&controls=0&playsinline=1&modestbranding=1&rel=0&start=${Math.max(0, Math.floor(segundo))}`}
+          allow="autoplay; encrypted-media"
+          className="pointer-events-none absolute left-1/2 top-1/2 h-[180%] w-[320%] -translate-x-1/2 -translate-y-1/2"
+        />
+      )}
+      <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/50 to-black/30" />
+    </>
+  );
+};
+
+const TvDetalle = ({ tv }: { tv: ReturnType<typeof useTv> }) => {
+  const { catalogo, isLoading, actual, vivoAhora, vivo } = tv;
+  if (isLoading) return <Cargando />;
+  if (!catalogo || catalogo.items.length === 0) return <Vacio texto="Todavía no hay videos en Overtime TV." />;
+  const v = actual?.video;
+  const vivosPorCanal = (slug: string) => vivo?.canales?.find((c) => c.slug === slug)?.vivos.length ?? 0;
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
+      {vivoAhora ? (
+        <Link to="/tv?canal=en-vivo" className="relative z-10 block rounded-xl bg-red-600 p-3 ring-2 ring-white/30 hover:bg-red-500">
+          <span className="flex items-center gap-1.5 text-2xs font-black uppercase tracking-wider">
+            <span className="h-2 w-2 animate-pulse rounded-full bg-white" aria-hidden="true" /> En vivo ahora
+          </span>
+          <span className="mt-1 line-clamp-2 block text-sm font-bold">{vivoAhora.titulo}</span>
+        </Link>
+      ) : v ? (
+        <Link to="/tv" className="relative z-10 block overflow-hidden rounded-xl bg-black/30 hover:bg-black/40">
+          <img src={`https://i.ytimg.com/vi/${v.videoId}/mqdefault.jpg`} alt="" className="aspect-video w-full object-cover opacity-90" loading="lazy" />
+          <span className="block p-2">
+            <span className="text-2xs font-bold uppercase tracking-wider text-white/80">Al aire</span>
+            <span className="block truncate text-sm font-bold">
+              {v.partidoId ? `${v.equipoLocal?.nombre ?? 'Local'} vs ${v.equipoVisitante?.nombre ?? 'Visitante'}` : v.titulo || 'Video'}
+            </span>
+          </span>
+        </Link>
+      ) : null}
+      {catalogo.canales.length > 0 && (
+        <div className="min-h-0 flex-1 overflow-hidden">
+          <p className="mb-1.5 text-xs font-bold uppercase tracking-wider text-white/90">Canales</p>
+          <ul className="space-y-1 text-sm">
+            {catalogo.canales.map((c) => {
+              const enVivo = vivosPorCanal(c.slug);
+              return (
+                <li key={c.slug} className="relative z-10">
+                  <Link to={`/tv?canal=${encodeURIComponent(c.slug)}`} className="flex h-[26px] items-center gap-2 rounded-lg bg-white/10 px-2 hover:bg-white/20">
+                    <span className="min-w-0 flex-1 truncate font-semibold">{c.nombre}</span>
+                    {enVivo > 0 ? (
+                      <span className="rounded bg-red-600 px-1.5 text-2xs font-black uppercase">Vivo</span>
+                    ) : !c.soloVivo ? (
+                      <span className="text-2xs tabular-nums text-white/80">{c.ids.length}</span>
+                    ) : null}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
         </div>
       )}
-    </section>
+    </div>
   );
 };
 
 // ── Página ──────────────────────────────────────────────────────────────────
 const LandingPage: React.FC = () => {
   usePageTitle();
-  const navigate = useNavigate();
   const [instalarAppAbierto, setInstalarAppAbierto] = useState(false);
   const [yaInstalada] = useState(esStandalone);
-  const [busqueda, setBusqueda] = useState('');
-  // El buscador decía "jugador o equipo" pero sólo buscaba jugadores: un equipo daba 0 resultados.
-  const [buscarEn, setBuscarEn] = useState<'jugadores' | 'equipos'>('jugadores');
 
-  const { data, isLoading } = useQuery({
-    queryKey: ['home-tablero-v2'],
-    queryFn: async () => {
-      const [enJuego, destacados, competencias] = await Promise.all([
-        PartidoService.getEnCurso().catch(() => [] as Partido[]),
-        PartidoService.getDestacados(6).catch(() => [] as PartidoDestacado[]),
-        CompetenciaService.getAll().catch(() => [] as Competencia[]),
-      ]);
-      return { enJuego, destacados, competencias };
-    },
-    // El tablero muestra "ahora": no puede vivir con el staleTime de 24h global.
-    staleTime: 1000 * 60,
-    refetchInterval: 1000 * 60,
+  // Fondo gris suave de borde a borde sólo en la home: amortigua el contraste con los pilares sin
+  // dejar un "cuadrado gris" del ancho del <main> sobre el blanco general. Se restaura al salir.
+  useEffect(() => {
+    const anterior = document.body.style.backgroundColor;
+    document.body.style.backgroundColor = '#f1f5f9'; // slate-100
+    return () => { document.body.style.backgroundColor = anterior; };
+  }, []);
+
+  const { data: competencias = [], isLoading: cargandoComps } = useQuery({
+    queryKey: ['competencias'],
+    queryFn: () => CompetenciaService.getAll().catch(() => [] as Competencia[]),
+    staleTime: 1000 * 60 * 5,
   });
-
-  // "Próximo" no es una señal confiable (fixtures con fechas de relleno, partidos que no se
-  // cargan): se recomiendan partidos jugados según cuántos datos tienen. Sólo lo realmente
-  // en vivo se adelanta.
-  // Un en_juego sin actividad hace horas es un partido que nadie cerró, no uno en vivo: no se muestra.
-  const VIVO_MAX_MS = 6 * 3600e3;
-  const enJuego = (data?.enJuego ?? []).filter((p) => {
-    const t = new Date(p.updatedAt || p.fecha || 0).getTime();
-    return Date.now() - t < VIVO_MAX_MS;
-  });
-  const vivos = new Set(enJuego.map(idDe));
-  const partidos: (Partido | PartidoDestacado)[] = [
-    ...enJuego,
-    ...(data?.destacados ?? []).filter((p) => !vivos.has(idDe(p))),
-  ].slice(0, 6);
-
-  const competencias = (data?.competencias ?? [])
-    .filter((c) => c.estado === 'en_curso')
-    .slice(0, 4);
-
-  const hayVivo = enJuego.length > 0;
-
-  const buscar = (e: React.FormEvent) => {
-    e.preventDefault();
-    const q = busqueda.trim();
-    navigate(q ? `/${buscarEn}?q=${encodeURIComponent(q)}` : `/${buscarEn}`);
-  };
+  const tv = useTv();
+  const fotoComp = competencias.find((c) => c.estado === 'en_curso' && (c.foto || c.imagen))?.foto
+    || competencias.find((c) => c.foto || c.imagen)?.imagen;
+  const fondoVideoId = tv.vivoAhora?.videoId ?? tv.actual?.video.videoId;
+  const segundoTv = tv.vivoAhora ? 0 : tv.actual ? tv.actual.video.inicio + (tv.ahora - tv.actual.desde) / 1000 : 0;
 
   return (
-    // Anula el padding del <main> para que el hero llegue a los bordes.
-    <div className="-mx-4 -mt-6 lg:pb-4">
-      {/* Hero compacto */}
-      {/* En mobile es una sola línea: la barra inferior ya da acceso a Partidos, así que el CTA sólo va en desktop. */}
-      <section className="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 px-4 py-3 text-white sm:py-4">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
-          <h1 className="text-base font-black tracking-tight sm:text-xl">
-            Dodgeball en vivo: partidos, ligas y ranking.
-          </h1>
-          <Link to="/partidos" className="hidden flex-shrink-0 rounded-lg bg-white px-4 py-2.5 text-sm font-bold text-slate-900 hover:bg-slate-100 sm:block">
-            Explorar partidos
-          </Link>
+    // Alto = pantalla − header − barra inferior, medidos en vivo por Navbar (variables CSS). En lg se
+    // resta además el lg:pb-6 (1.5rem) propio del <main>, que en escritorio no depende de la barra.
+    <div className="-mx-4 -mt-6">
+      <h1 className="sr-only">Overtime: el dodgeball, en un solo lugar.</h1>
+      <div className="mx-auto flex h-[calc(100dvh-var(--alto-header,3.5rem)-var(--alto-barra-inferior,4rem))] max-w-6xl flex-col gap-3 px-4 py-3 lg:h-[calc(100dvh-var(--alto-header,4rem)-1.5rem)] lg:gap-4 lg:py-4">
+        {/* Celular: una columna. Tablet y escritorio: 3 columnas a todo el alto. */}
+        <div className="flex min-h-0 flex-1 flex-col gap-2.5 md:grid md:grid-cols-3 md:gap-3 lg:gap-4">
+          <Pilar
+            to="/ranking"
+            numero="1"
+            titulo="League of Dodgeball"
+            bajada="El ranking de jugadores. ¿Quién está arriba?"
+            fondo="bg-gradient-to-br from-violet-800 to-indigo-950"
+            fondoMovil={
+              <>
+                <div className="absolute -bottom-10 -left-8 h-56 w-56 rounded-full bg-fuchsia-500/30 blur-3xl" />
+                <div className="absolute -right-6 top-2 h-40 w-40 rounded-full bg-amber-400/25 blur-3xl" />
+                <svg viewBox="0 0 24 24" className="absolute -bottom-6 right-4 h-40 w-40 text-white/10" fill="currentColor">
+                  <path d="M7 3h10v2h3v3a5 5 0 0 1-4.1 4.9A5 5 0 0 1 13 15.9V18h3v3H8v-3h3v-2.1A5 5 0 0 1 8.1 12.9 5 5 0 0 1 4 8V5h3V3Zm0 4H6v1a3 3 0 0 0 1 2.2V7Zm10 0v3.2A3 3 0 0 0 18 8V7h-1Z" />
+                </svg>
+              </>
+            }
+            enlaces={[{ to: '/lod', label: '¿Qué es LoD?' }, { to: '/jugadores', label: 'Jugadores' }]}
+          >
+            <RankingRotativo />
+          </Pilar>
+
+          <Pilar
+            to="/competencias"
+            numero="2"
+            titulo="Competencias"
+            bajada="Ligas y torneos: fixture, tablas y resultados."
+            fondo="bg-gradient-to-br from-emerald-700 to-teal-950"
+            fondoMovil={
+              fotoComp ? (
+                <>
+                  <img src={fotoComp} alt="" className="h-full w-full scale-110 object-cover opacity-60 blur-[2px]" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-teal-950/95 via-emerald-900/70 to-emerald-800/40" />
+                </>
+              ) : undefined
+            }
+            enlaces={[{ to: '/equipos', label: 'Equipos' }, { to: '/sedes', label: 'Sedes' }]}
+          >
+            <CompetenciasGrid competencias={competencias} isLoading={cargandoComps} />
+          </Pilar>
+
+          <Pilar
+            to="/tv"
+            numero="3"
+            titulo="Overtime TV"
+            bajada="Donde mirar dodgeball: en vivo y los mejores partidos, todo el día."
+            fondo="bg-gradient-to-br from-red-700 to-slate-950"
+            fondoMovil={<FondoTv videoId={fondoVideoId} segundo={segundoTv} />}
+            enlaces={[{ to: '/partidos', label: 'Partidos' }, { to: '/como-se-juega', label: 'Cómo se juega' }]}
+          >
+            <TvDetalle tv={tv} />
+          </Pilar>
         </div>
-      </section>
 
-      <div className="mx-auto max-w-6xl space-y-5 px-4 pt-4 sm:space-y-6 sm:pt-5">
-        <TusEquipos />
-
-        {/* En juego / Próximos */}
-        <section aria-label="Partidos">
-          <SectionHeader
-            title={hayVivo ? 'En juego ahora' : 'Partidos recomendados'}
-            subtitle={hayVivo ? 'Lo que se está jugando y los mejores partidos jugados.' : 'Los partidos con más para ver: sets, estadísticas y video.'}
-            href="/partidos"
-          />
-          {isLoading ? (
-            <div className="flex gap-3 overflow-hidden sm:grid sm:grid-cols-2 lg:grid-cols-3">
-              {[0, 1, 2].map((i) => <Skeleton key={i} className="h-28 w-[82%] flex-shrink-0 sm:w-auto" />)}
-            </div>
-          ) : partidos.length === 0 ? (
-            <p className="rounded-2xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">No hay partidos cargados todavía.</p>
-          ) : (
-            <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-3">
-              {partidos.map((p) => <PartidoTile key={idDe(p)} p={p} />)}
-            </div>
+        <footer className="flex flex-wrap justify-center gap-2">
+          <Link
+            to="/reglamento"
+            className="inline-flex items-center gap-2 rounded-full border border-slate-300 bg-white/70 px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm backdrop-blur transition hover:border-slate-400 hover:bg-white"
+          >
+            <span aria-hidden="true">📘</span> Reglamento
+          </Link>
+          {!yaInstalada && (
+            <button
+              type="button"
+              onClick={() => setInstalarAppAbierto(true)}
+              className="inline-flex items-center gap-2 rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800"
+            >
+              <span aria-hidden="true">📲</span> Descargar la app
+            </button>
           )}
-        </section>
-
-        {/* Competencias 7 / Ranking 5 */}
-        <div className="grid gap-5 lg:grid-cols-12">
-          <section aria-label="Competencias activas" className="min-w-0 lg:col-span-7">
-            <SectionHeader title="Competencias activas" subtitle="Ligas y torneos en curso." href="/competencias" />
-            {isLoading ? (
-              <div className="space-y-2">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-16" />)}</div>
-            ) : competencias.length === 0 ? (
-              <p className="rounded-2xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">No hay competencias en curso ahora mismo.</p>
-            ) : (
-              <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                {competencias.map((c) => <CompetenciaFila key={c.id} c={c} />)}
-              </ul>
-            )}
-          </section>
-          <div className="min-w-0 lg:col-span-5">
-            <TopRanking />
-          </div>
-        </div>
-
-        <Sumate />
-
-        {/* Explorador */}
-        <section aria-labelledby="home-explorar" className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <h2 id="home-explorar" className="mb-2 text-base font-black tracking-tight text-slate-900">Buscá un jugador o equipo</h2>
-          <div role="radiogroup" aria-label="Qué buscar" className="mb-3 inline-flex rounded-lg bg-slate-100 p-1 text-sm font-semibold">
-            {([['jugadores', 'Jugadores'], ['equipos', 'Equipos']] as const).map(([valor, etiqueta]) => (
-              <button
-                key={valor}
-                type="button"
-                role="radio"
-                aria-checked={buscarEn === valor}
-                onClick={() => setBuscarEn(valor)}
-                className={`rounded-md px-3 py-1.5 ${buscarEn === valor ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
-              >
-                {etiqueta}
-              </button>
-            ))}
-          </div>
-          <form onSubmit={buscar} className="flex gap-2" role="search">
-            <label htmlFor="home-busqueda" className="sr-only">{buscarEn === 'jugadores' ? 'Nombre del jugador' : 'Nombre del equipo'}</label>
-            <input
-              id="home-busqueda"
-              type="search"
-              value={busqueda}
-              onChange={(e) => setBusqueda(e.target.value)}
-              placeholder={buscarEn === 'jugadores' ? 'Nombre del jugador…' : 'Nombre del equipo…'}
-              className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
-            />
-            <button type="submit" className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-bold text-white hover:bg-slate-800">Buscar</button>
-          </form>
-          <div className="mt-3 flex gap-4 text-sm font-semibold">
-            <Link to="/jugadores" className="text-brand-600 hover:text-brand-700">Todos los jugadores →</Link>
-            <Link to="/equipos" className="text-brand-600 hover:text-brand-700">Todos los equipos →</Link>
-          </div>
-        </section>
-
-        {/* Onboarding */}
-        <section aria-label="Para quienes recién llegan" className="grid gap-3 sm:grid-cols-2">
-          <Link to="/como-se-juega" className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm hover:border-brand-300">
-            <p className="font-bold text-slate-900">Cómo se juega al dodgeball</p>
-            <p className="text-sm text-slate-500">Lo básico en dos minutos.</p>
-          </Link>
-          <Link to="/reglamento" className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm hover:border-brand-300">
-            <p className="font-bold text-slate-900">Reglamento oficial</p>
-            <p className="text-sm text-slate-500">Reglas Foam y Cloth.</p>
-          </Link>
-        </section>
-
-        {/* Footer de enlaces */}
-        <footer className="border-t border-slate-200 pt-6 text-sm">
-          <nav aria-label="Enlaces del sitio" className="flex flex-wrap gap-x-5 gap-y-2 text-slate-600">
-            {[
-              ['/partidos', 'Partidos'], ['/competencias', 'Competencias'], ['/plaza', 'La Plaza'], ['/ranking', 'Ranking'],
-              ['/equipos', 'Equipos'], ['/jugadores', 'Jugadores'], ['/como-se-juega', 'Cómo se juega'], ['/reglamento', 'Reglamento'],
-            ].map(([to, label]) => (
-              <Link key={to} to={to} className="hover:text-brand-600">{label}</Link>
-            ))}
-            {!yaInstalada && (
-              <button type="button" onClick={() => setInstalarAppAbierto(true)} className="font-semibold text-brand-600 hover:text-brand-700">
-                Descargar la app
-              </button>
-            )}
-          </nav>
         </footer>
       </div>
 

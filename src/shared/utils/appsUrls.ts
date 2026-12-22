@@ -7,3 +7,4 @@ const limpiar = (url: string) => url.replace(/\/+$/, '');
 
 export const DT_URL = limpiar(process.env.REACT_APP_DT_URL || 'https://overtime-dt.vercel.app');
 export const ORGANIZACIONES_URL = limpiar(process.env.REACT_APP_ORGANIZACIONES_URL || 'https://overtime-organizaciones.vercel.app');
+export const PARTIDO_URL = limpiar(process.env.REACT_APP_PARTIDO_URL || 'https://overtime-partido.vercel.app');

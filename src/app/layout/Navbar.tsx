@@ -36,6 +36,26 @@ const Navbar: React.FC = () => {
   const lodRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const masRef = useRef<HTMLButtonElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
+  const bottomNavRef = useRef<HTMLElement>(null);
+
+  // Publica la altura REAL del header y de la barra inferior como variables CSS
+  // (--alto-header, --alto-barra-inferior) para que <main> y las páginas de "una sola vista"
+  // no dependan de números estimados a mano. Ver docs/expedientes/2026-12-22-franja-vacia-barra-inferior.md.
+  useEffect(() => {
+    const root = document.documentElement;
+    const medir = () => {
+      root.style.setProperty('--alto-header', `${headerRef.current?.offsetHeight ?? 0}px`);
+      // offsetHeight es 0 cuando la barra está oculta (lg:hidden): en escritorio no reserva nada.
+      root.style.setProperty('--alto-barra-inferior', `${bottomNavRef.current?.offsetHeight ?? 0}px`);
+    };
+    medir();
+    const ro = new ResizeObserver(medir);
+    if (headerRef.current) ro.observe(headerRef.current);
+    if (bottomNavRef.current) ro.observe(bottomNavRef.current);
+    window.addEventListener('resize', medir);
+    return () => { ro.disconnect(); window.removeEventListener('resize', medir); };
+  }, []);
 
   // Cierre explícito (Escape, botón Cerrar, fondo): devuelve el foco a "Más".
   // Al navegar no se devuelve: de eso se encarga RouteFocus.
@@ -94,13 +114,13 @@ const Navbar: React.FC = () => {
 
   return (
     <>
-    <header className="sticky top-0 z-50 border-b border-slate-200 bg-white/70 backdrop-blur">
+    <header ref={headerRef} className="sticky top-0 z-50 border-b border-slate-200 bg-white/70 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-2 sm:px-6 sm:py-4">
         <NavLink to="/" className="flex items-center gap-3 hover:opacity-90 transition-opacity">
           <img src="/logo.png" alt="Overtime Logo" className="h-8 w-auto sm:h-10" />
-          <div className="hidden sm:block">
+          <div className="leading-tight">
             <p className="text-sm font-semibold text-slate-900">Overtime Dodgeball</p>
-            <p className="text-xs text-slate-500">Comunidad de Dodgeball</p>
+            <p className="text-2xs text-muted sm:text-xs">El dodgeball, en un solo lugar.</p>
           </div>
         </NavLink>
 
@@ -200,6 +220,7 @@ const Navbar: React.FC = () => {
     </header>
 
     <nav
+      ref={bottomNavRef}
       aria-label="Navegación rápida"
       className="fixed inset-x-0 bottom-0 z-50 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
     >
