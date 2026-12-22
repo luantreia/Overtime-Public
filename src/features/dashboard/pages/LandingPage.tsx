@@ -302,65 +302,125 @@ const CarruselRanked = ({ competencias }: { competencias: Competencia[] }) => {
 
 // ── Fondo de celular de LoD: tabla que se juega sola ────────────────────────
 /**
- * Tabla de posiciones tenue que "se juega": cada pocos segundos dos filas se enfrentan, la que gana
- * suma puntos (+N en verde) y la otra los resta (−N en rojo), y las filas se reordenan con una
- * transición. Es decorativa: filas anónimas (sin nombres) y puntajes simulados, para no mostrar
- * datos falsos de jugadores reales. Con "reducir movimiento" queda quieta.
+ * Tabla de posiciones tenue que "se juega" sola, en un ciclo por fases:
+ *  1. final:  aparece "Partido finalizado · Rojo gana" y se marcan con un punto rojo/azul los
+ *             jugadores de cada equipo.
+ *  2. luz:    se prenden: los ganadores en verde con +12…+20, los perdedores en rojo con −12…−20.
+ *  3. mover:  se aplican los puntos y las filas que cambian de puesto se deslizan a su lugar,
+ *             resaltadas con ↑/↓, sin apagar los colores de los puntos.
+ *  4. calma:  se apaga todo y, tras una pausa, se juega otro partido.
+ * Decorativa: filas anónimas (sin nombres) y puntajes simulados, para no mostrar datos falsos de
+ * jugadores reales. Con "reducir movimiento" queda quieta.
  */
 type FilaSim = { id: number; rating: number };
+type PartidoSim = { rojo: number[]; azul: number[]; ganador: 'rojo' | 'azul'; deltas: Record<number, number> };
+type FaseSim = 'calma' | 'final' | 'luz' | 'mover';
 const ALTO_FILA_SIM = 34; // px: h-7 (28) + gap 6
-const INICIAL_SIM: FilaSim[] = [1640, 1585, 1540, 1502, 1470, 1431].map((rating, id) => ({ id, rating }));
+const INICIAL_SIM: FilaSim[] = [1640, 1601, 1572, 1540, 1512, 1488, 1455].map((rating, id) => ({ id, rating }));
+const DURACION_FASE: Record<FaseSim, number> = { final: 1100, luz: 1500, mover: 1900, calma: 1000 };
+
+const mezclar = <T,>(a: T[]) => [...a].sort(() => Math.random() - 0.5);
+const ordenar = (f: FilaSim[]) => [...f].sort((x, y) => y.rating - x.rating);
 
 const FondoRankingVivo = () => {
   const [filas, setFilas] = useState(INICIAL_SIM);
-  const [duelo, setDuelo] = useState<{ gana: number; pierde: number; delta: number } | null>(null);
+  const [fase, setFase] = useState<FaseSim>('calma');
+  const [partido, setPartido] = useState<PartidoSim | null>(null);
+  const [movidos, setMovidos] = useState<Record<number, 'sube' | 'baja'>>({});
   const filasRef = useRef(filas);
   filasRef.current = filas;
 
   useEffect(() => {
     if (sinMovimiento()) return;
-    const t = window.setInterval(() => {
-      // El azar se resuelve acá (no dentro de un updater de setState, que React puede correr dos veces).
-      const prev = filasRef.current;
-      const a = Math.floor(Math.random() * prev.length);
-      let b = Math.floor(Math.random() * (prev.length - 1));
-      if (b >= a) b++;
-      const [gana, pierde] = Math.random() < 0.5 ? [prev[a], prev[b]] : [prev[b], prev[a]];
-      // Ganarle a alguien de más rating da más puntos: así hay subidas grandes y la tabla se mueve.
-      const delta = Math.round(10 + Math.random() * 22 + Math.max(0, pierde.rating - gana.rating) / 12);
-      setDuelo({ gana: gana.id, pierde: pierde.id, delta });
-      setFilas(
-        prev
-          .map((f) => (f.id === gana.id ? { ...f, rating: f.rating + delta } : f.id === pierde.id ? { ...f, rating: f.rating - delta } : f))
-          .sort((x, y) => y.rating - x.rating)
-      );
-    }, 2600);
-    return () => window.clearInterval(t);
+    let t = 0;
+    let p: PartidoSim | null = null;
+    const ir = (siguiente: FaseSim) => {
+      if (siguiente === 'final') {
+        // 2 o 3 jugadores por equipo, elegidos al azar.
+        const ids = mezclar(filasRef.current.map((f) => f.id));
+        const k = Math.random() < 0.5 ? 2 : 3;
+        const ganador = Math.random() < 0.5 ? 'rojo' : 'azul';
+        const rojo = ids.slice(0, k);
+        const azul = ids.slice(k, k * 2);
+        const deltas: Record<number, number> = {};
+        for (const id of [...rojo, ...azul]) {
+          const d = 12 + Math.floor(Math.random() * 9); // 12…20
+          deltas[id] = (ganador === 'rojo') === rojo.includes(id) ? d : -d;
+        }
+        p = { rojo, azul, ganador, deltas };
+        setPartido(p);
+        setMovidos({});
+      } else if (siguiente === 'mover' && p) {
+        const antes = ordenar(filasRef.current).map((f) => f.id);
+        const nuevas = filasRef.current.map((f) => ({ ...f, rating: f.rating + (p!.deltas[f.id] ?? 0) }));
+        const despues = ordenar(nuevas).map((f) => f.id);
+        const m: Record<number, 'sube' | 'baja'> = {};
+        despues.forEach((id, i) => {
+          const j = antes.indexOf(id);
+          if (i < j) m[id] = 'sube';
+          else if (i > j) m[id] = 'baja';
+        });
+        setMovidos(m);
+        setFilas(nuevas);
+      } else if (siguiente === 'calma') {
+        p = null;
+        setPartido(null);
+        setMovidos({});
+      }
+      setFase(siguiente);
+      const orden: FaseSim[] = ['final', 'luz', 'mover', 'calma'];
+      const prox = orden[(orden.indexOf(siguiente) + 1) % orden.length];
+      t = window.setTimeout(() => ir(prox), DURACION_FASE[siguiente]);
+    };
+    t = window.setTimeout(() => ir('final'), 800);
+    return () => window.clearTimeout(t);
   }, []);
 
+  const pos = new Map(ordenar(filas).map((f, i) => [f.id, i]));
+  const prendido = fase === 'luz' || fase === 'mover';
+
   return (
-    <div className="absolute inset-y-0 right-0 flex w-3/5 items-center pr-3 [mask-image:linear-gradient(to_bottom,black_45%,transparent)]">
+    <div className="absolute inset-y-0 right-0 flex w-[65%] flex-col justify-center pr-3 [mask-image:linear-gradient(to_bottom,black_55%,transparent)]">
+      <p
+        className={`mb-1.5 self-start rounded-full px-2 py-0.5 text-2xs font-black uppercase tracking-wider transition-opacity duration-500 ${
+          partido ? 'opacity-100' : 'opacity-0'
+        } ${partido?.ganador === 'azul' ? 'bg-sky-500/30 text-sky-100/80' : 'bg-red-500/30 text-red-100/80'}`}
+      >
+        Partido finalizado · {partido?.ganador === 'azul' ? 'Azul' : 'Rojo'} gana
+      </p>
       <div className="relative w-full" style={{ height: filas.length * ALTO_FILA_SIM }}>
-        {filas.map((f, pos) => {
-          const gano = duelo?.gana === f.id;
-          const perdio = duelo?.pierde === f.id;
+        {filas.map((f) => {
+          const i = pos.get(f.id) ?? 0;
+          const equipo = partido?.rojo.includes(f.id) ? 'rojo' : partido?.azul.includes(f.id) ? 'azul' : null;
+          const delta = partido?.deltas[f.id];
+          const gano = prendido && delta !== undefined && delta > 0;
+          const perdio = prendido && delta !== undefined && delta < 0;
+          const mov = movidos[f.id];
           return (
             <div
               key={f.id}
-              className={`absolute inset-x-0 flex h-7 items-center gap-2 rounded-md px-2 transition-all duration-700 ease-out ${
-                gano ? 'bg-emerald-400/20' : perdio ? 'bg-rose-400/15' : 'bg-white/[0.07]'
-              }`}
-              style={{ top: pos * ALTO_FILA_SIM }}
+              className={`absolute inset-x-0 flex h-7 items-center gap-1.5 rounded-md px-2 transition-[top,background-color,box-shadow] duration-700 ease-out ${
+                gano ? 'bg-emerald-400/25' : perdio ? 'bg-rose-500/25' : 'bg-white/[0.07]'
+              } ${mov && fase === 'mover' ? 'z-10 shadow-[0_0_0_2px_rgba(255,255,255,0.35)]' : ''}`}
+              style={{ top: i * ALTO_FILA_SIM }}
             >
-              <span className={`w-5 text-lg font-black tabular-nums ${pos === 0 ? 'text-amber-300/50' : 'text-white/25'}`}>{pos + 1}</span>
-              <span className="h-2 flex-1 rounded-full bg-white/10" style={{ maxWidth: `${85 - f.id * 8}%` }} />
-              <span className="w-10 text-right text-xs font-black tabular-nums text-white/30">{f.rating}</span>
+              <span className={`w-5 text-lg font-black tabular-nums ${i === 0 ? 'text-amber-300/50' : 'text-white/25'}`}>{i + 1}</span>
               <span
-                className={`w-9 text-right text-xs font-black tabular-nums transition-opacity duration-700 ${
-                  gano ? 'text-emerald-300/80 opacity-100' : perdio ? 'text-rose-300/80 opacity-100' : 'opacity-0'
+                className={`h-2 w-2 flex-shrink-0 rounded-full transition-opacity duration-300 ${equipo ? 'opacity-90' : 'opacity-0'} ${
+                  equipo === 'azul' ? 'bg-sky-400' : 'bg-red-500'
+                }`}
+              />
+              <span className="h-2 flex-1 rounded-full bg-white/10" style={{ maxWidth: `${85 - f.id * 7}%` }} />
+              <span className={`w-3 text-xs font-black transition-opacity ${mov && fase === 'mover' ? 'opacity-80' : 'opacity-0'} ${mov === 'sube' ? 'text-emerald-300' : 'text-rose-300'}`}>
+                {mov === 'sube' ? '↑' : mov === 'baja' ? '↓' : ''}
+              </span>
+              <span className="w-10 text-right text-xs font-black tabular-nums text-white/35">{f.rating}</span>
+              <span
+                className={`w-8 text-right text-xs font-black tabular-nums transition-opacity duration-500 ${
+                  gano ? 'text-emerald-300/90 opacity-100' : perdio ? 'text-rose-300/90 opacity-100' : 'opacity-0'
                 }`}
               >
-                {gano ? `+${duelo!.delta}` : perdio ? `−${duelo!.delta}` : ''}
+                {delta !== undefined ? (delta > 0 ? `+${delta}` : `−${-delta}`) : ''}
               </span>
             </div>
           );
@@ -405,6 +465,19 @@ const intercalar = (...listas: string[][]) => {
   return Array.from(new Set(out));
 };
 
+/**
+ * Columnas que comparten UN pozo de logos. Cada columna tiene las celdas justas para cubrir su
+ * alto más una de reserva; cuando una celda sale por un borde (ya fuera de la vista), devuelve su
+ * logo al pozo y toma el que lleva más tiempo esperando. Como en total hay menos celdas que logos,
+ * nunca hay dos iguales en pantalla, y un logo que se fue de una columna puede reaparecer en otra.
+ * Así entran muchas más columnas que repartiendo logos fijos por columna.
+ * La posición se actualiza con requestAnimationFrame directo sobre el DOM (sin re-render).
+ */
+const CELDA_MOSAICO = 48; // px, w-12
+const GAP_MOSAICO = 8; // px, gap-2
+const PASO_MOSAICO = CELDA_MOSAICO + GAP_MOSAICO;
+const MAX_COLUMNAS_MOSAICO = 14;
+
 const FondoMosaico = ({ competencias, equipos }: { competencias: Competencia[]; equipos: Equipo[] }) => {
   const enCursoPrimero = [...competencias].sort((a, b) => Number(b.estado === 'en_curso') - Number(a.estado === 'en_curso'));
   const logos = intercalar(
@@ -412,53 +485,111 @@ const FondoMosaico = ({ competencias, equipos }: { competencias: Competencia[]; 
     unicos(enCursoPrimero.map((c) => c.organizacion?.logo)),
     unicos(equipos.map((e) => e.escudo)),
   );
-  // 6 columnas independientes, cada una con su velocidad, sentido y desfase: la cinta de cada
-  // columna va duplicada y se mueve media altura, así vuelve al inicio sin salto. El ángulo del
-  // conjunto oscila despacio entre -16° y -6°. Con "reducir movimiento", todo quieto.
-  const COLUMNAS = [
-    { dur: 38, inversa: false, desfase: 0 },
-    { dur: 56, inversa: true, desfase: -12 },
-    { dur: 44, inversa: false, desfase: -30 },
-    { dur: 64, inversa: true, desfase: -5 },
-    { dur: 41, inversa: false, desfase: -20 },
-    { dur: 52, inversa: true, desfase: -40 },
-  ];
-  // Sin repetidos a la vista: cada logo pertenece a UNA sola columna (reparto en ronda) y cada
-  // columna necesita al menos MIN_POR_COLUMNA logos distintos, más de los que entran a la vista a la
-  // vez, para que su propia vuelta no muestre el mismo logo dos veces. Con pocos logos se usan menos
-  // columnas (más anchas); con menos de dos columnas posibles, la llave.
-  const MIN_POR_COLUMNA = 5;
-  const n = Math.min(COLUMNAS.length, Math.floor(logos.length / MIN_POR_COLUMNA));
-  if (n < 2) return <FondoLlave />;
-  const columnas = Array.from({ length: n }, (_, c) => {
-    const col = logos.filter((_, i) => i % n === c);
-    return [...col, ...col];
-  });
+  const claveLogos = logos.join('|');
+
+  const contRef = useRef<HTMLDivElement>(null);
+  const [grilla, setGrilla] = useState<{ cols: number; filas: number; paso: number } | null>(null);
+
+  // Primero se llenan las columnas a lo ancho; después se reparten los logos que haya entre ellas.
+  // Con pocos logos por columna, se separan más en vertical (paso mayor) en lugar de quitar
+  // columnas: queda un mosaico más espaciado pero que cubre toda la tarjeta.
+  useEffect(() => {
+    const el = contRef.current;
+    if (!el) return;
+    const medir = () => {
+      const alto = el.clientHeight;
+      const caben = Math.max(1, Math.floor((el.clientWidth + GAP_MOSAICO) / PASO_MOSAICO));
+      // Cada columna necesita al menos 2 celdas (una a la vista y una de reserva); se deja ≥1 logo en el pozo.
+      // Misma separación en vertical que entre columnas (gap-2): el paso es siempre una celda + gap.
+      // Cada columna lleva las celdas para cubrir el alto + 2 de reserva (siempre hay una fuera de la
+      // vista para el recambio). Si los logos no alcanzan para todas las columnas, se usan menos, centradas.
+      const filas = Math.ceil(alto / PASO_MOSAICO) + 2;
+      const cols = Math.max(2, Math.min(MAX_COLUMNAS_MOSAICO, caben, Math.floor((logos.length - 1) / filas)));
+      const paso = PASO_MOSAICO;
+      setGrilla((g) => (g && g.cols === cols && g.filas === filas && g.paso === paso ? g : { cols, filas, paso }));
+    };
+    medir();
+    const ro = new ResizeObserver(medir);
+    ro.observe(el);
+    return () => ro.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [claveLogos]);
+
+  useEffect(() => {
+    const el = contRef.current;
+    if (!el || !grilla || grilla.cols < 2) return;
+    const { cols, filas, paso: PASO } = grilla;
+    const ciclo = filas * PASO;
+    const imgs = Array.from(el.querySelectorAll<HTMLImageElement>('img[data-celda]'));
+    const pozo = logos.slice(cols * filas);
+    // Velocidad y sentido propios por columna (px/s), alternando subida y bajada.
+    const vel = Array.from({ length: cols }, (_, c) => (9 + ((c * 37) % 13)) * (c % 2 ? -1 : 1)); // 9…21 px/s
+    const offset = Array.from({ length: cols }, (_, c) => (c * 131) % ciclo);
+    const prevY: number[] = imgs.map(() => 0);
+
+    const posicionar = (dt: number) => {
+      for (let c = 0; c < cols; c++) {
+        offset[c] = (((offset[c] + vel[c] * dt) % ciclo) + ciclo) % ciclo;
+        for (let f = 0; f < filas; f++) {
+          const k = c * filas + f;
+          const img = imgs[k];
+          if (!img) continue;
+          const y = ((f * PASO + offset[c]) % ciclo) - PASO;
+          // Saltó de un borde al otro: está fuera de la vista, se le cambia el logo.
+          if (dt > 0 && Math.abs(y - prevY[k]) > ciclo / 2 && pozo.length) {
+            pozo.push(img.dataset.src!);
+            const nuevo = pozo.shift()!;
+            img.dataset.src = nuevo;
+            img.src = nuevo;
+          }
+          prevY[k] = y;
+          img.style.transform = `translate3d(0,${y}px,0)`;
+        }
+      }
+    };
+    posicionar(0);
+    if (sinMovimiento()) return;
+    let raf = 0;
+    let antes = performance.now();
+    const paso = (ahora: number) => {
+      posicionar(Math.min(0.05, (ahora - antes) / 1000));
+      antes = ahora;
+      raf = requestAnimationFrame(paso);
+    };
+    raf = requestAnimationFrame(paso);
+    return () => cancelAnimationFrame(raf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [grilla, claveLogos]);
+
+  // Muy pocos logos para dos columnas completas sin repetir: la llave de torneo.
+  if (logos.length < 6 || (grilla && grilla.cols * grilla.filas >= logos.length)) return <FondoLlave />;
+  const cols = grilla?.cols ?? 0;
+  const filas = grilla?.filas ?? 0;
   return (
     <>
       <style>{`
-        @keyframes mosaico-subir { from { transform: translate3d(0,0,0); } to { transform: translate3d(0,-50%,0); } }
-        @keyframes mosaico-girar { from { transform: rotate(-16deg) scale(1.15); } to { transform: rotate(-6deg) scale(1.15); } }
+        @keyframes mosaico-girar { from { transform: rotate(-16deg) scale(1.3); } to { transform: rotate(-6deg) scale(1.3); } }
         .mosaico-giro { animation: mosaico-girar 14s ease-in-out infinite alternate; }
-        .mosaico-cinta { animation-name: mosaico-subir; animation-timing-function: linear; animation-iteration-count: infinite; }
-        @media (prefers-reduced-motion: reduce) { .mosaico-giro, .mosaico-cinta { animation: none; } }
+        @media (prefers-reduced-motion: reduce) { .mosaico-giro { animation: none; } }
       `}</style>
-      <div className="absolute -inset-16 opacity-25 [mask-image:linear-gradient(to_left,black_30%,transparent_85%)]">
-        <div className="mosaico-giro flex h-full w-full gap-3" style={{ transform: 'rotate(-12deg) scale(1.15)' }}>
-          {columnas.map((col, c) => (
-            <div key={c} className="min-w-0 flex-1 overflow-visible">
-              <div
-                className="mosaico-cinta flex flex-col gap-3 pb-3 will-change-transform"
-                style={{
-                  animationDuration: `${COLUMNAS[c].dur}s`,
-                  animationDirection: COLUMNAS[c].inversa ? 'reverse' : 'normal',
-                  animationDelay: `${COLUMNAS[c].desfase}s`,
-                }}
-              >
-                {col.map((src, i) => (
-                  <img key={i} src={src} alt="" loading="lazy" className="aspect-square w-full rounded-xl bg-white object-cover grayscale" />
-                ))}
-              </div>
+      {/* Área = la tarjeta (inset-0), girada y agrandada (scale 1.3) para que no queden esquinas vacías. */}
+      <div className="absolute inset-0 opacity-25 [mask-image:linear-gradient(to_left,black_35%,transparent_90%)]">
+        <div ref={contRef} className="mosaico-giro flex h-full w-full justify-center gap-2" style={{ transform: 'rotate(-12deg) scale(1.3)' }}>
+          {Array.from({ length: cols }, (_, c) => (
+            <div key={c} className="relative h-full w-12 flex-none">
+              {Array.from({ length: filas }, (_, f) => {
+                const src = logos[c * filas + f];
+                return (
+                  <img
+                    key={f}
+                    data-celda=""
+                    data-src={src}
+                    src={src}
+                    alt=""
+                    className="absolute left-0 top-0 aspect-square w-full rounded-lg bg-white object-cover grayscale will-change-transform"
+                  />
+                );
+              })}
             </div>
           ))}
         </div>
