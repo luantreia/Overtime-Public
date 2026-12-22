@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { usePageTitle } from '../../../shared/hooks/usePageTitle';
 import { CompetenciaService, type Competencia } from '../../competencias/services/competenciaService';
 import { RankedService } from '../../competencias/services/rankedService';
+import { EquipoService, type Equipo } from '../../equipos/services/equipoService';
 import { fetchWithAuth } from '../../../utils/apiClient';
 import { grilla, type CanalTv, type VideoTv, type VivoTv } from '../../tv/programacion';
 import InstalarAppModal from '../../../shared/components/InstalarAppModal/InstalarAppModal';
@@ -299,6 +300,174 @@ const CarruselRanked = ({ competencias }: { competencias: Competencia[] }) => {
   );
 };
 
+// ── Fondo de celular de LoD: tabla que se juega sola ────────────────────────
+/**
+ * Tabla de posiciones tenue que "se juega": cada pocos segundos dos filas se enfrentan, la que gana
+ * suma puntos (+N en verde) y la otra los resta (−N en rojo), y las filas se reordenan con una
+ * transición. Es decorativa: filas anónimas (sin nombres) y puntajes simulados, para no mostrar
+ * datos falsos de jugadores reales. Con "reducir movimiento" queda quieta.
+ */
+type FilaSim = { id: number; rating: number };
+const ALTO_FILA_SIM = 34; // px: h-7 (28) + gap 6
+const INICIAL_SIM: FilaSim[] = [1640, 1585, 1540, 1502, 1470, 1431].map((rating, id) => ({ id, rating }));
+
+const FondoRankingVivo = () => {
+  const [filas, setFilas] = useState(INICIAL_SIM);
+  const [duelo, setDuelo] = useState<{ gana: number; pierde: number; delta: number } | null>(null);
+  const filasRef = useRef(filas);
+  filasRef.current = filas;
+
+  useEffect(() => {
+    if (sinMovimiento()) return;
+    const t = window.setInterval(() => {
+      // El azar se resuelve acá (no dentro de un updater de setState, que React puede correr dos veces).
+      const prev = filasRef.current;
+      const a = Math.floor(Math.random() * prev.length);
+      let b = Math.floor(Math.random() * (prev.length - 1));
+      if (b >= a) b++;
+      const [gana, pierde] = Math.random() < 0.5 ? [prev[a], prev[b]] : [prev[b], prev[a]];
+      // Ganarle a alguien de más rating da más puntos: así hay subidas grandes y la tabla se mueve.
+      const delta = Math.round(10 + Math.random() * 22 + Math.max(0, pierde.rating - gana.rating) / 12);
+      setDuelo({ gana: gana.id, pierde: pierde.id, delta });
+      setFilas(
+        prev
+          .map((f) => (f.id === gana.id ? { ...f, rating: f.rating + delta } : f.id === pierde.id ? { ...f, rating: f.rating - delta } : f))
+          .sort((x, y) => y.rating - x.rating)
+      );
+    }, 2600);
+    return () => window.clearInterval(t);
+  }, []);
+
+  return (
+    <div className="absolute inset-y-0 right-0 flex w-3/5 items-center pr-3 [mask-image:linear-gradient(to_bottom,black_45%,transparent)]">
+      <div className="relative w-full" style={{ height: filas.length * ALTO_FILA_SIM }}>
+        {filas.map((f, pos) => {
+          const gano = duelo?.gana === f.id;
+          const perdio = duelo?.pierde === f.id;
+          return (
+            <div
+              key={f.id}
+              className={`absolute inset-x-0 flex h-7 items-center gap-2 rounded-md px-2 transition-all duration-700 ease-out ${
+                gano ? 'bg-emerald-400/20' : perdio ? 'bg-rose-400/15' : 'bg-white/[0.07]'
+              }`}
+              style={{ top: pos * ALTO_FILA_SIM }}
+            >
+              <span className={`w-5 text-lg font-black tabular-nums ${pos === 0 ? 'text-amber-300/50' : 'text-white/25'}`}>{pos + 1}</span>
+              <span className="h-2 flex-1 rounded-full bg-white/10" style={{ maxWidth: `${85 - f.id * 8}%` }} />
+              <span className="w-10 text-right text-xs font-black tabular-nums text-white/30">{f.rating}</span>
+              <span
+                className={`w-9 text-right text-xs font-black tabular-nums transition-opacity duration-700 ${
+                  gano ? 'text-emerald-300/80 opacity-100' : perdio ? 'text-rose-300/80 opacity-100' : 'opacity-0'
+                }`}
+              >
+                {gano ? `+${duelo!.delta}` : perdio ? `−${duelo!.delta}` : ''}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+
+// ── Fondos de celular de Competencias ───────────────────────────────────────
+/** Llave de torneo estilizada: cruces → campeón, con la copa al final. */
+const FondoLlave = () => (
+  <>
+    <div className="absolute -left-10 -top-10 h-48 w-48 rounded-full bg-lime-300/20 blur-3xl" />
+    <div className="absolute -bottom-12 right-0 h-56 w-56 rounded-full bg-cyan-400/20 blur-3xl" />
+    <svg viewBox="0 0 220 160" className="absolute -right-6 top-1/2 h-[120%] -translate-y-1/2 text-white/15" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round">
+      <path d="M10 10 H50 V25 M10 40 H50 V25 H90" />
+      <path d="M10 70 H50 V85 M10 100 H50 V85 H90" />
+      <path d="M10 120 H50 V135 M10 150 H50 V135 H90" />
+      <path d="M90 25 V55 H130 M90 85 V55" />
+      <path d="M90 135 V105 H130" />
+      <path d="M130 55 V80 H170 M130 105 V80" />
+      <path d="M170 80 H180" />
+      <g transform="translate(181 62) scale(1.5)" fill="currentColor" stroke="none" className="text-white/40">
+        <path d="M7 3h10v2h3v3a5 5 0 0 1-4.1 4.9A5 5 0 0 1 13 15.9V18h3v3H8v-3h3v-2.1A5 5 0 0 1 8.1 12.9 5 5 0 0 1 4 8V5h3V3Zm0 4H6v1a3 3 0 0 0 1 2.2V7Zm10 0v3.2A3 3 0 0 0 18 8V7h-1Z" />
+      </g>
+    </svg>
+  </>
+);
+
+/**
+ * Mosaico de logos: competencias, organizaciones y escudos de equipos mezclados (intercalados para
+ * que no queden bloques de un mismo tipo), chicos, en blanco y negro y casi transparentes, en una
+ * grilla inclinada que se desvanece hacia el texto. Si no hay logos cargados, cae a la llave.
+ */
+const unicos = (urls: (string | undefined)[]) => Array.from(new Set(urls.filter((u): u is string => Boolean(u))));
+const intercalar = (...listas: string[][]) => {
+  const out: string[] = [];
+  for (let i = 0; i < Math.max(0, ...listas.map((l) => l.length)); i++) {
+    for (const l of listas) if (l[i]) out.push(l[i]);
+  }
+  return Array.from(new Set(out));
+};
+
+const FondoMosaico = ({ competencias, equipos }: { competencias: Competencia[]; equipos: Equipo[] }) => {
+  const enCursoPrimero = [...competencias].sort((a, b) => Number(b.estado === 'en_curso') - Number(a.estado === 'en_curso'));
+  const logos = intercalar(
+    unicos(enCursoPrimero.map((c) => c.foto || c.imagen)),
+    unicos(enCursoPrimero.map((c) => c.organizacion?.logo)),
+    unicos(equipos.map((e) => e.escudo)),
+  );
+  // 6 columnas independientes, cada una con su velocidad, sentido y desfase: la cinta de cada
+  // columna va duplicada y se mueve media altura, así vuelve al inicio sin salto. El ángulo del
+  // conjunto oscila despacio entre -16° y -6°. Con "reducir movimiento", todo quieto.
+  const COLUMNAS = [
+    { dur: 38, inversa: false, desfase: 0 },
+    { dur: 56, inversa: true, desfase: -12 },
+    { dur: 44, inversa: false, desfase: -30 },
+    { dur: 64, inversa: true, desfase: -5 },
+    { dur: 41, inversa: false, desfase: -20 },
+    { dur: 52, inversa: true, desfase: -40 },
+  ];
+  // Sin repetidos a la vista: cada logo pertenece a UNA sola columna (reparto en ronda) y cada
+  // columna necesita al menos MIN_POR_COLUMNA logos distintos, más de los que entran a la vista a la
+  // vez, para que su propia vuelta no muestre el mismo logo dos veces. Con pocos logos se usan menos
+  // columnas (más anchas); con menos de dos columnas posibles, la llave.
+  const MIN_POR_COLUMNA = 5;
+  const n = Math.min(COLUMNAS.length, Math.floor(logos.length / MIN_POR_COLUMNA));
+  if (n < 2) return <FondoLlave />;
+  const columnas = Array.from({ length: n }, (_, c) => {
+    const col = logos.filter((_, i) => i % n === c);
+    return [...col, ...col];
+  });
+  return (
+    <>
+      <style>{`
+        @keyframes mosaico-subir { from { transform: translate3d(0,0,0); } to { transform: translate3d(0,-50%,0); } }
+        @keyframes mosaico-girar { from { transform: rotate(-16deg) scale(1.15); } to { transform: rotate(-6deg) scale(1.15); } }
+        .mosaico-giro { animation: mosaico-girar 14s ease-in-out infinite alternate; }
+        .mosaico-cinta { animation-name: mosaico-subir; animation-timing-function: linear; animation-iteration-count: infinite; }
+        @media (prefers-reduced-motion: reduce) { .mosaico-giro, .mosaico-cinta { animation: none; } }
+      `}</style>
+      <div className="absolute -inset-16 opacity-25 [mask-image:linear-gradient(to_left,black_30%,transparent_85%)]">
+        <div className="mosaico-giro flex h-full w-full gap-3" style={{ transform: 'rotate(-12deg) scale(1.15)' }}>
+          {columnas.map((col, c) => (
+            <div key={c} className="min-w-0 flex-1 overflow-visible">
+              <div
+                className="mosaico-cinta flex flex-col gap-3 pb-3 will-change-transform"
+                style={{
+                  animationDuration: `${COLUMNAS[c].dur}s`,
+                  animationDirection: COLUMNAS[c].inversa ? 'reverse' : 'normal',
+                  animationDelay: `${COLUMNAS[c].desfase}s`,
+                }}
+              >
+                {col.map((src, i) => (
+                  <img key={i} src={src} alt="" loading="lazy" className="aspect-square w-full rounded-xl bg-white object-cover grayscale" />
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="absolute inset-0 bg-gradient-to-r from-teal-950/70 via-emerald-900/30 to-transparent" />
+    </>
+  );
+};
+
 // ── 2. Competencias recomendadas ────────────────────────────────────────────
 const ORDEN_ESTADO: Record<string, number> = { en_curso: 0, proximamente: 1, programada: 1, finalizada: 2 };
 const FILA_COMP = 64;
@@ -470,12 +639,16 @@ const LandingPage: React.FC = () => {
     staleTime: 1000 * 60 * 5,
   });
   const tv = useTv();
+  // Sólo para los escudos del mosaico de fondo (clave propia para no chocar con otras vistas de equipos).
+  const { data: equipos = [] } = useQuery({
+    queryKey: ['home-escudos'],
+    queryFn: () => EquipoService.getAll().catch(() => [] as Equipo[]),
+    staleTime: 1000 * 60 * 30,
+  });
   // Ranked activas primero (en curso → próximas → finalizadas), sin canceladas.
   const rankeds = competencias
     .filter((c) => c.rankedEnabled && c.estado !== 'cancelada')
     .sort((a, b) => (ORDEN_ESTADO[a.estado || ''] ?? 9) - (ORDEN_ESTADO[b.estado || ''] ?? 9));
-  const fotoComp = competencias.find((c) => c.estado === 'en_curso' && (c.foto || c.imagen))?.foto
-    || competencias.find((c) => c.foto || c.imagen)?.imagen;
   const fondoVideoId = tv.vivoAhora?.videoId ?? tv.actual?.video.videoId;
   const segundoTv = tv.vivoAhora ? 0 : tv.actual ? tv.actual.video.inicio + (tv.ahora - tv.actual.desde) / 1000 : 0;
 
@@ -497,9 +670,7 @@ const LandingPage: React.FC = () => {
               <>
                 <div className="absolute -bottom-10 -left-8 h-56 w-56 rounded-full bg-fuchsia-500/30 blur-3xl" />
                 <div className="absolute -right-6 top-2 h-40 w-40 rounded-full bg-amber-400/25 blur-3xl" />
-                <svg viewBox="0 0 24 24" className="absolute -bottom-6 right-4 h-40 w-40 text-white/10" fill="currentColor">
-                  <path d="M7 3h10v2h3v3a5 5 0 0 1-4.1 4.9A5 5 0 0 1 13 15.9V18h3v3H8v-3h3v-2.1A5 5 0 0 1 8.1 12.9 5 5 0 0 1 4 8V5h3V3Zm0 4H6v1a3 3 0 0 0 1 2.2V7Zm10 0v3.2A3 3 0 0 0 18 8V7h-1Z" />
-                </svg>
+                <FondoRankingVivo />
               </>
             }
             enlaces={[{ to: '/lod', label: '¿Qué es LoD?' }, { to: '/jugadores', label: 'Jugadores' }]}
@@ -514,14 +685,8 @@ const LandingPage: React.FC = () => {
             titulo="Competencias"
             bajada="Ligas y torneos: fixture, tablas y resultados."
             fondo="bg-gradient-to-br from-emerald-700 to-teal-950"
-            fondoMovil={
-              fotoComp ? (
-                <>
-                  <img src={fotoComp} alt="" className="h-full w-full scale-110 object-cover opacity-60 blur-[2px]" />
-                  <div className="absolute inset-0 bg-gradient-to-t from-teal-950/95 via-emerald-900/70 to-emerald-800/40" />
-                </>
-              ) : undefined
-            }
+            // Prueba: mosaico de logos. Para volver a la llave de torneo: fondoMovil={<FondoLlave />}
+            fondoMovil={<FondoMosaico competencias={competencias} equipos={equipos} />}
             enlaces={[{ to: '/equipos', label: 'Equipos' }, { to: '/sedes', label: 'Sedes' }]}
           >
             <CompetenciasGrid competencias={competencias} isLoading={cargandoComps} />
