@@ -4,6 +4,7 @@ import { ArrowPathIcon, ChevronLeftIcon, ChevronRightIcon, PauseIcon, PlayIcon }
 import { usePageTitle } from '../../../shared/hooks/usePageTitle';
 import { escenasExplicadas, diferenciasFormato } from '../data/reglasSimplificadas';
 import { CourtDiagram3D, type Formato } from '../components/CourtDiagram3D';
+import { managerUrl } from '../../../shared/utils/managerUrl';
 
 const ACENTOS = [
   { border: 'border-brand-100', badge: 'bg-brand-100 text-brand-700' },
@@ -232,12 +233,12 @@ const ComoSeJuegaPage: React.FC = () => {
         <h2 className="text-base font-bold text-slate-900">¿Ya entendiste lo básico?</h2>
         <p className="mt-1 text-sm text-slate-600">Buscá un partido cerca tuyo o anotate para jugar tu primer set.</p>
         <div className="mt-3 flex flex-col gap-2.5">
-          <Link
-            to="/plaza"
+          <a
+            href={managerUrl('/plaza')}
             className="rounded-lg bg-brand-600 px-5 py-3 text-sm font-semibold text-white transition active:bg-brand-700"
           >
             Buscar un partido en La Plaza
-          </Link>
+          </a>
           <Link
             to="/reglamento"
             className="rounded-lg border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-700 transition active:bg-slate-50"

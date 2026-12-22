@@ -10,6 +10,7 @@ import { actualizarUsuario, cambiarPassword } from '../services/usuarioService';
 import { getSolicitudesEdicion } from '../../solicitudes/services/solicitudesEdicionService';
 import { ORGANIZACIONES_URL } from '../../../shared/utils/appsUrls';
 import { JugadorService, Jugador } from '../../jugadores/services/jugadorService';
+import { managerUrl } from '../../../shared/utils/managerUrl';
 
 const PerfilPage = () => {
   usePageTitle('Mi Perfil');
@@ -188,9 +189,9 @@ const PerfilPage = () => {
               <button onClick={() => { dismissWelcome(); openEditJugador(); }} className="rounded-xl bg-white/10 px-3 py-3 text-center text-xs font-semibold hover:bg-white/20 transition-all">
                 Editar tu perfil
               </button>
-              <Link to="/plaza" className="rounded-xl bg-white/10 px-3 py-3 text-center text-xs font-semibold hover:bg-white/20 transition-all">
+              <a href={managerUrl('/plaza')} className="rounded-xl bg-white/10 px-3 py-3 text-center text-xs font-semibold hover:bg-white/20 transition-all">
                 Jugar en La Plaza
-              </Link>
+              </a>
               <Link to="/ranking" className="rounded-xl bg-white/10 px-3 py-3 text-center text-xs font-semibold hover:bg-white/20 transition-all">
                 Ver el ranking
               </Link>

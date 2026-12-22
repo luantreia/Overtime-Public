@@ -6,6 +6,7 @@ import {
   ShieldCheckIcon, StarIcon, ArrowRightIcon,
   UserIcon, MagnifyingGlassIcon, ChartBarIcon,
 } from '@heroicons/react/24/outline';
+import { managerUrl } from '../../../shared/utils/managerUrl';
 
 const STEPS_PLAZA = [
   { n: '01', icon: UserIcon,        title: 'Creá tu cuenta y perfil de jugador',  desc: 'Registrate gratis y buscá tu perfil en el directorio. Si ya jugaste en una competencia registrada, reclamalo y tus stats se vinculan automáticamente.' },
@@ -98,9 +99,9 @@ export default function LoDLandingPage() {
                 <p className="text-xs text-brand-600 font-bold mt-0.5">Esta edición de tu competencia</p>
               </div>
               <p className="text-sm text-slate-500 leading-relaxed">Tu rendimiento en la temporada actual. Se resetea con cada nueva edición del torneo.</p>
-              <Link to="/lod/competencias" className="flex items-center justify-between w-full px-3 py-2 rounded-lg text-sm font-bold bg-brand-600 text-white hover:bg-brand-700 transition-colors">
+              <a href={managerUrl('/lod/competencias')} className="flex items-center justify-between w-full px-3 py-2 rounded-lg text-sm font-bold bg-brand-600 text-white hover:bg-brand-700 transition-colors">
                 Ver mi temporada <ArrowRightIcon className="h-3.5 w-3.5" />
-              </Link>
+              </a>
             </div>
 
             <div className="bg-white rounded-2xl border-2 border-indigo-200 p-6 space-y-3 shadow-sm">
@@ -112,9 +113,9 @@ export default function LoDLandingPage() {
                 <p className="text-xs text-indigo-600 font-bold mt-0.5">Todo el historial del torneo</p>
               </div>
               <p className="text-sm text-slate-500 leading-relaxed">Acumula partidos de todas las temporadas. Refleja tu trayectoria completa en el torneo.</p>
-              <Link to="/lod/competencias" className="flex items-center justify-between w-full px-3 py-2 rounded-lg text-sm font-bold bg-indigo-600 text-white hover:bg-indigo-700 transition-colors">
+              <a href={managerUrl('/lod/competencias')} className="flex items-center justify-between w-full px-3 py-2 rounded-lg text-sm font-bold bg-indigo-600 text-white hover:bg-indigo-700 transition-colors">
                 Ver competencias <ArrowRightIcon className="h-3.5 w-3.5" />
-              </Link>
+              </a>
             </div>
 
             <div className="bg-white rounded-2xl border-2 border-amber-200 p-6 space-y-3 shadow-sm">
@@ -219,15 +220,15 @@ export default function LoDLandingPage() {
                 <Link to="/register" className="inline-flex items-center gap-2 px-5 py-3 bg-brand-600 text-white font-bold rounded-xl hover:bg-brand-700 transition-colors text-sm">
                   <UserIcon className="h-4 w-4" /> Crear mi cuenta gratis
                 </Link>
-                <Link to="/plaza" className="inline-flex items-center gap-2 px-5 py-3 border border-slate-200 text-slate-700 font-bold rounded-xl hover:bg-slate-50 transition-colors text-sm">
+                <a href={managerUrl('/plaza')} className="inline-flex items-center gap-2 px-5 py-3 border border-slate-200 text-slate-700 font-bold rounded-xl hover:bg-slate-50 transition-colors text-sm">
                   <MapPinIcon className="h-4 w-4" /> Explorar La Plaza
-                </Link>
+                </a>
               </div>
             ) : (
               <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
-                <Link to="/lod/competencias" className="inline-flex items-center gap-2 px-5 py-3 bg-indigo-600 text-white font-bold rounded-xl hover:bg-indigo-700 transition-colors text-sm">
+                <a href={managerUrl('/lod/competencias')} className="inline-flex items-center gap-2 px-5 py-3 bg-indigo-600 text-white font-bold rounded-xl hover:bg-indigo-700 transition-colors text-sm">
                   <ShieldCheckIcon className="h-4 w-4" /> Ver Competencias LoD
-                </Link>
+                </a>
                 <Link to="/jugadores" className="inline-flex items-center gap-2 px-5 py-3 border border-slate-200 text-slate-700 font-bold rounded-xl hover:bg-slate-50 transition-colors text-sm">
                   Buscar mi perfil
                 </Link>
@@ -310,13 +311,13 @@ export default function LoDLandingPage() {
                 </div>
                 <p className="text-[11px] text-slate-500 text-center">Plaza sin Oficial ×0.3 · Plaza con Oficial ×0.5 · Competencias LoD ×1</p>
               </div>
-              <Link to="/lod/competencias" className="flex items-center justify-between w-full px-4 py-3 bg-indigo-50 border border-indigo-200 rounded-xl hover:bg-indigo-100 transition-colors">
+              <a href={managerUrl('/lod/competencias')} className="flex items-center justify-between w-full px-4 py-3 bg-indigo-50 border border-indigo-200 rounded-xl hover:bg-indigo-100 transition-colors">
                 <div>
                   <p className="text-sm font-bold text-indigo-900">¿Querés el máximo ELO posible?</p>
                   <p className="text-xs text-indigo-600">Jugá en una Competencia LoD verificada</p>
                 </div>
                 <ArrowRightIcon className="h-4 w-4 text-indigo-600 shrink-0" />
-              </Link>
+              </a>
             </div>
           </div>
         </div>
@@ -328,12 +329,12 @@ export default function LoDLandingPage() {
           <h2 className="text-4xl font-black leading-tight">¿Listo para jugar?</h2>
           <p className="text-brand-200 text-lg">Unite a una competencia de tu club o encontrá un partido cerca tuyo.</p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
-            <Link to="/lod/competencias" className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 bg-white text-brand-700 font-black rounded-xl hover:bg-brand-50 transition-colors shadow-lg text-sm">
+            <a href={managerUrl('/lod/competencias')} className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 bg-white text-brand-700 font-black rounded-xl hover:bg-brand-50 transition-colors shadow-lg text-sm">
               <ShieldCheckIcon className="h-4 w-4" /> Ver Competencias LoD
-            </Link>
-            <Link to="/plaza" className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 bg-white/10 hover:bg-white/20 border border-white/20 font-bold rounded-xl transition-colors text-sm">
+            </a>
+            <a href={managerUrl('/plaza')} className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 bg-white/10 hover:bg-white/20 border border-white/20 font-bold rounded-xl transition-colors text-sm">
               <MapPinIcon className="h-4 w-4" /> Explorar La Plaza
-            </Link>
+            </a>
           </div>
           <div className="flex items-center justify-center gap-6 text-sm text-brand-300 pt-2">
             <Link to="/jugadores" className="hover:text-white transition-colors">Jugadores</Link>

@@ -1,16 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { ChevronDownIcon, HomeIcon, CalendarDaysIcon, MapPinIcon, TrophyIcon, Bars3Icon } from '@heroicons/react/24/outline';
+import { ChevronDownIcon, HomeIcon, CalendarDaysIcon, TrophyIcon, Bars3Icon } from '@heroicons/react/24/outline';
 import { useAuth } from '../providers/AuthContext';
 
 const LOD_LINKS = [
   { to: '/lod', label: '¿Qué es LoD?' },
-  { to: '/plaza', label: 'La Plaza (partidos en tu zona)' },
   { to: '/ranking', label: 'Ranking Global' },
-  { to: '/lod/competencias', label: 'Competencias LoD' },
 ];
 
-const LOD_PATHS = ['/plaza', '/ranking', '/lod'];
+const LOD_PATHS = ['/ranking', '/lod'];
 
 const links = [
   { to: '/jugadores', label: 'Jugadores' },
@@ -26,7 +24,6 @@ const links = [
 const BOTTOM_LINKS = [
   { to: '/', label: 'Inicio', Icon: HomeIcon, end: true },
   { to: '/partidos', label: 'Partidos', Icon: CalendarDaysIcon, end: false },
-  { to: '/plaza', label: 'La Plaza', Icon: MapPinIcon, end: false },
   { to: '/ranking', label: 'Ranking', Icon: TrophyIcon, end: false },
 ];
 

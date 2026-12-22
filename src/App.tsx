@@ -55,12 +55,7 @@ const SedeDetalle = lazy(() => import('./features/sedes/pages/SedeDetalle'));
 const Partidos = lazy(() => import('./features/partidos/pages/Partidos'));
 const PartidoDetalle = lazy(() => import('./features/partidos/pages/PartidoDetalle'));
 const TvPage = lazy(() => import('./features/tv/pages/TvPage'));
-const PlazaExplorar = lazy(() => import('./features/leagueofdodgeball/pages/PlazaExplorar'));
-const PlazaLobby = lazy(() => import('./features/leagueofdodgeball/pages/PlazaLobby'));
-const PlazaCrear = lazy(() => import('./features/leagueofdodgeball/pages/PlazaCrear'));
-const PlazaReportResult = lazy(() => import('./features/leagueofdodgeball/pages/PlazaReportResult'));
 const RankingGlobal = lazy(() => import('./features/leagueofdodgeball/pages/RankingGlobalPage'));
-const CompetenciasLoD = lazy(() => import('./features/leagueofdodgeball/pages/CompetenciasLoDPage'));
 const LoDLanding = lazy(() => import('./features/leagueofdodgeball/pages/LoDLandingPage'));
 const SolicitudesPage = lazy(() => import('./features/solicitudes/pages/SolicitudesPage'));
 const Perfil = lazy(() => import('./features/perfil/pages/PerfilPage'));
@@ -121,25 +116,7 @@ const App: React.FC = () => (
 
             <Route path="/ranking" element={<RankingGlobal />} />
             <Route path="/lod" element={<LoDLanding />} />
-            <Route path="/lod/competencias" element={<CompetenciasLoD />} />
 
-            {/* La Plaza Routes */}
-            <Route path="/plaza" element={<PlazaExplorar />} />
-            <Route path="/plaza/crear" element={
-              <ProtectedRoute>
-                <PlazaCrear />
-              </ProtectedRoute>
-            } />
-            <Route path="/plaza/lobby/:id" element={
-              <ProtectedRoute>
-                <PlazaLobby />
-              </ProtectedRoute>
-            } />
-            <Route path="/plaza/lobby/:id/report" element={
-              <ProtectedRoute>
-                <PlazaReportResult />
-              </ProtectedRoute>
-            } />
 
             <Route path="/solicitudes" element={
               <ProtectedRoute>
