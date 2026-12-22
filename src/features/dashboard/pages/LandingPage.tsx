@@ -176,17 +176,141 @@ const RankingRotativo = () => {
   );
 };
 
+/**
+ * Carrusel de competencias ranked dentro de LoD, en movimiento constante (cinta infinita: la lista
+ * va duplicada y al pasar la mitad se reinicia sin salto).
+ * - Arrastrar con el mouse o el dedo la mueve para adelante o para atrás.
+ * - Al soltar, conserva el impulso del gesto (rápido, lento, o en reversa) y vuelve de a poco a la
+ *   velocidad de crucero.
+ * - Un arrastre no cuenta como click: sólo un toque sin mover abre la competencia.
+ * - Con "reducir movimiento" la velocidad de crucero es 0 (sólo se mueve si la arrastrás).
+ */
+const VELOCIDAD_CRUCERO = 28; // px/s
+const RECUPERACION = 1.2; // cuán rápido vuelve el impulso a la velocidad de crucero (1/s)
+const UMBRAL_ARRASTRE = 5; // px: menos que esto es un click
+
+const CarruselRanked = ({ competencias }: { competencias: Competencia[] }) => {
+  const pistaRef = useRef<HTMLUListElement>(null);
+  const fis = useRef({ pos: 0, vel: VELOCIDAD_CRUCERO, arrastrando: false, x: 0, t: 0, movido: 0 });
+  const cinta = competencias.length > 3;
+
+  useEffect(() => {
+    const pista = pistaRef.current;
+    if (!pista || !cinta) return;
+    const crucero = sinMovimiento() ? 0 : VELOCIDAD_CRUCERO;
+    const f = fis.current;
+    f.vel = crucero;
+    let raf = 0;
+    let antes = performance.now();
+    const paso = (ahora: number) => {
+      const dt = Math.min(0.05, (ahora - antes) / 1000);
+      antes = ahora;
+      if (!f.arrastrando) {
+        f.vel += (crucero - f.vel) * Math.min(1, dt * RECUPERACION);
+        f.pos += f.vel * dt;
+      }
+      // Donde empieza la copia = largo exacto de una vuelta (incluye los gaps).
+      const mitad = (pista.children[competencias.length] as HTMLElement | undefined)?.offsetLeft ?? 0;
+      if (mitad > 0) f.pos = ((f.pos % mitad) + mitad) % mitad;
+      pista.style.transform = `translate3d(${-f.pos}px,0,0)`;
+      raf = requestAnimationFrame(paso);
+    };
+    raf = requestAnimationFrame(paso);
+    return () => cancelAnimationFrame(raf);
+  }, [cinta, competencias.length]);
+
+  const alApretar = (e: React.PointerEvent) => {
+    const f = fis.current;
+    f.arrastrando = true;
+    f.x = e.clientX;
+    f.t = performance.now();
+    f.movido = 0;
+    f.vel = 0;
+  };
+  const alMover = (e: React.PointerEvent) => {
+    const f = fis.current;
+    if (!f.arrastrando) return;
+    const ahora = performance.now();
+    const dx = e.clientX - f.x;
+    const dt = Math.max(1, ahora - f.t) / 1000;
+    f.pos -= dx;
+    // Velocidad del gesto, suavizada para que un último movimiento brusco no la dispare.
+    f.vel = f.vel * 0.6 + (-dx / dt) * 0.4;
+    f.movido += Math.abs(dx);
+    // La captura recién cuando es un arrastre: capturar al apretar le robaría el click al link.
+    const el = e.currentTarget as HTMLElement;
+    if (f.movido > UMBRAL_ARRASTRE && !el.hasPointerCapture(e.pointerId)) el.setPointerCapture(e.pointerId);
+    f.x = e.clientX;
+    f.t = ahora;
+  };
+  const alSoltar = () => {
+    const f = fis.current;
+    f.arrastrando = false;
+    // Si hace rato que no se movía el dedo, no hay impulso.
+    if (performance.now() - f.t > 120) f.vel = 0;
+    f.vel = Math.max(-2500, Math.min(2500, f.vel));
+  };
+
+  if (competencias.length === 0) return null;
+  const lista = cinta ? [...competencias, ...competencias] : competencias;
+  return (
+    <section aria-label="Competencias ranked" className="relative z-10 mt-3 border-t border-white/15 pt-3">
+      <p className="mb-2 text-xs font-bold uppercase tracking-wider text-white/90">
+        Competencias ranked <span className="font-semibold text-white/80">· {competencias.length}</span>
+        {cinta && <span className="ml-1 font-normal normal-case tracking-normal text-white/80">— arrastrá para moverlas</span>}
+      </p>
+      <div
+        className={`overflow-hidden ${cinta ? 'cursor-grab touch-pan-y select-none active:cursor-grabbing' : ''}`}
+        onPointerDown={cinta ? alApretar : undefined}
+        onPointerMove={cinta ? alMover : undefined}
+        onPointerUp={cinta ? alSoltar : undefined}
+        onPointerCancel={cinta ? alSoltar : undefined}
+        // Un arrastre no es un click: se cancela la navegación del link.
+        onClickCapture={(e) => { if (fis.current.movido > UMBRAL_ARRASTRE) { e.preventDefault(); e.stopPropagation(); } }}
+        onDragStart={(e) => e.preventDefault()}
+      >
+      <ul ref={pistaRef} className="flex gap-2 pb-1 will-change-transform">
+        {lista.map((c, i) => {
+          const img: string | undefined = c.foto || c.imagen || c.organizacion?.logo;
+          const copia = i >= competencias.length;
+          return (
+            <li key={`${c.id}-${i}`} className="w-[calc((100%-1rem)/3)] flex-shrink-0" aria-hidden={copia || undefined}>
+              <Link
+                to={`/competencias/${c.id}`}
+                tabIndex={copia ? -1 : undefined}
+                draggable={false}
+                className="flex h-full flex-col items-center gap-1 rounded-xl bg-white/10 p-2 text-center transition-colors hover:bg-white/20"
+              >
+                {img ? (
+                  <img src={img} alt="" draggable={false} className="h-9 w-9 rounded-lg bg-white object-cover" loading="lazy" />
+                ) : (
+                  <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/20 text-2xs font-black" aria-hidden="true">
+                    {(c.nombre || '?').slice(0, 2).toUpperCase()}
+                  </span>
+                )}
+                <span className="line-clamp-2 text-2xs font-bold leading-tight">{c.nombre}</span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+      </div>
+    </section>
+  );
+};
+
 // ── 2. Competencias recomendadas ────────────────────────────────────────────
 const ORDEN_ESTADO: Record<string, number> = { en_curso: 0, proximamente: 1, programada: 1, finalizada: 2 };
 const FILA_COMP = 64;
 
 const CompetenciasGrid = ({ competencias, isLoading }: { competencias: Competencia[]; isLoading: boolean }) => {
   const { ref, n } = useCaben(FILA_COMP, 8);
+  // Las ranked se muestran en el carrusel de League of Dodgeball, no acá.
   const recomendadas = [...competencias]
-    .filter((c) => c.estado !== 'cancelada')
+    .filter((c) => c.estado !== 'cancelada' && !c.rankedEnabled)
     .sort((a, b) => (ORDEN_ESTADO[a.estado || ''] ?? 9) - (ORDEN_ESTADO[b.estado || ''] ?? 9))
     .slice(0, n * 2);
-  const enCurso = competencias.filter((c) => c.estado === 'en_curso').length;
+  const enCurso = competencias.filter((c) => c.estado === 'en_curso' && !c.rankedEnabled).length;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <p className="mb-2 text-xs font-bold uppercase tracking-wider text-white/90">
@@ -346,6 +470,10 @@ const LandingPage: React.FC = () => {
     staleTime: 1000 * 60 * 5,
   });
   const tv = useTv();
+  // Ranked activas primero (en curso → próximas → finalizadas), sin canceladas.
+  const rankeds = competencias
+    .filter((c) => c.rankedEnabled && c.estado !== 'cancelada')
+    .sort((a, b) => (ORDEN_ESTADO[a.estado || ''] ?? 9) - (ORDEN_ESTADO[b.estado || ''] ?? 9));
   const fotoComp = competencias.find((c) => c.estado === 'en_curso' && (c.foto || c.imagen))?.foto
     || competencias.find((c) => c.foto || c.imagen)?.imagen;
   const fondoVideoId = tv.vivoAhora?.videoId ?? tv.actual?.video.videoId;
@@ -377,6 +505,7 @@ const LandingPage: React.FC = () => {
             enlaces={[{ to: '/lod', label: '¿Qué es LoD?' }, { to: '/jugadores', label: 'Jugadores' }]}
           >
             <RankingRotativo />
+            <CarruselRanked competencias={rankeds} />
           </Pilar>
 
           <Pilar
