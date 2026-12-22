@@ -15,6 +15,7 @@ import { fetchWithAuth } from '../../../utils/apiClient';
 import { cargarYoutubeIframeApi, type YTPlayer } from '../../../shared/utils/youtubeIframeApi';
 import { grilla, nombreCompetencia, videosDelCanal, type CanalTv, type Emision, type VideoTv, type VivoTv } from '../programacion';
 import EnVivo from '../components/EnVivo';
+import { codigoSoporteDe } from '../../../shared/utils/codigoSoporte';
 
 /**
  * Overtime TV.
@@ -130,7 +131,7 @@ const TvPage: React.FC = () => {
   const canal = searchParams.get('canal') ?? '';
   const ver = searchParams.get('ver');
 
-  const { data, isLoading, isError, refetch } = useQuery<CatalogoTv>({
+  const { data, isLoading, isError, error, refetch } = useQuery<CatalogoTv>({
     queryKey: ['tv', 'catalogo'],
     queryFn: async () => {
       const r = await fetchWithAuth<{ ahora: number; items: VideoTv[]; canales?: CanalTv[] }>('/tv/videos');
@@ -509,6 +510,7 @@ const TvPage: React.FC = () => {
     return (
       <div className="mx-auto max-w-md py-16 text-center">
         <p className="mb-4 text-slate-700">No pudimos encender Overtime TV.</p>
+        {codigoSoporteDe(error) && <p className="mb-4 text-xs text-slate-500">Código de soporte:{codigoSoporteDe(error)}</p>}
         <button
           type="button"
           onClick={() => (errorApi ? window.location.reload() : refetch())}

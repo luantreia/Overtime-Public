@@ -7,6 +7,7 @@ import { PlayerRankedHistoryModal } from '../../competencias/components/PlayerRa
 import { TrophyIcon } from '@heroicons/react/24/outline';
 import { usePageTitle } from '../../../shared/hooks/usePageTitle';
 import { ErrorMessage } from '../../../shared/components/ErrorMessage';
+import { codigoSoporteDe } from '../../../shared/utils/codigoSoporte';
 
 // Para figurar hace falta al menos un partido rankeado: el backend guarda filas con 0 PJ.
 const MIN_PARTIDOS = 1;
@@ -35,7 +36,7 @@ export default function RankingGlobalPage() {
 
   // useQuery: estado de error real, sin parpadeo de "sin resultados" al entrar, y sin carreras al
   // cambiar filtros rápido. keepPreviousData deja la tabla anterior visible mientras llega la nueva.
-  const { data, isPending, isFetching, isError, refetch } = useQuery({
+  const { data, isPending, isFetching, isError, error, refetch } = useQuery({
     queryKey: ['ranking-global', modalidad, categoria, MIN_PARTIDOS],
     queryFn: () => RankedService.getLeaderboard({ modalidad, categoria, minMatches: MIN_PARTIDOS, limit: 200 }),
     placeholderData: keepPreviousData,
@@ -85,7 +86,7 @@ export default function RankingGlobalPage() {
       {isError && !data ? (
         <ErrorMessage
           title="No pudimos cargar el ranking"
-          message="Puede que el servidor esté arrancando. Probá de nuevo en unos segundos."
+          message={`Puede que el servidor esté arrancando. Probá de nuevo en unos segundos.${codigoSoporteDe(error)}`}
           onRetry={() => refetch()}
         />
       ) : (
