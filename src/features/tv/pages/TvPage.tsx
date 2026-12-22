@@ -117,11 +117,12 @@ const miniatura = (v: VideoTv) => `https://i.ytimg.com/vi/${v.partes?.[0]?.video
 const minutos = (s: number) => `${Math.max(1, Math.round(s / 60))} min`;
 
 /** Tarjeta de video: miniatura 16:9, título, competencia y duración; barra de progreso si se empezó a ver. */
-const TarjetaVideo: React.FC<{ video: VideoTv; progreso?: number; onVer: () => void }> = ({ video, progreso, onVer }) => (
-  <li className="w-56 shrink-0 snap-start sm:w-64">
+const TarjetaVideo: React.FC<{ video: VideoTv; progreso?: number; onVer: () => void; copia?: boolean }> = ({ video, progreso, onVer, copia }) => (
+  <li className="w-40 shrink-0 sm:w-64" aria-hidden={copia || undefined}>
     <button
       type="button"
       onClick={onVer}
+      tabIndex={copia ? -1 : undefined}
       className="group block w-full text-left focus:outline-none"
       aria-label={`Ver ${titulo(video)}`}
     >
@@ -136,8 +137,8 @@ const TarjetaVideo: React.FC<{ video: VideoTv; progreso?: number; onVer: () => v
           </span>
         )}
       </span>
-      <span className="mt-2 block truncate text-sm font-semibold text-white">{titulo(video)}</span>
-      <span className="block truncate text-xs text-slate-400">{subtitulo(video)}</span>
+      <span className="mt-1.5 block truncate text-xs font-semibold text-white sm:mt-2 sm:text-sm">{titulo(video)}</span>
+      <span className="block truncate text-2xs text-slate-400 sm:text-xs">{subtitulo(video)}</span>
     </button>
   </li>
 );
@@ -152,10 +153,76 @@ const FilaCatalogo: React.FC<{ titulo: string; videos: VideoTv[]; progreso?: (v:
   const pista = useRef<HTMLUListElement>(null);
   // Arrastre con el mouse (click y deslizar). Con el dedo ya desliza el scroll nativo.
   const arrastre = useRef({ activo: false, x: 0, scroll: 0, movido: 0 });
+
+  /**
+   * Carrusel infinito: la lista se pinta tres veces y se arranca en la copia del medio. Cuando el
+   * scroll se acerca a una punta, se salta exactamente una copia (sin animación): el contenido en
+   * pantalla es idéntico, así que no se nota y se puede seguir en cualquier sentido sin fin.
+   */
+  const infinito = videos.length > 3;
+  const lista = infinito ? [...videos, ...videos, ...videos] : videos;
+  const anchoCopia = () => {
+    const el = pista.current;
+    if (!el || !infinito) return 0;
+    const a = el.children[0] as HTMLElement | undefined;
+    const b = el.children[videos.length] as HTMLElement | undefined;
+    return a && b ? b.offsetLeft - a.offsetLeft : 0;
+  };
+  useEffect(() => {
+    const el = pista.current;
+    const ancho = anchoCopia();
+    if (el && ancho) el.scrollLeft = ancho;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [videos.length, infinito]);
+  const alScrollear = () => {
+    const el = pista.current;
+    const ancho = anchoCopia();
+    if (!el || !ancho) return;
+    let salto = 0;
+    if (el.scrollLeft < ancho * 0.5) salto = ancho;
+    else if (el.scrollLeft > ancho * 1.5) salto = -ancho;
+    if (!salto) return;
+    el.scrollLeft += salto;
+    arrastre.current.scroll += salto;
+  };
+
+  // Inercia del arrastre con mouse: al soltar sigue deslizando y frena de a poco (sin "ajustarse").
+  const inercia = useRef({ vel: 0, ultimoX: 0, ultimoT: 0, raf: 0 });
+  useEffect(() => () => cancelAnimationFrame(inercia.current.raf), []);
+
   if (videos.length === 0) return null;
-  const mover = (dir: 1 | -1) => pista.current?.scrollBy({ left: dir * pista.current.clientWidth * 0.85, behavior: 'smooth' });
+  /**
+   * Flechas: avanzan una cantidad entera de tarjetas (las que entran completas) con una animación
+   * propia y pareja (ease-in-out, 520 ms). Se aplica como desplazamiento relativo cuadro a cuadro,
+   * así el salto del carrusel infinito en el medio no la corta ni la hace saltar.
+   */
+  const mover = (dir: 1 | -1) => {
+    const el = pista.current;
+    const primera = el?.children[0] as HTMLElement | undefined;
+    const segunda = el?.children[1] as HTMLElement | undefined;
+    if (!el || !primera) return;
+    const pasoTarjeta = segunda ? segunda.offsetLeft - primera.offsetLeft : primera.offsetWidth;
+    const tarjetas = Math.max(1, Math.floor(el.clientWidth / pasoTarjeta));
+    const total = dir * tarjetas * pasoTarjeta;
+    cancelAnimationFrame(inercia.current.raf);
+    const DURACION = 520;
+    const inicio = performance.now();
+    let hecho = 0;
+    const suave = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+    const paso = (ahora: number) => {
+      const t = Math.min(1, (ahora - inicio) / DURACION);
+      // En píxeles enteros: algunos navegadores redondean scrollLeft y el error se acumularía.
+      const objetivo = Math.round(total * suave(t));
+      el.scrollLeft += objetivo - hecho;
+      hecho = objetivo;
+      if (t < 1) inercia.current.raf = requestAnimationFrame(paso);
+    };
+    inercia.current.raf = requestAnimationFrame(paso);
+  };
   const alApretar = (e: React.PointerEvent<HTMLUListElement>) => {
     if (e.pointerType !== 'mouse' || e.button !== 0 || !pista.current) return;
+    cancelAnimationFrame(inercia.current.raf);
+    inercia.current = { vel: 0, ultimoX: e.clientX, ultimoT: performance.now(), raf: 0 };
     arrastre.current = { activo: true, x: e.clientX, scroll: pista.current.scrollLeft, movido: 0 };
   };
   const alMover = (e: React.PointerEvent<HTMLUListElement>) => {
@@ -164,14 +231,31 @@ const FilaCatalogo: React.FC<{ titulo: string; videos: VideoTv[]; progreso?: (v:
     if (!a.activo || !el) return;
     const dx = e.clientX - a.x;
     a.movido = Math.max(a.movido, Math.abs(dx));
+    // Velocidad del gesto (px/ms), suavizada.
+    const ahora = performance.now();
+    const i = inercia.current;
+    const dt = Math.max(1, ahora - i.ultimoT);
+    i.vel = i.vel * 0.7 + ((i.ultimoX - e.clientX) / dt) * 0.3;
+    i.ultimoX = e.clientX;
+    i.ultimoT = ahora;
     if (a.movido > 5) {
-      // Mientras se arrastra, sin snap (pelea con el scroll manual) y con el puntero capturado.
-      el.style.scrollSnapType = 'none';
       if (!el.hasPointerCapture(e.pointerId)) el.setPointerCapture(e.pointerId);
       el.scrollLeft = a.scroll - dx;
     }
   };
   const alSoltar = () => {
+    const el = pista.current;
+    const i = inercia.current;
+    if (arrastre.current.activo && el && arrastre.current.movido > 5 && performance.now() - i.ultimoT < 100) {
+      let vel = i.vel * 16; // px por cuadro
+      const paso = () => {
+        if (Math.abs(vel) < 0.3) return;
+        el.scrollLeft += vel;
+        vel *= 0.94; // rozamiento
+        i.raf = requestAnimationFrame(paso);
+      };
+      i.raf = requestAnimationFrame(paso);
+    }
     arrastre.current.activo = false;
     if (pista.current) pista.current.style.scrollSnapType = '';
   };
@@ -180,6 +264,7 @@ const FilaCatalogo: React.FC<{ titulo: string; videos: VideoTv[]; progreso?: (v:
       <h2 className="mb-2 text-base font-bold text-white sm:text-lg">{tituloFila}</h2>
       <ul
         ref={pista}
+        onScroll={infinito ? alScrollear : undefined}
         onPointerDown={alApretar}
         onPointerMove={alMover}
         onPointerUp={alSoltar}
@@ -193,11 +278,15 @@ const FilaCatalogo: React.FC<{ titulo: string; videos: VideoTv[]; progreso?: (v:
             arrastre.current.movido = 0;
           }
         }}
-        className="-mx-4 flex cursor-grab snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 select-none active:cursor-grabbing [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="-mx-4 flex cursor-grab gap-2 overflow-x-auto sm:gap-3 px-4 pb-2 select-none active:cursor-grabbing [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
-        {videos.map((v) => (
-          <TarjetaVideo key={v._id} video={v} progreso={progreso?.(v)} onVer={() => onVer(v._id)} />
-        ))}
+        {lista.map((v, i) => {
+          // Sólo la copia del medio es "real" para el teclado y los lectores de pantalla.
+          const copia = infinito && Math.floor(i / videos.length) !== 1;
+          return (
+            <TarjetaVideo key={`${v._id}-${i}`} video={v} progreso={progreso?.(v)} onVer={() => onVer(v._id)} copia={copia} />
+          );
+        })}
       </ul>
       {videos.length > 3 && (
         <>
@@ -497,6 +586,33 @@ const TvPage: React.FC = () => {
     }
   };
 
+  /**
+   * Botón de encendido (estilo control remoto): apaga/prende la pantalla. Apagada, el reproductor
+   * se oculta y queda en silencio, pero sigue corriendo por detrás: al prender, la emisión está en
+   * el segundo que corresponde (es TV, no se pausa). Se recuerda entre visitas.
+   */
+  const [encendida, setEncendida] = useState(() => {
+    try {
+      return localStorage.getItem('tv-encendida') !== '0';
+    } catch {
+      return true;
+    }
+  });
+  const alternarEncendido = (forzar?: boolean) => {
+    const nueva = forzar ?? !encendida;
+    if (nueva === encendida) return;
+    if (!nueva) {
+      player.current?.mute();
+      setSilenciado(true);
+    }
+    setEncendida(nueva);
+    try {
+      localStorage.setItem('tv-encendida', nueva ? '1' : '0');
+    } catch {
+      /* sin almacenamiento: no se recuerda */
+    }
+  };
+
   // --- Compartir ---------------------------------------------------------------------------
   // El link abre ese partido on demand; la vista previa (OG) la arma api/seo.js para los bots.
   const [copiado, setCopiado] = useState(false);
@@ -539,6 +655,21 @@ const TvPage: React.FC = () => {
         return o?.lock?.('landscape');
       })
       .catch(() => undefined);
+  };
+
+  /**
+   * Celular en vertical: el navegador no deja abrir una página ya girada (girar la pantalla exige
+   * un gesto del usuario y pantalla completa). Así que el PRIMER toque sobre el video, además de
+   * activar el sonido, lo pasa a pantalla completa y lo traba en horizontal (Android/Chrome).
+   * Al salir, se vuelve a la página en vertical con el resto del contenido para bajar.
+   * En iPhone (Safari no permite trabar la orientación) basta con girar el teléfono: el modo
+   * apaisado ya pone el video a pantalla completa.
+   */
+  const esCelularVertical = () =>
+    window.matchMedia?.('(pointer: coarse) and (orientation: portrait) and (max-width: 767px)').matches ?? false;
+  const tocarVideo = () => {
+    alternarSonido();
+    if (esCelularVertical() && !expandido) pantallaCompleta();
   };
 
   useEffect(() => {
@@ -620,6 +751,7 @@ const TvPage: React.FC = () => {
     if (videoId) next.set('ver', videoId);
     else next.delete('ver');
     setSearchParams(next);
+    alternarEncendido(true); // elegir algo en la guía prende la pantalla
     cerrarGuia();
   };
 
@@ -677,6 +809,7 @@ const TvPage: React.FC = () => {
   }, [items, canal, canales, canalesAdmin, catalogoCanal, progresoVod]);
 
   const verDesdeFila = (id: string) => {
+    alternarEncendido(true); // elegir un partido prende la pantalla
     verOnDemand(id);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -713,6 +846,27 @@ const TvPage: React.FC = () => {
       <h1 className="flex items-center gap-2 text-xl font-black tracking-tight text-white sm:text-2xl">
         <TvIcon className="h-6 w-6 text-red-500 sm:h-7 sm:w-7" aria-hidden="true" /> Overtime TV
       </h1>
+      <div className="flex items-center gap-2">
+      {!enVivoVisible && !soloVivo && (
+        <button
+          type="button"
+          onClick={() => alternarEncendido()}
+          aria-pressed={encendida}
+          aria-label={encendida ? 'Apagar la pantalla' : 'Prender la pantalla'}
+          title={encendida ? 'Apagar' : 'Prender'}
+          className={`flex h-9 w-9 items-center justify-center rounded-full border-2 transition ${
+            encendida
+              ? 'border-red-500 bg-red-600 text-white shadow-[0_0_12px_rgba(239,68,68,0.6)] hover:bg-red-500'
+              : 'border-white/25 bg-slate-800 text-slate-300 hover:text-white'
+          }`}
+        >
+          {/* Ícono de encendido (⏻) */}
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" className="h-4 w-4" aria-hidden="true">
+            <path d="M12 3v8" />
+            <path d="M6.3 6.6a8 8 0 1 0 11.4 0" />
+          </svg>
+        </button>
+      )}
       {/* En la pantalla de vivo no hay guía: ahí se cambia de canal con los chips. */}
       {!enVivoVisible && !soloVivo && (
       <button
@@ -726,6 +880,7 @@ const TvPage: React.FC = () => {
         <span aria-hidden="true">☰</span> Guía
       </button>
       )}
+      </div>
     </header>
   );
 
@@ -801,8 +956,27 @@ const TvPage: React.FC = () => {
   const claveEnPantalla = vod ? `vod-${vod._id}` : actual ? `${actual.desde}-${actual.video._id}` : null;
   const noDisponible = fallido !== null && fallido === claveEnPantalla;
 
+  // Fondo estilo Netflix: la imagen de lo que está en pantalla, enorme, desenfocada y oscurecida,
+  // de borde a borde detrás de la parte de arriba, fundiéndose con el fondo hacia abajo y los costados.
+  const fondoId = enPantalla ? enPantalla.partes?.[parteVod.current]?.videoId ?? enPantalla.videoId : null;
+
   return (
-    <div className="min-w-0 space-y-3 sm:space-y-4">
+    <div className="relative isolate min-w-0 space-y-3 sm:space-y-4">
+      {fondoId && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute left-1/2 top-0 -z-10 -mt-6 h-[75vh] w-screen -translate-x-1/2 overflow-hidden"
+        >
+          <img
+            key={fondoId}
+            src={`https://i.ytimg.com/vi/${fondoId}/hqdefault.jpg`}
+            alt=""
+            className="h-full w-full scale-110 object-cover opacity-45 blur-2xl transition-opacity duration-1000"
+          />
+          <div className="absolute inset-0 bg-gradient-to-b from-[#0b0f19]/30 via-[#0b0f19]/60 to-[#0b0f19]" />
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_40%,#0b0f19_100%)]" />
+        </div>
+      )}
       {encabezado}
 
       {vivosCanal.length > 0 && (
@@ -826,9 +1000,10 @@ const TvPage: React.FC = () => {
       <div className="grid min-w-0 gap-3 sm:gap-4">
         <div
           ref={pantalla}
+          // Sólo se oculta la pantalla (no el contenedor): la guía, que es un modal, vive al lado.
           className={`min-w-0 overflow-hidden bg-black text-white ${
             inmersivo ? 'fixed inset-0 z-50 flex flex-col' : 'relative rounded-xl'
-          }`}
+          } ${encendida ? '' : 'hidden'}`}
         >
           <div
             className={`relative w-full [&_iframe]:absolute [&_iframe]:inset-0 [&_iframe]:h-full [&_iframe]:w-full ${
@@ -843,7 +1018,7 @@ const TvPage: React.FC = () => {
               (silenciado && listo ? (
                 <button
                   type="button"
-                  onClick={alternarSonido}
+                  onClick={tocarVideo}
                   className="absolute inset-0 z-[5] cursor-pointer"
                   aria-label="Activar sonido"
                 />
@@ -878,12 +1053,14 @@ const TvPage: React.FC = () => {
             {silenciado && listo && !noDisponible && (
               <button
                 type="button"
-                onClick={alternarSonido}
+                onClick={tocarVideo}
                 className={`absolute left-2 z-10 flex items-center gap-1.5 rounded-full bg-slate-950/80 px-3 py-1.5 text-xs font-semibold hover:bg-slate-950 sm:left-3 ${
                   modo === 'vod' ? 'bottom-14' : 'bottom-2 sm:bottom-3'
                 }`}
               >
-                <SpeakerXMarkIcon className="h-4 w-4" aria-hidden="true" /> Tocá para activar el sonido
+                <SpeakerXMarkIcon className="h-4 w-4" aria-hidden="true" />
+                <span className="sm:hidden">Tocá para verlo en horizontal</span>
+                <span className="hidden sm:inline">Tocá para activar el sonido</span>
               </button>
             )}
 
