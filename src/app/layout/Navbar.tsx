@@ -23,6 +23,7 @@ const PRINCIPALES = [
 
 // Secundarias: dentro de "Más".
 const links = [
+  { to: '/empezar', label: 'Cómo empezar' },
   { to: '/partidos', label: 'Partidos' },
   { to: '/jugadores', label: 'Jugadores' },
   { to: '/equipos', label: 'Equipos' },

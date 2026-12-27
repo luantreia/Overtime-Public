@@ -919,20 +919,27 @@ const LandingPage: React.FC = () => {
           </Pilar>
         </div>
 
-        <footer className="flex flex-wrap justify-center gap-2">
+        {/* En celular van a la izquierda para no quedar debajo del botón de feedback; Reglamento está en "Más". */}
+        <footer className="flex flex-wrap gap-2 sm:justify-center">
+          <Link
+            to="/empezar"
+            className="inline-flex items-center gap-2 rounded-full bg-brand-600 px-3 py-2 sm:px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700"
+          >
+            <span aria-hidden="true" className="hidden sm:inline">🧭</span> Cómo empezar
+          </Link>
           <Link
             to="/reglamento"
-            className="inline-flex items-center gap-2 rounded-full border border-slate-300 bg-white/70 px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm backdrop-blur transition hover:border-slate-400 hover:bg-white"
+            className="hidden items-center gap-2 rounded-full border border-slate-300 bg-white/70 px-3 py-2 sm:px-4 text-sm font-semibold text-slate-700 shadow-sm backdrop-blur transition hover:border-slate-400 hover:bg-white sm:inline-flex"
           >
-            <span aria-hidden="true">📘</span> Reglamento
+            <span aria-hidden="true" className="hidden sm:inline">📘</span> Reglamento
           </Link>
           {!yaInstalada && (
             <button
               type="button"
               onClick={() => setInstalarAppAbierto(true)}
-              className="inline-flex items-center gap-2 rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800"
+              className="inline-flex items-center gap-2 rounded-full bg-slate-900 px-3 py-2 sm:px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800"
             >
-              <span aria-hidden="true">📲</span> Descargar la app
+              <span aria-hidden="true" className="hidden sm:inline">📲</span> Descargar la app
             </button>
           )}
         </footer>

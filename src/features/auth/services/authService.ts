@@ -56,6 +56,10 @@ export const getProfile = async (): Promise<Usuario> => {
   return mapUsuario(profile);
 };
 
+/** Confirma el email con el token del mail. Todas las apps mandan ese link a Public. */
+export const verificarEmail = async (token: string): Promise<{ message: string }> =>
+  authFetch<{ message: string }>('/auth/verificar-email', { method: 'POST', body: { token }, useAuth: false });
+
 /**
  * Pide el link de recuperación. El backend responde siempre lo mismo exista o no el email, y manda
  * el link a esta misma app (lo resuelve por el Origin del pedido).

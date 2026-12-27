@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { usePageTitle } from '../../../shared/hooks/usePageTitle';
 import { DT_URL, ORGANIZACIONES_URL, PARTIDO_URL } from '../../../shared/utils/appsUrls';
+import { managerUrl } from '../../../shared/utils/managerUrl';
 
 /**
  * Pilar 4 de la home: guía de iniciación por rol. Cada persona elige cómo va a usar Overtime
@@ -41,7 +42,7 @@ const ROLES: Rol[] = [
       { titulo: 'Buscate o creá tu perfil', detalle: 'Si ya existe un Jugador con tu nombre, reclamalo. Si no, creá el tuyo.', enlace: { texto: 'Buscar jugadores', href: '/jugadores' } },
       { titulo: 'Mirá tus estadísticas', detalle: 'Partidos, rating y evolución, desde tu ficha de jugador.', enlace: { texto: 'Ir a jugadores', href: '/jugadores' } },
       { titulo: 'Sumate a un equipo', detalle: 'Buscá un equipo cerca o pedí que te inviten a su plantel.', enlace: { texto: 'Ver equipos', href: '/equipos' } },
-      { titulo: 'Jugá en La Plaza', detalle: 'Armá o sumate a partidos abiertos con otros jugadores.', enlace: { texto: 'Ir a La Plaza', href: '/plaza' } },
+      { titulo: 'Jugá en La Plaza', detalle: 'En Overtime Manager, la app del jugador: armá o sumate a partidos abiertos.', enlace: { texto: 'Ir a La Plaza', href: managerUrl('/plaza'), externo: true } },
     ],
   },
   {
@@ -50,9 +51,9 @@ const ROLES: Rol[] = [
     icono: '📋',
     frase: 'Querés armar tu equipo, cargar el plantel y organizar los entrenamientos.',
     pasos: [
-      { titulo: 'Creá tu equipo', detalle: 'Desde la app de DT (Manager): nombre, escudo y categoría.', enlace: { texto: 'Crear equipo', href: `${DT_URL}/registro`, externo: true } },
-      { titulo: 'Armá el plantel', detalle: 'Invitá jugadores y dejá el plantel listo antes de cada competencia.', enlace: { texto: 'Ir a la app de DT', href: DT_URL, externo: true } },
-      { titulo: 'Programá entrenamientos', detalle: 'Fechas y asistencia, para que el equipo llegue preparado.', enlace: { texto: 'Ir a la app de DT', href: DT_URL, externo: true } },
+      { titulo: 'Creá tu equipo', detalle: 'Desde Overtime DT: nombre, escudo y categoría.', enlace: { texto: 'Crear equipo', href: `${DT_URL}/registro`, externo: true } },
+      { titulo: 'Armá el plantel', detalle: 'Invitá jugadores y dejá el plantel listo antes de cada competencia.', enlace: { texto: 'Ir a Overtime DT', href: DT_URL, externo: true } },
+      { titulo: 'Programá entrenamientos', detalle: 'Fechas y asistencia, para que el equipo llegue preparado.', enlace: { texto: 'Ir a Overtime DT', href: DT_URL, externo: true } },
       { titulo: 'Inscribite en una competencia', detalle: 'Mirá las competencias abiertas y sumá a tu equipo.', enlace: { texto: 'Ver competencias', href: '/competencias' } },
     ],
   },
@@ -73,7 +74,7 @@ const ROLES: Rol[] = [
     icono: '📝',
     frase: 'Querés cargar partidos y estadísticas, o conocer bien el reglamento.',
     pasos: [
-      { titulo: 'Cargá el partido', detalle: 'Desde la app Partido, registrá el resultado y las estadísticas.', enlace: { texto: 'Ir a la app Partido', href: PARTIDO_URL, externo: true } },
+      { titulo: 'Cargá el partido', detalle: 'Desde Overtime Partido, registrá el resultado y las estadísticas.', enlace: { texto: 'Ir a Overtime Partido', href: PARTIDO_URL, externo: true } },
       { titulo: 'Revisá el reglamento', detalle: 'Las reglas oficiales, foam y cloth, para arbitrar con criterio.', enlace: { texto: 'Leer el reglamento', href: '/reglamento' } },
     ],
   },
@@ -107,6 +108,7 @@ const EmpezarPage: React.FC = () => {
         <h1 className="text-xl font-black tracking-tight">Empezá en Overtime</h1>
         <p className="mt-1 text-sm text-brand-50">
           Overtime tiene varias partes. Elegí cómo querés participar y te mostramos por dónde empezar.
+          Una sola cuenta te sirve para todas las apps.
         </p>
       </header>
 

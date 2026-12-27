@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../../app/providers/AuthContext';
 import { useToast } from '../../../shared/components/Toast/ToastProvider';
 import { usePageTitle } from '../../../shared/hooks/usePageTitle';
+import { appDeRegistro } from '../../../shared/utils/appsUrls';
 
 const RegisterPage: React.FC = () => {
   usePageTitle('Registrarse');
@@ -11,6 +12,9 @@ const RegisterPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const redirectTo = searchParams.get('redirect') || '/';
+  // Vino desde el login de otra app: al terminar vuelve a esa app, no a la home de Public.
+  const appOrigen = appDeRegistro(searchParams.get('app'));
+  const [cuentaCreada, setCuentaCreada] = useState(false);
   const [formData, setFormData] = useState({
     nombre: '',
     email: '',
@@ -61,7 +65,8 @@ const RegisterPage: React.FC = () => {
         message: 'Tu cuenta ha sido creada correctamente. ¡Bienvenido!'
       });
 
-      navigate(redirectTo);
+      if (appOrigen) setCuentaCreada(true);
+      else navigate(redirectTo);
     } catch (err: any) {
       let message = err?.message || 'Error al registrar usuario';
       // Si el backend devuelve errores de validación, mostrar el primero
@@ -80,13 +85,37 @@ const RegisterPage: React.FC = () => {
     }
   };
 
+  if (appOrigen && cuentaCreada) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900">
+        <div role="status" className="w-full max-w-md rounded-3xl border border-white/10 bg-white/10 p-6 text-center sm:p-8 backdrop-blur">
+          <img src="/logo.png" alt="Overtime" className="mx-auto mb-2 h-20 w-auto" />
+          <h1 className="mt-2 text-xl font-semibold text-white">Tu cuenta está lista</h1>
+          <p className="mt-2 text-sm text-slate-200/80">
+            Sirve para todas las apps de Overtime. Entrá en {appOrigen.nombre} con el mismo email y contraseña.
+          </p>
+          <a
+            href={`${appOrigen.url}/login`}
+            className="mt-6 block w-full rounded-lg bg-brand-600 px-4 py-2 font-medium text-white hover:bg-brand-700"
+          >
+            Ir a {appOrigen.nombre}
+          </a>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex min-h-dvh items-center justify-center bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900">
       <div className="w-full max-w-md rounded-3xl border border-white/10 bg-white/10 p-6 sm:p-8 backdrop-blur">
         <div className="mb-6 flex flex-col items-center">
           <img src="/logo.png" alt="Overtime Logo" className="h-20 w-auto mb-2" />
           <h1 className="mt-2 text-xl font-semibold text-white">Únete a Overtime</h1>
-          <p className="text-sm text-slate-200/80">Crea tu cuenta para participar</p>
+          <p className="text-center text-sm text-slate-200/80">
+            {appOrigen
+              ? `Con esta cuenta entrás a ${appOrigen.nombre} y a las demás apps`
+              : 'Una sola cuenta para todas las apps de Overtime'}
+          </p>
         </div>
 
         <form className="space-y-5" onSubmit={handleSubmit}>
@@ -161,12 +190,18 @@ const RegisterPage: React.FC = () => {
         <div className="mt-6 text-center">
           <p className="text-sm text-slate-200/80">
             ¿Ya tienes cuenta?{' '}
-            <button
-              onClick={() => navigate('/login')}
-              className="text-brand-400 hover:text-brand-300 underline"
-            >
-              Inicia sesión
-            </button>
+            {appOrigen ? (
+              <a href={`${appOrigen.url}/login`} className="text-brand-400 hover:text-brand-300 underline">
+                Inicia sesión
+              </a>
+            ) : (
+              <button
+                onClick={() => navigate('/login')}
+                className="text-brand-400 hover:text-brand-300 underline"
+              >
+                Inicia sesión
+              </button>
+            )}
           </p>
         </div>
       </div>
