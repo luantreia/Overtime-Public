@@ -1,4 +1,4 @@
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { AuthLayout, LoginForm } from 'overtime-kit';
 import { useAuth } from '../../../app/providers/AuthContext';
 import { useToast } from '../../../shared/components/Toast/ToastProvider';
@@ -8,7 +8,7 @@ import { usePageTitle } from '../../../shared/hooks/usePageTitle';
 /** El formulario y el marco vienen de overtime-kit; acá sólo queda qué hace esta app al entrar. */
 const LoginPage = () => {
   usePageTitle('Iniciar sesión');
-  const { login } = useAuth();
+  const { login, isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const { addToast } = useToast();
@@ -18,6 +18,9 @@ const LoginPage = () => {
     const { user, accessToken, refreshToken } = await loginService({ email, password });
     login(user, accessToken, refreshToken);
   };
+
+  // Ya tiene sesión (quizás abierta en otra app de Overtime).
+  if (isAuthenticated) return <Navigate to={from} replace />;
 
   return (
     <AuthLayout marca={<img src="/logo.png" alt="Overtime" className="mb-2 h-20 w-auto" />} titulo="Overtime" subtitulo="Accedé a la comunidad de dodgeball"
