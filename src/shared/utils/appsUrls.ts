@@ -20,7 +20,7 @@ export const PARTIDO_URL = limpiar(process.env.REACT_APP_PARTIDO_URL || 'https:/
 const APPS_REGISTRO: Record<string, { nombre: string; url: string; compartida?: boolean }> = {
   manager: { nombre: 'Overtime Manager', url: managerUrl(''), compartida: true },
   organizaciones: { nombre: 'Overtime Organizaciones', url: ORGANIZACIONES_URL, compartida: true },
-  partido: { nombre: 'Overtime Partido', url: PARTIDO_URL },
+  partido: { nombre: 'Overtime Partido', url: PARTIDO_URL, compartida: true },
 };
 
 export const appDeRegistro = (clave: string | null) =>
