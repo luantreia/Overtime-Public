@@ -19,7 +19,7 @@ export const PARTIDO_URL = limpiar(process.env.REACT_APP_PARTIDO_URL || 'https:/
 // `compartida`: la app ya toma la sesión abierta acá (sesionCompartida.ts), no hace falta su login.
 const APPS_REGISTRO: Record<string, { nombre: string; url: string; compartida?: boolean }> = {
   manager: { nombre: 'Overtime Manager', url: managerUrl(''), compartida: true },
-  organizaciones: { nombre: 'Overtime Organizaciones', url: ORGANIZACIONES_URL },
+  organizaciones: { nombre: 'Overtime Organizaciones', url: ORGANIZACIONES_URL, compartida: true },
   partido: { nombre: 'Overtime Partido', url: PARTIDO_URL },
 };
 
