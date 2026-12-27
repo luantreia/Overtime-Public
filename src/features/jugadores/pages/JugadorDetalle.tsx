@@ -14,6 +14,7 @@ import { useAuth } from '../../../app/providers/AuthContext';
 import { useToast } from '../../../shared/components/Toast/ToastProvider';
 import { BackButton, LoadingSpinner } from '../../../shared/components';
 import { Tabs } from 'overtime-kit';
+import { managerUrl } from '../../../shared/utils/managerUrl';
 
 type Tab = 'partidos' | 'torneos' | 'lod';
 
@@ -281,7 +282,7 @@ const JugadorDetalle: React.FC = () => {
       addToast({
         type: 'success',
         title: 'Solicitud enviada',
-        message: 'Tu solicitud para reclamar este perfil ha sido enviada con éxito. Un administrador lo validará pronto.'
+        message: 'Primero responde quien maneja la ficha. Si no contesta en 7 días, decide Overtime.'
       });
     } catch (err: any) {
       addToast({
@@ -357,6 +358,14 @@ const JugadorDetalle: React.FC = () => {
                     <span className="flex h-2 w-2 rounded-full bg-green-500"></span>
                     <span className="text-xs font-bold text-green-700 uppercase tracking-wider">Perfil Verificado</span>
                   </div>
+                  {user?.id !== jugador.userId && (
+                    <a
+                      href={managerUrl('/mi-jugador/buscar')}
+                      className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-brand-700 underline"
+                    >
+                      ¿Es tuyo? Reclamalo
+                    </a>
+                  )}
                 </div>
               )}
             </div>
