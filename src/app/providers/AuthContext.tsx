@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useCallback } from 'react';
+import React, { createContext, useContext, useState, useCallback, useRef } from 'react';
 import { getAuthTokens, setAuthTokens } from '../../utils/apiClient';
 import { getProfile } from '../../features/auth/services/authService';
 import { Usuario } from '../../types';
@@ -7,6 +7,7 @@ import {
   alVolverALaApp,
   cerrarSesionCompartida,
   compartirSesion,
+  reiniciarSiCambioLaCuenta,
   sincronizarSesion,
 } from '../../shared/utils/sesionCompartida';
 
@@ -26,6 +27,8 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUserState] = useState<Usuario | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const usuarioActual = useRef<string | null>(null);
+  usuarioActual.current = user?.id ?? null;
 
   const login = useCallback((userData: Usuario, accessToken: string, refreshToken: string) => {
     setUserState(userData);
@@ -47,8 +50,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   /** Toma la sesión abierta (o cerrada) desde otra app de Overtime. */
   const sincronizar = useCallback(async () => {
     const resultado = await sincronizarSesion<Usuario>();
+    if (reiniciarSiCambioLaCuenta(usuarioActual.current)) return resultado;
     if (resultado.tipo === 'abierta') setUserState(resultado.sesion.user);
     if (resultado.tipo === 'cerrada') setUserState(null);
+    return resultado;
   }, []);
 
   const setUser = useCallback((userData: Usuario | null) => {
@@ -67,22 +72,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   React.useEffect(() => {
     const initAuth = async () => {
+      // Primero de quién es la sesión: pudo cambiar la cuenta en otra app, y mostrar la guardada acá
+      // dejaría ver los datos de la persona anterior.
+      const { tipo } = await sincronizar();
       const { accessToken } = getAuthTokens();
-      let conSesion = false;
-      if (accessToken) {
+      if (tipo === 'igual' && accessToken) {
         try {
           const profile = await getProfile();
           setUserState(profile);
-          conSesion = true;
         } catch (error) {
           console.error('Error restoring session:', error);
           setAuthTokens({ accessToken: null, refreshToken: null });
           setUserState(null);
         }
       }
-      // Con sesión propia no se hace esperar a nadie; sin ella, puede haber una abierta en otra app.
-      if (conSesion) setIsLoading(false);
-      await sincronizar();
       setIsLoading(false);
     };
 

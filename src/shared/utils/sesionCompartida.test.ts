@@ -1,4 +1,4 @@
-import { cerrarSesionCompartida, compartirSesion, sincronizarSesion } from './sesionCompartida';
+import { cerrarSesionCompartida, compartirSesion, reiniciarSiCambioLaCuenta, sincronizarSesion } from './sesionCompartida';
 
 const jwt = (sub: string, dias = 30) => `x.${btoa(JSON.stringify({ sub, exp: Date.now() / 1000 + dias * 86400 }))}.x`;
 const entrar = (sub: string, dias = 30) => {
@@ -11,12 +11,14 @@ const token = () => localStorage.getItem('overtime_token');
 let cookie: string | null;
 let caido: boolean;
 const ubicacion = window.location;
+const reload = jest.fn();
 const enDominio = (hostname: string) =>
-  Object.defineProperty(window, 'location', { configurable: true, value: { hostname } });
+  Object.defineProperty(window, 'location', { configurable: true, value: { hostname, reload } });
 
 beforeEach(() => {
   cookie = null;
   caido = false;
+  reload.mockClear();
   localStorage.clear();
   enDominio('manager.overtimedodgeball.com');
   global.fetch = jest.fn(async (_url: string, init: RequestInit) => {
@@ -102,6 +104,24 @@ it('renueva los tokens cuando les queda poco', async () => {
   cookie = 'ana';
   entrar('ana', 3);
   expect((await sincronizarSesion()).tipo).toBe('abierta');
+});
+
+it('si la pantalla quedó con otra cuenta, empieza de cero', async () => {
+  entrar('ana');
+  await sincronizarSesion();
+  expect(reiniciarSiCambioLaCuenta('ana')).toBe(false);
+  cookie = 'beto';
+  await sincronizarSesion();
+  expect(reiniciarSiCambioLaCuenta('ana')).toBe(true);
+  expect(reload).toHaveBeenCalledTimes(1);
+});
+
+it('sin cuenta en pantalla, o ya cerrada, no reinicia', () => {
+  entrar('ana');
+  expect(reiniciarSiCambioLaCuenta(null)).toBe(false);
+  localStorage.clear();
+  expect(reiniciarSiCambioLaCuenta('ana')).toBe(false);
+  expect(reload).not.toHaveBeenCalled();
 });
 
 it('fuera del dominio propio no hace nada', async () => {

@@ -38,8 +38,9 @@ const PerfilPage = () => {
   const [passwordForm, setPasswordForm] = useState({ passwordActual: '', passwordNueva: '', confirmar: '' });
   const [passwordLoading, setPasswordLoading] = useState(false);
 
+  // Con el id de la cuenta: la caché queda guardada un día y otra persona vería lo de la anterior.
   const { data: miJugador, refetch: refetchMiJugador } = useQuery({
-    queryKey: ['mi-jugador'],
+    queryKey: ['mi-jugador', user?.id],
     queryFn: () => JugadorService.getMyProfile(),
     enabled: !!user,
     retry: false,
@@ -80,7 +81,7 @@ const PerfilPage = () => {
   };
 
   const { data: solicitudesPendientes } = useQuery({
-    queryKey: ['mis-solicitudes-pendientes'],
+    queryKey: ['mis-solicitudes-pendientes', user?.id],
     queryFn: async () => {
       const res = await getSolicitudesEdicion({ estado: 'pendiente', creadoPor: user!.id });
       return res.solicitudes?.length ?? 0;
@@ -90,7 +91,7 @@ const PerfilPage = () => {
 
   // Organizaciones aprobadas: se administran en otra app, así que hay que decirle a dónde ir.
   const { data: orgsAprobadas } = useQuery({
-    queryKey: ['mis-organizaciones-aprobadas'],
+    queryKey: ['mis-organizaciones-aprobadas', user?.id],
     queryFn: async () => {
       const res = await getSolicitudesEdicion({ tipo: 'usuario-crear-organizacion', estado: 'aceptado', creadoPor: user!.id });
       return (res.solicitudes ?? []).map((s) => String(s.datosPropuestos?.nombre ?? '')).filter(Boolean);
