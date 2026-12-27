@@ -3,7 +3,7 @@ import { Overlay } from "overtime-kit";
 import { useQuery } from "@tanstack/react-query";
 import { CompetenciaService, type Competencia } from "../services/competenciaService";
 import { RankedService, type LeaderboardItem, type LeaderboardResponse } from "../services/rankedService";
-import { TemporadaService, type Temporada } from "../services/temporadaService";
+import { type Temporada } from "../services/temporadaService";
 import { PartidoService } from "../../partidos/services/partidoService";
 import {
   LineChart,
@@ -76,7 +76,7 @@ export const RankedEvolutionChartModal: React.FC<RankedEvolutionChartModalProps>
 
   const { data: temporadas = [], isLoading: loadingTemporadas } = useQuery<Temporada[]>({
     queryKey: ["temporadas", competenciaId, "ranked-chart"],
-    queryFn: () => TemporadaService.getByCompetencia(competenciaId),
+    queryFn: () => RankedService.getTemporadas(competenciaId),
     enabled: isOpen && !!competenciaId,
   });
 

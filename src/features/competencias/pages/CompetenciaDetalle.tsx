@@ -126,8 +126,9 @@ const CompetenciaDetalle: React.FC = () => {
 
   // React Query for Temporadas
   const { data: temporadas = [] } = useQuery({
-    queryKey: ['temporadas', id],
-    queryFn: () => TemporadaService.getByCompetencia(id!),
+    // En una ranked la temporada es el cuarto del año, no la edición de un torneo.
+    queryKey: ['temporadas', id, isRanked],
+    queryFn: () => (isRanked ? RankedService.getTemporadas(id!) : TemporadaService.getByCompetencia(id!)),
     enabled: !!id && !!competencia,
   });
 
@@ -135,7 +136,7 @@ const CompetenciaDetalle: React.FC = () => {
   const { data: fases = [] } = useQuery({
     queryKey: ['fases', selectedTemporada],
     queryFn: () => FaseService.getByTemporada(selectedTemporada),
-    enabled: !!selectedTemporada && selectedTemporada !== 'global' && (activeTab === 'partidos' || activeTab === 'resultados'),
+    enabled: !isRanked && !!selectedTemporada && selectedTemporada !== 'global' && (activeTab === 'partidos' || activeTab === 'resultados'),
   });
 
   // React Query for Partidos
@@ -209,11 +210,13 @@ const CompetenciaDetalle: React.FC = () => {
   useEffect(() => {
     if (temporadas.length > 0) {
       const current = searchParams.get('temporada');
-      if (!current || (current === 'global' && activeTab !== 'leaderboard')) {
+      // Un enlace viejo a una ranked puede traer el id de una temporada de torneo.
+      const vieja = isRanked && current !== 'global' && !temporadas.some((t) => t._id === current);
+      if (!current || vieja || (current === 'global' && activeTab !== 'leaderboard')) {
         updateParams({ temporada: temporadas[temporadas.length - 1]._id });
       }
     }
-  }, [temporadas, activeTab, searchParams, updateParams]);
+  }, [temporadas, isRanked, activeTab, searchParams, updateParams]);
 
   // En "Posiciones" no hacer elegir la fase a mano: tomar la primera que tiene tabla (liga o
   // grupos), o la primera que haya. Sin esto el hincha veía un select vacío y "Seleccioná una fase".
@@ -384,7 +387,7 @@ const CompetenciaDetalle: React.FC = () => {
                       onChange={(e) => updateParams({ temporada: e.target.value || 'global' })}
                       className="rounded-lg border border-slate-300 bg-white py-1 pl-2 pr-7 text-xs"
                     >
-                      <option value="">Todas</option>
+                      <option value="">Histórico</option>
                       {temporadas.map((t: any) => (
                         <option key={t._id} value={t._id}>{t.nombre}</option>
                       ))}

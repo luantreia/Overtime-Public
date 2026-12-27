@@ -3,7 +3,6 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { RankedService, type LeaderboardItem } from '../../competencias/services/rankedService';
 import { CompetenciaService, type Competencia } from '../../competencias/services/competenciaService';
-import { TemporadaService } from '../../competencias/services/temporadaService';
 import { PlayerRankedHistoryModal } from '../../competencias/components/PlayerRankedHistoryModal';
 import { type RankingScope } from '../../competencias/components/RankingCardHeader';
 import { MagnifyingGlassIcon } from '@heroicons/react/24/outline';
@@ -17,7 +16,7 @@ import { codigoSoporteDe } from '../../../shared/utils/codigoSoporte';
  * (Global y cada competencia ranked) como chips, filtros compactos y la lista con scroll propio.
  * Todo el estado vive en la URL para poder compartir un ranking puntual:
  *   /ranking?modalidad=Cloth&categoria=Mixto            → global
- *   /ranking?competencia=<id>&temporada=<id>            → ranking de una competencia (y temporada)
+ *   /ranking?competencia=<id>&temporada=2027-Q1            → ranking de una competencia (y temporada)
  */
 
 // Para figurar hace falta al menos un partido rankeado: el backend guarda filas con 0 PJ.
@@ -164,10 +163,9 @@ export default function RankingGlobalPage() {
   });
   const [params, setParams] = useSearchParams();
   const competenciaId = params.get('competencia') ?? '';
-  const temporadaId = params.get('temporada') ?? '';
-  // Cuarto del año ('2027-Q1'), el mismo para todas las competencias. Excluyente con la temporada.
-  const periodoUrl = params.get('periodo') ?? '';
-  const periodo = /^\d{4}-Q[1-4]$/.test(periodoUrl) ? periodoUrl : '';
+  // La temporada del ranking es un cuarto del año ('2027-Q1'), el mismo para todas las competencias.
+  const temporadaUrl = params.get('temporada') ?? '';
+  const temporadaId = /^\d{4}-Q[1-4]$/.test(temporadaUrl) ? temporadaUrl : '';
   const modalidadGlobal = leer<Modalidad>(params.get('modalidad'), MODALIDADES, 'Foam');
   const categoriaGlobal = leer<Categoria>(params.get('categoria'), CATEGORIAS, 'Libre');
   const setParam = (cambios: Record<string, string | null>) => {
@@ -197,33 +195,28 @@ export default function RankingGlobalPage() {
   const compActual = rankeds.find((c) => c.id === competenciaId) ?? null;
 
   const { data: temporadas = [] } = useQuery({
-    queryKey: ['temporadas', competenciaId],
-    queryFn: () => TemporadaService.getByCompetencia(competenciaId),
-    enabled: Boolean(competenciaId),
+    queryKey: ['ranking-temporadas', competenciaId || 'global'],
+    queryFn: () => RankedService.getTemporadas(competenciaId || undefined),
     staleTime: 1000 * 60 * 5,
   });
-
-  const { data: periodosData } = useQuery({
-    queryKey: ['ranking-periodos', competenciaId || 'global'],
-    queryFn: () => RankedService.getPeriods(competenciaId || undefined),
-    staleTime: 1000 * 60 * 5,
-  });
-  // El elegido siempre figura, aunque en este ámbito no tenga partidos.
-  const periodos = [...new Set([...(periodosData?.items ?? []), ...(periodo ? [periodo] : [])])].sort().reverse();
+  // La elegida siempre figura, aunque en este ámbito no tenga partidos.
+  const nombreTemporada = temporadaId && `${temporadaId.slice(5)} ${temporadaId.slice(0, 4)}`;
+  const opciones = temporadas.map(({ _id, nombre }) => ({ _id, nombre }));
+  if (temporadaId && !opciones.some((o) => o._id === temporadaId)) opciones.push({ _id: temporadaId, nombre: nombreTemporada });
+  opciones.sort((a, b) => b._id.localeCompare(a._id));
 
   // En una competencia, modalidad y categoría son las de la competencia.
   const modalidad = compActual ? capitalizar(compActual.modalidad) || 'Foam' : modalidadGlobal;
   const categoria = compActual ? capitalizar(compActual.categoria) || 'Libre' : categoriaGlobal;
 
   const { data, isPending, isFetching, isError, error, refetch } = useQuery({
-    queryKey: ['ranking', competenciaId || 'global', temporadaId, periodo, modalidad, categoria, MIN_PARTIDOS],
+    queryKey: ['ranking', competenciaId || 'global', temporadaId, modalidad, categoria, MIN_PARTIDOS],
     queryFn: () =>
       RankedService.getLeaderboard({
         modalidad,
         categoria,
         competition: competenciaId || undefined,
         season: temporadaId || undefined,
-        period: periodo || undefined,
         minMatches: MIN_PARTIDOS,
         limit: 500,
       }),
@@ -245,12 +238,12 @@ export default function RankingGlobalPage() {
       ? {
           tipo: 'competencia-temporada',
           competenciaNombre: compActual.nombre,
-          temporadaNombre: temporadas.find((t) => t._id === temporadaId)?.nombre ?? '',
+          temporadaNombre: nombreTemporada,
           organizacionNombre: compActual.organizacion?.nombre,
           modalidad,
         }
       : { tipo: 'competencia', competenciaNombre: compActual.nombre, organizacionNombre: compActual.organizacion?.nombre, modalidad }
-    : { tipo: 'global', categoria, modalidad };
+    : { tipo: 'global', categoria, modalidad, temporadaNombre: nombreTemporada || undefined };
 
   return (
     // Alto fijo = pantalla − header − barra inferior (medidos por Navbar) − padding del <main>.
@@ -275,7 +268,7 @@ export default function RankingGlobalPage() {
       <div role="group" aria-label="Ámbito del ranking" className="flex items-center gap-2">
         <button
           type="button"
-          onClick={() => setParam({ competencia: null, temporada: null })}
+          onClick={() => setParam({ competencia: null })}
           aria-pressed={!compActual}
           className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold transition ${
             !compActual ? 'bg-slate-900 text-white' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
@@ -294,7 +287,7 @@ export default function RankingGlobalPage() {
                 <button
                   key={`${c.id}-${copia ? 'b' : 'a'}`}
                   type="button"
-                  onClick={() => setParam({ competencia: c.id, temporada: null })}
+                  onClick={() => setParam({ competencia: c.id })}
                   aria-pressed={activo}
                   aria-hidden={copia || undefined}
                   tabIndex={copia ? -1 : undefined}
@@ -334,23 +327,6 @@ export default function RankingGlobalPage() {
             >
               Ver competencia →
             </Link>
-            {temporadas.length > 0 && (
-              <label className="flex items-center gap-1.5 text-xs text-slate-600">
-                <span className="sr-only sm:not-sr-only">Temporada</span>
-                <select
-                  value={temporadaId}
-                  onChange={(e) => setParam({ temporada: e.target.value || null, periodo: null })}
-                  className="rounded-lg border border-slate-300 bg-white py-1 pl-2 pr-7 text-xs"
-                >
-                  <option value="">Todas</option>
-                  {temporadas.map((t) => (
-                    <option key={t._id} value={t._id}>
-                      {t.nombre}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
           </>
         ) : (
           <>
@@ -358,19 +334,18 @@ export default function RankingGlobalPage() {
             <Segmentado etiqueta="Categoría" opciones={CATEGORIAS} valor={categoriaGlobal} onCambio={(v) => setParam({ categoria: v })} />
           </>
         )}
-        {periodos.length > 0 && (
+        {opciones.length > 0 && (
           <label className="flex items-center gap-1.5 text-xs text-slate-600">
-            <span className="sr-only sm:not-sr-only">Cuarto</span>
+            <span className="sr-only sm:not-sr-only">Temporada</span>
             <select
-              value={periodo}
-              onChange={(e) => setParam({ periodo: e.target.value || null, temporada: null })}
+              value={temporadaId}
+              onChange={(e) => setParam({ temporada: e.target.value || null })}
               className="rounded-lg border border-slate-300 bg-white py-1 pl-2 pr-7 text-xs"
             >
               <option value="">Histórico</option>
-              {periodos.map((p) => (
-                <option key={p} value={p}>
-                  {p.slice(5)} {p.slice(0, 4)}
-                  {p === periodosData?.actual ? ' (en curso)' : ''}
+              {opciones.map((o) => (
+                <option key={o._id} value={o._id}>
+                  {o.nombre}
                 </option>
               ))}
             </select>
@@ -413,6 +388,7 @@ export default function RankingGlobalPage() {
           modalidad={modalidad}
           categoria={categoria}
           competenciaId={competenciaId}
+          seasonId={temporadaId || undefined}
           scope={scope}
         />
       )}

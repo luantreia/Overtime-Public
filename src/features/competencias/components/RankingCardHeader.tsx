@@ -1,12 +1,12 @@
 import React from 'react';
 
 export type RankingScope =
-  | { tipo: 'global'; categoria: string; modalidad: string }
+  | { tipo: 'global'; categoria: string; modalidad: string; temporadaNombre?: string }
   | { tipo: 'competencia'; competenciaNombre: string; organizacionNombre?: string; modalidad: string }
   | { tipo: 'competencia-temporada'; competenciaNombre: string; temporadaNombre: string; organizacionNombre?: string; modalidad: string };
 
 const tituloRanking = (scope: RankingScope): string => {
-  if (scope.tipo === 'global') return 'Ranking Global';
+  if (scope.tipo === 'global') return scope.temporadaNombre ? `Ranking Global · ${scope.temporadaNombre}` : 'Ranking Global';
   if (scope.tipo === 'competencia') return scope.competenciaNombre;
   return `${scope.competenciaNombre} · ${scope.temporadaNombre}`;
 };
