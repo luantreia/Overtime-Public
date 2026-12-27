@@ -60,6 +60,8 @@ export class RankedService {
     categoria: string; 
     competition?: string; 
     season?: string; 
+    /** Cuarto del año ('2027-Q1'). Tiene prioridad sobre season. */
+    period?: string;
     minMatches?: number; 
     limit?: number 
   }): Promise<LeaderboardResponse> {
@@ -75,7 +77,14 @@ export class RankedService {
       sp.set('season', String(params.season));
     }
     
+    if (params.period) sp.set('period', params.period);
+
     return fetchWithAuth<LeaderboardResponse>(`${this.BASE}/leaderboard?${sp.toString()}`);
+  }
+
+  /** Cuartos con partidos, del más nuevo al más viejo. */
+  static async getPeriods(competition?: string): Promise<{ ok: boolean; actual: string; items: string[] }> {
+    return fetchWithAuth(`${this.BASE}/periods${competition ? `?competition=${competition}` : ''}`);
   }
 
   static async getPlayerDetail(playerId: string, params: { 

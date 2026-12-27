@@ -165,6 +165,9 @@ export default function RankingGlobalPage() {
   const [params, setParams] = useSearchParams();
   const competenciaId = params.get('competencia') ?? '';
   const temporadaId = params.get('temporada') ?? '';
+  // Cuarto del año ('2027-Q1'), el mismo para todas las competencias. Excluyente con la temporada.
+  const periodoUrl = params.get('periodo') ?? '';
+  const periodo = /^\d{4}-Q[1-4]$/.test(periodoUrl) ? periodoUrl : '';
   const modalidadGlobal = leer<Modalidad>(params.get('modalidad'), MODALIDADES, 'Foam');
   const categoriaGlobal = leer<Categoria>(params.get('categoria'), CATEGORIAS, 'Libre');
   const setParam = (cambios: Record<string, string | null>) => {
@@ -200,18 +203,27 @@ export default function RankingGlobalPage() {
     staleTime: 1000 * 60 * 5,
   });
 
+  const { data: periodosData } = useQuery({
+    queryKey: ['ranking-periodos', competenciaId || 'global'],
+    queryFn: () => RankedService.getPeriods(competenciaId || undefined),
+    staleTime: 1000 * 60 * 5,
+  });
+  // El elegido siempre figura, aunque en este ámbito no tenga partidos.
+  const periodos = [...new Set([...(periodosData?.items ?? []), ...(periodo ? [periodo] : [])])].sort().reverse();
+
   // En una competencia, modalidad y categoría son las de la competencia.
   const modalidad = compActual ? capitalizar(compActual.modalidad) || 'Foam' : modalidadGlobal;
   const categoria = compActual ? capitalizar(compActual.categoria) || 'Libre' : categoriaGlobal;
 
   const { data, isPending, isFetching, isError, error, refetch } = useQuery({
-    queryKey: ['ranking', competenciaId || 'global', temporadaId, modalidad, categoria, MIN_PARTIDOS],
+    queryKey: ['ranking', competenciaId || 'global', temporadaId, periodo, modalidad, categoria, MIN_PARTIDOS],
     queryFn: () =>
       RankedService.getLeaderboard({
         modalidad,
         categoria,
         competition: competenciaId || undefined,
         season: temporadaId || undefined,
+        period: periodo || undefined,
         minMatches: MIN_PARTIDOS,
         limit: 500,
       }),
@@ -323,11 +335,11 @@ export default function RankingGlobalPage() {
               Ver competencia →
             </Link>
             {temporadas.length > 0 && (
-              <label className="ml-auto flex items-center gap-1.5 text-xs text-slate-600">
+              <label className="flex items-center gap-1.5 text-xs text-slate-600">
                 <span className="sr-only sm:not-sr-only">Temporada</span>
                 <select
                   value={temporadaId}
-                  onChange={(e) => setParam({ temporada: e.target.value || null })}
+                  onChange={(e) => setParam({ temporada: e.target.value || null, periodo: null })}
                   className="rounded-lg border border-slate-300 bg-white py-1 pl-2 pr-7 text-xs"
                 >
                   <option value="">Todas</option>
@@ -346,8 +358,26 @@ export default function RankingGlobalPage() {
             <Segmentado etiqueta="Categoría" opciones={CATEGORIAS} valor={categoriaGlobal} onCambio={(v) => setParam({ categoria: v })} />
           </>
         )}
+        {periodos.length > 0 && (
+          <label className="flex items-center gap-1.5 text-xs text-slate-600">
+            <span className="sr-only sm:not-sr-only">Cuarto</span>
+            <select
+              value={periodo}
+              onChange={(e) => setParam({ periodo: e.target.value || null, temporada: null })}
+              className="rounded-lg border border-slate-300 bg-white py-1 pl-2 pr-7 text-xs"
+            >
+              <option value="">Histórico</option>
+              {periodos.map((p) => (
+                <option key={p} value={p}>
+                  {p.slice(5)} {p.slice(0, 4)}
+                  {p === periodosData?.actual ? ' (en curso)' : ''}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {!isPending && leaderboard.length > 0 && (
-          <span className={`text-2xs text-muted ${compActual && temporadas.length > 0 ? '' : 'ml-auto'}`}>{leaderboard.length} jugadores</span>
+          <span className="ml-auto text-2xs text-muted">{leaderboard.length} jugadores</span>
         )}
       </div>
 
