@@ -1,6 +1,16 @@
 import { fetchWithAuth } from '../../../utils/apiClient';
 import type { Temporada } from './temporadaService';
 
+/** El cuarto de hoy en hora argentina (UTC-3), igual que lo calcula el backend. */
+export const temporadaEnCurso = () => {
+  const hoy = new Date(Date.now() - 3 * 60 * 60 * 1000);
+  return `${hoy.getUTCFullYear()}-Q${Math.floor(hoy.getUTCMonth() / 3) + 1}`;
+};
+
+/** "Temporada 3 · Q3 2026 (finalizada)". Los ids de cuarto ('2026-Q3') se ordenan como texto. */
+export const etiquetaTemporada = ({ _id, nombre }: Pick<Temporada, '_id' | 'nombre'>) =>
+  `${nombre} (${_id < temporadaEnCurso() ? 'finalizada' : 'en curso'})`;
+
 export interface LeaderboardItem {
   playerId: string;
   playerName?: string; // Assuming the API might return this or we need to fetch it

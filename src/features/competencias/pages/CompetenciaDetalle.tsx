@@ -3,7 +3,7 @@ import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { CompetenciaService, type Competencia } from '../services/competenciaService';
 import { usePageTitle } from '../../../shared/hooks/usePageTitle';
-import { RankedService } from '../services/rankedService';
+import { etiquetaTemporada, RankedService } from '../services/rankedService';
 import { PartidoService } from '../../partidos/services/partidoService';
 import { TemporadaService } from '../services/temporadaService';
 import { FaseService } from '../services/faseService';
@@ -131,6 +131,8 @@ const CompetenciaDetalle: React.FC = () => {
     queryFn: () => (isRanked ? RankedService.getTemporadas(id!) : TemporadaService.getByCompetencia(id!)),
     enabled: !!id && !!competencia,
   });
+  // En las listas, cada temporada del ranking dice si está en curso o ya cerró.
+  const opcionesTemporada = isRanked ? temporadas.map((t) => ({ ...t, nombre: etiquetaTemporada(t) })) : temporadas;
 
   // React Query for Fases
   const { data: fases = [] } = useQuery({
@@ -333,7 +335,7 @@ const CompetenciaDetalle: React.FC = () => {
 
           {activeTab === 'partidos' && (
             <CompetenciaPartidosTab
-              temporadas={temporadas}
+              temporadas={opcionesTemporada}
               selectedTemporada={selectedTemporada}
               onTemporadaChange={(id) => updateParams({ temporada: id, fase: null, jugadorFilter: null })}
               fases={fases}
@@ -352,7 +354,7 @@ const CompetenciaDetalle: React.FC = () => {
           {activeTab === 'resultados' && (
             <CompetenciaResultadosTab
               competenciaId={id!}
-              temporadas={temporadas}
+              temporadas={opcionesTemporada}
               selectedTemporada={selectedTemporada}
               onTemporadaChange={(id) => updateParams({ temporada: id, fase: null })}
               fases={fases}
@@ -388,7 +390,7 @@ const CompetenciaDetalle: React.FC = () => {
                       className="rounded-lg border border-slate-300 bg-white py-1 pl-2 pr-7 text-xs"
                     >
                       <option value="">Histórico</option>
-                      {temporadas.map((t: any) => (
+                      {opcionesTemporada.map((t: any) => (
                         <option key={t._id} value={t._id}>{t.nombre}</option>
                       ))}
                     </select>

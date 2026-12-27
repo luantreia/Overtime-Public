@@ -42,4 +42,15 @@ describe('temporada con la que abre el ranking', () => {
     const pedido = abrir('/ranking?temporada=2026-Q2');
     await waitFor(() => expect(ultimaTemporada(pedido)).toBe('2026-Q2'));
   });
+
+  it('cada temporada dice si está en curso o finalizada', async () => {
+    jest.spyOn(RankedService, 'getTemporadas').mockResolvedValue([
+      { _id: '2026-Q3', nombre: 'Temporada 3 · Q3 2026' }, { _id: '2026-Q4', nombre: 'Temporada 4 · Q4 2026' },
+    ]);
+    abrir('/ranking');
+    expect(await screen.findByRole('option', { name: 'Temporada 3 · Q3 2026 (finalizada)' })).toBeTruthy();
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
+      'Histórico', 'Temporada 4 · Q4 2026 (en curso)', 'Temporada 3 · Q3 2026 (finalizada)',
+    ]);
+  });
 });

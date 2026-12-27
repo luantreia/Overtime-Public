@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { RankedService, type LeaderboardItem } from '../../competencias/services/rankedService';
+import { etiquetaTemporada, RankedService, temporadaEnCurso, type LeaderboardItem } from '../../competencias/services/rankedService';
 import { CompetenciaService, type Competencia } from '../../competencias/services/competenciaService';
 import { PlayerRankedHistoryModal } from '../../competencias/components/PlayerRankedHistoryModal';
 import { type RankingScope } from '../../competencias/components/RankingCardHeader';
@@ -24,12 +24,6 @@ import { codigoSoporteDe } from '../../../shared/utils/codigoSoporte';
 const MIN_PARTIDOS = 1;
 
 const HISTORICO = 'historico';
-/** El cuarto de hoy en hora argentina (UTC-3), igual que lo calcula el backend. */
-const temporadaEnCurso = () => {
-  const hoy = new Date(Date.now() - 3 * 60 * 60 * 1000);
-  return `${hoy.getUTCFullYear()}-Q${Math.floor(hoy.getUTCMonth() / 3) + 1}`;
-};
-
 const MODALIDADES = ['Foam', 'Cloth'] as const;
 const CATEGORIAS = ['Libre', 'Masculino', 'Femenino', 'Mixto'] as const;
 type Modalidad = (typeof MODALIDADES)[number];
@@ -354,7 +348,7 @@ export default function RankingGlobalPage() {
               <option value="">Histórico</option>
               {opciones.map((o) => (
                 <option key={o._id} value={o._id}>
-                  {o.nombre}
+                  {etiquetaTemporada(o)}
                 </option>
               ))}
             </select>
