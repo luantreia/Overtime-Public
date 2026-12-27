@@ -15,12 +15,20 @@ import { codigoSoporteDe } from '../../../shared/utils/codigoSoporte';
  * Ranking en una sola vista (sin scroll de página): título + buscador en una línea, ámbitos
  * (Global y cada competencia ranked) como chips, filtros compactos y la lista con scroll propio.
  * Todo el estado vive en la URL para poder compartir un ranking puntual:
- *   /ranking?modalidad=Cloth&categoria=Mixto            → global
- *   /ranking?competencia=<id>&temporada=2027-Q1            → ranking de una competencia (y temporada)
+ *   /ranking?modalidad=Cloth&categoria=Mixto            → global, temporada en curso
+ *   /ranking?competencia=<id>&temporada=2027-Q1         → una competencia en una temporada
+ *   /ranking?temporada=historico                        → todos los partidos, sin reinicio
  */
 
 // Para figurar hace falta al menos un partido rankeado: el backend guarda filas con 0 PJ.
 const MIN_PARTIDOS = 1;
+
+const HISTORICO = 'historico';
+/** El cuarto de hoy en hora argentina (UTC-3), igual que lo calcula el backend. */
+const temporadaEnCurso = () => {
+  const hoy = new Date(Date.now() - 3 * 60 * 60 * 1000);
+  return `${hoy.getUTCFullYear()}-Q${Math.floor(hoy.getUTCMonth() / 3) + 1}`;
+};
 
 const MODALIDADES = ['Foam', 'Cloth'] as const;
 const CATEGORIAS = ['Libre', 'Masculino', 'Femenino', 'Mixto'] as const;
@@ -165,7 +173,8 @@ export default function RankingGlobalPage() {
   const competenciaId = params.get('competencia') ?? '';
   // La temporada del ranking es un cuarto del año ('2027-Q1'), el mismo para todas las competencias.
   const temporadaUrl = params.get('temporada') ?? '';
-  const temporadaId = /^\d{4}-Q[1-4]$/.test(temporadaUrl) ? temporadaUrl : '';
+  // Sin temporada en la URL se abre la que está en curso; '' es el histórico.
+  const temporadaId = temporadaUrl === HISTORICO ? '' : /^\d{4}-Q[1-4]$/.test(temporadaUrl) ? temporadaUrl : temporadaEnCurso();
   const modalidadGlobal = leer<Modalidad>(params.get('modalidad'), MODALIDADES, 'Foam');
   const categoriaGlobal = leer<Categoria>(params.get('categoria'), CATEGORIAS, 'Libre');
   const setParam = (cambios: Record<string, string | null>) => {
@@ -339,7 +348,7 @@ export default function RankingGlobalPage() {
             <span className="sr-only sm:not-sr-only">Temporada</span>
             <select
               value={temporadaId}
-              onChange={(e) => setParam({ temporada: e.target.value || null })}
+              onChange={(e) => setParam({ temporada: e.target.value || HISTORICO })}
               className="rounded-lg border border-slate-300 bg-white py-1 pl-2 pr-7 text-xs"
             >
               <option value="">Histórico</option>
@@ -372,7 +381,7 @@ export default function RankingGlobalPage() {
               items={leaderboard}
               cargando={isPending}
               filtro={busqueda}
-              vacio={`Sin jugadores rankeados en ${compActual ? compActual.nombre : `${modalidad} · ${categoria}`}`}
+              vacio={`Sin jugadores rankeados en ${compActual ? compActual.nombre : `${modalidad} · ${categoria}`}${temporadaId ? ` en ${nombreTemporada}. Elegí Histórico para ver todos los partidos.` : ''}`}
               onJugador={setSelectedPlayer}
             />
           </div>

@@ -31,7 +31,7 @@ const scopeLabel = (scope?: RankingScope): string | null => {
 // (con la temporada como referencia en la URL si el scope venía acotado a una).
 const scopeHref = (scope: RankingScope | undefined, competenciaId: string, seasonId?: string): string | null => {
   if (!scope) return null;
-  if (scope.tipo === 'global') return seasonId ? `/ranking?temporada=${seasonId}` : '/ranking';
+  if (scope.tipo === 'global') return `/ranking?temporada=${seasonId || 'historico'}`;
   if (!competenciaId) return null;
   const params = new URLSearchParams({ tab: 'leaderboard' });
   if (seasonId) params.set('temporada', seasonId);

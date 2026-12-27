@@ -96,9 +96,9 @@ export default function LoDLandingPage() {
               </div>
               <div>
                 <p className="font-black text-slate-900 text-lg">Temporada</p>
-                <p className="text-xs text-brand-600 font-bold mt-0.5">Esta edición de tu competencia</p>
+                <p className="text-xs text-brand-600 font-bold mt-0.5">Cuatro por año, iguales para todos</p>
               </div>
-              <p className="text-sm text-slate-500 leading-relaxed">Tu rendimiento en la temporada actual. Se resetea con cada nueva edición del torneo.</p>
+              <p className="text-sm text-slate-500 leading-relaxed">Tu rendimiento en el trimestre en curso. En cada temporada nueva arrancás a mitad de camino entre 1500 y tu puntaje anterior.</p>
               <a href={managerUrl('/lod/competencias')} className="flex items-center justify-between w-full px-3 py-2 rounded-lg text-sm font-bold bg-brand-600 text-white hover:bg-brand-700 transition-colors">
                 Ver mi temporada <ArrowRightIcon className="h-3.5 w-3.5" />
               </a>
@@ -127,7 +127,7 @@ export default function LoDLandingPage() {
                 <p className="text-xs text-amber-600 font-bold mt-0.5">Frente a toda la comunidad</p>
               </div>
               <p className="text-sm text-slate-500 leading-relaxed">Suma todos tus partidos rankeados: La Plaza y competencias. Tu ELO histórico completo.</p>
-              <Link to="/ranking" className="flex items-center justify-between w-full px-3 py-2 rounded-lg text-sm font-bold bg-amber-500 text-white hover:bg-amber-600 transition-colors">
+              <Link to="/ranking?temporada=historico" className="flex items-center justify-between w-full px-3 py-2 rounded-lg text-sm font-bold bg-amber-500 text-white hover:bg-amber-600 transition-colors">
                 Ver ranking global <ArrowRightIcon className="h-3.5 w-3.5" />
               </Link>
             </div>
@@ -139,7 +139,7 @@ export default function LoDLandingPage() {
             </div>
             <div>
               <p className="font-bold text-slate-900 text-sm">Cada partido rankeado suma a los 3 niveles a la vez</p>
-              <p className="text-xs text-slate-500 mt-1 leading-relaxed">Jugás en la Temporada 2 de tu club → actualiza tu posición en esa temporada, en el historial de la competencia, y en el ranking global. Un solo partido, tres rankings.</p>
+              <p className="text-xs text-slate-500 mt-1 leading-relaxed">Jugás una fecha de tu competencia en febrero → actualiza tu posición en la temporada Q1, en el historial de la competencia y en el ranking global. Un solo partido, tres rankings.</p>
             </div>
           </div>
         </div>

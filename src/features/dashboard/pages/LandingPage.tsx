@@ -132,7 +132,7 @@ const RankingRotativo = () => {
   const { ref, n } = useCaben(FILA_RANKING);
   const hayMas = data.length > n;
   const visibles = data.slice(0, hayMas ? Math.max(0, n - 1) : n);
-  const href = `/ranking?modalidad=${ambito.modalidad}&categoria=${ambito.categoria}`;
+  const href = `/ranking?modalidad=${ambito.modalidad}&categoria=${ambito.categoria}&temporada=historico`; // la tarjeta muestra el histórico
 
   return (
     <div className="flex min-h-0 flex-1 flex-col" onMouseEnter={() => setPausado(true)} onMouseLeave={() => setPausado(false)}>
