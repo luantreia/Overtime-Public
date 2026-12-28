@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
@@ -7,6 +7,7 @@ import L from 'leaflet';
 import { usePageTitle } from '../../../shared/hooks/usePageTitle';
 import { pinDeSede } from '../../../shared/components/SedeMap/pinSede';
 import { SedeService, type Sede } from '../services/sedeService';
+import ActividadSede from '../components/ActividadSede';
 import { PartidoService, type Partido } from '../../partidos/services/partidoService';
 
 // Mismo fix de íconos que SedeMap.
@@ -36,21 +37,30 @@ const formatoFecha = (p: Partido) => {
 };
 
 /**
- * Dónde se juega: todas las sedes en un mapa + lista. La lista es la vista principal
- * (accesible por teclado y la más usada en celular); el mapa la acompaña.
- * Las sedes sin coordenadas aparecen en la lista aunque no estén en el mapa.
+ * Dónde se juega: primero las sedes a las que se puede ir (con día y horario), después las que
+ * tienen actividad de equipo, cerrada y sin horario. Las que no tienen nada fijo quedan detrás de
+ * un botón, y aparecen también al buscar. La lista es la vista principal; el mapa la acompaña.
  */
 const SedesMapa: React.FC = () => {
   usePageTitle('Dónde se juega', {
-    description: 'Mapa de sedes de dodgeball: clubes, polideportivos y canchas donde se juega, con los próximos partidos de cada una.',
+    description: 'Dónde jugar al dodgeball: sedes con actividades abiertas todas las semanas, con día, horario y cómo llegar.',
   });
   const navigate = useNavigate();
   const [busqueda, setBusqueda] = useState('');
 
-  const { data: sedes = [], isLoading, error } = useQuery({
+  const [todas, setTodas] = useState(false);
+
+  const { data: sedes = [], isLoading: cargandoSedes, error } = useQuery({
     queryKey: ['sedes'],
     queryFn: () => SedeService.getAll(),
   });
+
+  const { data: actividades, isLoading: cargandoActividad } = useQuery({
+    queryKey: ['sedes-actividad'],
+    queryFn: () => SedeService.getActividad(),
+  });
+  const isLoading = cargandoSedes || cargandoActividad;
+  const actividadDe = useMemo(() => new Map((actividades ?? []).map(a => [a.sede, a])), [actividades]);
 
   const { data: partidos = [] } = useQuery({
     queryKey: ['partidos', { estado: 'programado' }],
@@ -70,16 +80,25 @@ const SedesMapa: React.FC = () => {
     return m;
   }, [partidos]);
 
-  const filtradas = useMemo(() => {
+  /** 0: se puede ir · 1: sólo actividad de equipo · 2: nada fijo. */
+  const grupoDe = useCallback((id: string) => {
+    const a = actividadDe.get(id);
+    return a?.abiertas.length ? 0 : a?.cerrada ? 1 : 2;
+  }, [actividadDe]);
+
+  const encontradas = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
+    const conPartido = (id: string) => (proximoPorSede.has(id) ? 0 : 1);
     return [...sedes]
       .filter(s => !q || `${s.nombre} ${s.direccion ?? ''}`.toLowerCase().includes(q))
-      .sort((a, b) => {
-        const pa = proximoPorSede.has(a.id) ? 0 : 1;
-        const pb = proximoPorSede.has(b.id) ? 0 : 1;
-        return pa - pb || a.nombre.localeCompare(b.nombre, 'es');
-      });
-  }, [sedes, busqueda, proximoPorSede]);
+      .sort((a, b) => grupoDe(a.id) - grupoDe(b.id) || conPartido(a.id) - conPartido(b.id) || a.nombre.localeCompare(b.nombre, 'es'));
+  }, [sedes, busqueda, proximoPorSede, grupoDe]);
+
+  // Si no hay ninguna con actividad (o no se pudo saber), se muestran todas: mejor que una página vacía.
+  const conActividad = encontradas.filter(s => grupoDe(s.id) < 2);
+  const mostrarTodas = todas || !!busqueda.trim() || conActividad.length === 0;
+  const filtradas = mostrarTodas ? encontradas : conActividad;
+  const ocultas = encontradas.length - filtradas.length;
 
   // Un ícono por sede, estable entre renders: si no, los escudos parpadean al buscar.
   const pines = useMemo(() => new Map(sedes.map(s => [s.id, pinDeSede(s)])), [sedes]);
@@ -91,7 +110,7 @@ const SedesMapa: React.FC = () => {
         <header className="mb-6">
           <h1 className="text-2xl font-bold text-slate-900">Dónde se juega</h1>
           <p className="mt-1 text-slate-600">
-            Clubes, polideportivos y canchas con dodgeball. Tocá una sede para ver sus próximos partidos.
+            Sedes con actividades abiertas todas las semanas: mirá el horario y acercate. Las cerradas son de un equipo.
           </p>
         </header>
 
@@ -103,9 +122,10 @@ const SedesMapa: React.FC = () => {
           <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
             <div className="h-72 overflow-hidden rounded-2xl border border-slate-200 shadow-card sm:h-96 lg:sticky lg:top-24 lg:h-[calc(100dvh-8rem)] z-0">
               <MapContainer
+                key={String(mostrarTodas)}
                 center={enMapa.length ? [enMapa[0].coordenadas.lat, enMapa[0].coordenadas.lng] : AMBA}
                 bounds={enMapa.length > 1 ? L.latLngBounds(enMapa.map(s => [s.coordenadas.lat, s.coordenadas.lng])).pad(0.15) : undefined}
-                zoom={11}
+                zoom={enMapa.length === 1 ? 14 : 11}
                 scrollWheelZoom={false}
                 keyboard={false}
                 style={{ height: '100%', width: '100%' }}
@@ -121,6 +141,7 @@ const SedesMapa: React.FC = () => {
                     <Marker key={s.id} {...(icon && { icon })} position={[s.coordenadas.lat, s.coordenadas.lng]} keyboard={false}>
                       <Popup>
                         <p className="font-semibold">{s.nombre}</p>
+                        <ActividadSede actividad={actividadDe.get(s.id)} />
                         {prox && <p className="text-xs">Próximo partido: {formatoFecha(prox)}</p>}
                         <button type="button" onClick={() => navigate(`/sedes/${s.id}`)} className="mt-1 text-sm font-semibold text-brand-600 hover:underline">
                           Ver sede
@@ -143,7 +164,7 @@ const SedesMapa: React.FC = () => {
                 className="mb-3 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
               />
               <p className="mb-3 text-xs text-muted" aria-live="polite">
-                {filtradas.length} sedes · {enMapa.length} en el mapa
+                {filtradas.length} {filtradas.length === 1 ? 'sede' : 'sedes'} · {enMapa.length} en el mapa
               </p>
               <ul className="space-y-2">
                 {filtradas.map(s => {
@@ -158,15 +179,28 @@ const SedesMapa: React.FC = () => {
                         {s.direccion && s.direccion !== 'Buenos Aires' && (
                           <span className="block text-sm text-slate-600">{s.direccion}</span>
                         )}
-                        <span className="mt-1 block text-xs text-slate-500">
-                          {prox ? <span className="font-semibold text-brand-700">Próximo: {formatoFecha(prox)}</span> : 'Sin partidos programados'}
-                          {!conUbicacion(s) && ' · ubicación sin cargar'}
-                        </span>
+                        <ActividadSede actividad={actividadDe.get(s.id)} />
+                        {(prox || !conUbicacion(s)) && (
+                          <span className="mt-1 block text-xs text-slate-500">
+                            {prox && <span className="font-semibold text-brand-700">Próximo partido: {formatoFecha(prox)}</span>}
+                            {prox && !conUbicacion(s) && ' · '}
+                            {!conUbicacion(s) && 'Ubicación sin cargar'}
+                          </span>
+                        )}
                       </Link>
                     </li>
                   );
                 })}
               </ul>
+              {(ocultas > 0 || todas) && !busqueda.trim() && conActividad.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setTodas(!todas)}
+                  className="mt-3 min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  {todas ? 'Ver sólo las que tienen actividad' : `Ver otras ${ocultas} sedes donde se jugó`}
+                </button>
+              )}
             </section>
           </div>
         )}

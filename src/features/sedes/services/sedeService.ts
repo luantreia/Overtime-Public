@@ -26,12 +26,34 @@ export interface Sede {
   }[];
 }
 
+/** Algo fijo de todas las semanas al que se puede ir. */
+export interface ActividadAbierta {
+  _id: string;
+  nombre: string;
+  tipo: string;
+  diaSemana: string;
+  horaInicio: string;
+  horaFin: string;
+  abiertoA: 'cualquiera' | 'inscriptos';
+}
+
+export interface ActividadDeSede {
+  sede: string;
+  abiertas: ActividadAbierta[];
+  /** Hay algo fijo que no es abierto (entrena un equipo). No se sabe cuál ni cuándo. */
+  cerrada: boolean;
+}
+
 export class SedeService {
   private static readonly API_ENDPOINT = '/sedes';
 
   static async getAll(): Promise<Sede[]> {
     const data = await fetchWithAuth<any[]>(this.API_ENDPOINT);
     return data.map(item => ({ ...item, id: item._id || item.id }));
+  }
+
+  static getActividad(): Promise<ActividadDeSede[]> {
+    return fetchWithAuth<ActividadDeSede[]>(`${this.API_ENDPOINT}/actividad`);
   }
 
   static async getById(id: string): Promise<Sede> {
