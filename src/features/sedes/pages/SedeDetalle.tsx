@@ -41,9 +41,14 @@ type ActividadRecurrente = {
   horaInicio: string;
   horaFin: string;
   visibilidadPublica?: boolean;
+  /** `YYYY-MM-DD`. Sólo en los entrenamientos abiertos de un equipo. */
+  desde?: string | null;
+  hasta?: string | null;
+  /** Días en que no va el horario de siempre. */
+  excepciones?: string[];
 };
 
-const ETIQUETA_TIPO: Record<string, string> = { lod: 'Ranked', recreativo: 'Recreativo', jornada: 'Jornada', evento: 'Evento', taller: 'Taller' };
+const ETIQUETA_TIPO: Record<string, string> = { lod: 'Ranked', recreativo: 'Recreativo', jornada: 'Jornada', evento: 'Evento', taller: 'Taller', entrenamiento: 'Entrenamiento' };
 
 const fechaHoraValue = (p: Partido): number => {
   const iso = p.fecha && p.hora ? `${p.fecha}T${p.hora}` : p.fecha;
@@ -313,6 +318,8 @@ const SedeDetalle: React.FC = () => {
       const clave = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'][fecha.getDay()];
       for (const r of recurrentes) {
         if (claveDia(r.diaSemana) !== clave || reales.has(`${r._id}|${fecha.toDateString()}`)) continue;
+        const dia = `${fecha.getFullYear()}-${String(fecha.getMonth() + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        if ((r.desde && dia < r.desde) || (r.hasta && dia > r.hasta) || r.excepciones?.includes(dia)) continue;
         const [h, m] = r.horaInicio.split(':').map(Number);
         fecha.setHours(h || 0, m || 0, 0, 0);
         virtuales.push({
