@@ -5,6 +5,7 @@ import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 import { usePageTitle } from '../../../shared/hooks/usePageTitle';
+import { pinDeSede } from '../../../shared/components/SedeMap/pinSede';
 import { SedeService, type Sede } from '../services/sedeService';
 import { PartidoService, type Partido } from '../../partidos/services/partidoService';
 
@@ -80,6 +81,8 @@ const SedesMapa: React.FC = () => {
       });
   }, [sedes, busqueda, proximoPorSede]);
 
+  // Un ícono por sede, estable entre renders: si no, los escudos parpadean al buscar.
+  const pines = useMemo(() => new Map(sedes.map(s => [s.id, pinDeSede(s)])), [sedes]);
   const enMapa = filtradas.filter(conUbicacion);
 
   return (
@@ -113,8 +116,9 @@ const SedesMapa: React.FC = () => {
                 />
                 {enMapa.map(s => {
                   const prox = proximoPorSede.get(s.id);
+                  const icon = pines.get(s.id);
                   return (
-                    <Marker key={s.id} position={[s.coordenadas.lat, s.coordenadas.lng]} keyboard={false}>
+                    <Marker key={s.id} {...(icon && { icon })} position={[s.coordenadas.lat, s.coordenadas.lng]} keyboard={false}>
                       <Popup>
                         <p className="font-semibold">{s.nombre}</p>
                         {prox && <p className="text-xs">Próximo partido: {formatoFecha(prox)}</p>}

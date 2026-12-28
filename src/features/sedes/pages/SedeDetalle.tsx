@@ -437,7 +437,7 @@ const SedeDetalle: React.FC = () => {
         </div>
         {hayMapa && (
           <div className="min-h-[8rem] flex-1 overflow-hidden rounded-lg">
-            <SedeMap lat={sede.coordenadas!.lat} lng={sede.coordenadas!.lng} nombre={sede.nombre} />
+            <SedeMap lat={sede.coordenadas!.lat} lng={sede.coordenadas!.lng} nombre={sede.nombre} sede={sede} />
           </div>
         )}
       </div>

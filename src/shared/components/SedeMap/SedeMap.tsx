@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
+import { pinDeSede, type SedeConDuenio } from './pinSede';
 
 // Fix for default marker icon in leaflet
 // @ts-ignore
@@ -17,6 +18,8 @@ interface SedeMapProps {
   lng: number;
   nombre?: string;
   className?: string;
+  /** Si está, el pin lleva el escudo de su dueño. */
+  sede?: SedeConDuenio;
 }
 
 /**
@@ -24,7 +27,8 @@ interface SedeMapProps {
  * en el orden de Tab: Leaflet hacía foco en el contenedor y en el marcador sin que eso sirviera de
  * nada. Lo útil para todos, y lo único accesible por teclado, es el link "Cómo llegar".
  */
-const SedeMap: React.FC<SedeMapProps> = ({ lat, lng, nombre, className }) => {
+const SedeMap: React.FC<SedeMapProps> = ({ lat, lng, nombre, className, sede }) => {
+  const icon = useMemo(() => (sede ? pinDeSede(sede) : undefined), [sede]);
   const comoLlegar = `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
   return (
     <div className={className}>
@@ -43,7 +47,7 @@ const SedeMap: React.FC<SedeMapProps> = ({ lat, lng, nombre, className }) => {
         touchZoom={false}
       >
         <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-        <Marker position={[lat, lng]} keyboard={false}>
+        <Marker {...(icon && { icon })} position={[lat, lng]} keyboard={false}>
           {nombre && <Popup>{nombre}</Popup>}
         </Marker>
       </MapContainer>
