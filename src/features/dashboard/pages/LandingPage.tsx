@@ -44,11 +44,12 @@ const useCaben = (alto: number, gap = 4) => {
 };
 
 // ── Tarjeta de pilar ────────────────────────────────────────────────────────
-const Flecha = ({ label }: { label: string }) => (
+// Decorativa: el clic lo recibe el enlace del título, que cubre la tarjeta. Sin `pointer-events-none`
+// el `translate` del hover la pone por encima del enlace y el clic se pierde.
+const Flecha = () => (
   <span
-    className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-white text-slate-900 shadow-md transition group-hover:translate-x-0.5 group-hover:bg-slate-100"
+    className="flex h-10 w-10 flex-shrink-0 items-center justify-center pointer-events-none rounded-full bg-white text-slate-900 shadow-md transition group-hover:translate-x-0.5 group-hover:bg-slate-100"
     aria-hidden="true"
-    title={label}
   >
     <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={2.5} className="h-5 w-5">
       <path d="M4 10h11M11 5l5 5-5 5" strokeLinecap="round" strokeLinejoin="round" />
@@ -74,13 +75,14 @@ const Pilar = ({
     {/* Celular: centrado vertical y nada más que título + bajada + flecha. */}
     <div className="my-auto flex items-center gap-3 md:my-0 md:items-start">
       <div className="min-w-0 flex-1">
-        {/* "Stretched link": el título cubre toda la tarjeta; los enlaces internos van con z-10. */}
-        <h2 className="text-2xl font-black leading-tight tracking-tight drop-shadow">
+        {/* "Stretched link": el título cubre toda la tarjeta; los enlaces internos van con z-10.
+            La sombra va con text-shadow: `drop-shadow` es un filtro y encerraría el enlace en el título. */}
+        <h2 className="text-2xl font-black leading-tight tracking-tight [text-shadow:0_1px_2px_rgb(0_0_0/0.35)]">
           <Link to={to} className="after:absolute after:inset-0 after:content-[''] focus:outline-none">{titulo}</Link>
         </h2>
-        <p className="mt-1 text-sm leading-snug text-white/90 drop-shadow">{bajada}</p>
+        <p className="mt-1 text-sm leading-snug text-white/90 [text-shadow:0_1px_2px_rgb(0_0_0/0.35)]">{bajada}</p>
       </div>
-      <Flecha label={`Ir a ${titulo}`} />
+      <Flecha />
     </div>
 
     {children && <div className="mt-4 hidden min-h-0 flex-1 flex-col md:flex">{children}</div>}
