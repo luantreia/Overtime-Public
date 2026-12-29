@@ -1,0 +1,80 @@
+import React from 'react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { axe } from 'jest-axe';
+import ChatTv from './ChatTv';
+import * as servicio from '../chatTvService';
+
+const mockEscuchas: Record<string, (d: unknown) => void> = {};
+let mockUsuario: { id: string } | null = { id: 'yo' };
+
+jest.mock('../../../shared/utils/socket', () => ({
+  socket: {
+    connected: false,
+    on: (e: string, f: (d: unknown) => void) => { mockEscuchas[e] = f; },
+    off: () => undefined, emit: () => undefined, connect: () => undefined, disconnect: () => undefined,
+  },
+}));
+jest.mock('../../../app/providers/AuthContext', () => ({ useAuth: () => ({ user: mockUsuario }) }));
+jest.mock('../../../shared/components/Toast/ToastProvider', () => ({
+  useToast: () => ({ addToast: () => undefined }),
+  useConfirm: () => () => Promise.resolve(true),
+}));
+jest.mock('../chatTvService', () => ({
+  LARGO_MAXIMO_CHAT: 300,
+  leerChat: jest.fn(), escribirEnChat: jest.fn(), reportarMensaje: jest.fn(), borrarMensaje: jest.fn(), reenviarVerificacion: jest.fn(),
+}));
+
+const s = servicio as jest.Mocked<typeof servicio>;
+const m = (id: string, texto: string, extra = {}): servicio.MensajeChatTv => ({
+  _id: id, sala: 'tv', nombre: 'Ana', texto, estado: 'visible', createdAt: `2026-12-29T10:00:0${id}.000Z`, mio: false, yaReporte: false, ...extra,
+});
+const montar = async () => {
+  const view = render(<MemoryRouter><ChatTv sala="tv" titulo="Chat de la TV" /></MemoryRouter>);
+  fireEvent.click(screen.getByRole('button', { name: 'Abrir chat' }));
+  await screen.findByText('hola');
+  return view;
+};
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockUsuario = { id: 'yo' };
+  s.leerChat.mockResolvedValue([m('1', 'hola')]);
+});
+
+test('recibe, marca y borra mensajes en tiempo real, sin duplicar', async () => {
+  const { container } = await montar();
+  act(() => mockEscuchas['chat:mensaje']({ sala: 'tv', mensaje: m('2', 'nuevo') }));
+  act(() => mockEscuchas['chat:mensaje']({ sala: 'tv', mensaje: m('2', 'nuevo') }));
+  act(() => mockEscuchas['chat:mensaje']({ sala: 'vivo:x', mensaje: m('3', 'de otra sala') }));
+  expect(screen.getAllByText('nuevo')).toHaveLength(1);
+  expect(screen.queryByText('de otra sala')).toBeNull();
+  act(() => mockEscuchas['chat:reportado']({ sala: 'tv', _id: '2' }));
+  expect(screen.getByText('Reportado por la comunidad')).toBeTruthy();
+  expect((await axe(container)).violations).toEqual([]);
+  act(() => mockEscuchas['chat:borrado']({ sala: 'tv', _id: '2' }));
+  expect(screen.queryByText('nuevo')).toBeNull();
+});
+
+test('reportar por tercera vez saca el mensaje', async () => {
+  s.reportarMensaje.mockResolvedValue({ estado: 'borrado' });
+  await montar();
+  fireEvent.click(screen.getByRole('button', { name: 'Reportar mensaje de Ana' }));
+  await waitFor(() => expect(screen.queryByText('hola')).toBeNull());
+});
+
+test('sin email confirmado conserva el texto y ofrece reenviar el mail', async () => {
+  s.escribirEnChat.mockRejectedValue(Object.assign(new Error('x'), { details: { codigo: 'email_sin_verificar' } }));
+  await montar();
+  fireEvent.change(screen.getByLabelText('Escribir en el chat'), { target: { value: 'buenas' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Enviar' }));
+  expect(await screen.findByText('Reenviar el mail')).toBeTruthy();
+  expect(screen.getByDisplayValue('buenas')).toBeTruthy();
+});
+
+test('sin cuenta se lee pero no se escribe ni se reporta', async () => {
+  mockUsuario = null;
+  await montar();
+  expect(screen.getByText('Iniciá sesión para escribir')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /Reportar/ })).toBeNull();
+});

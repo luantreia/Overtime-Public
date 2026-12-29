@@ -1,5 +1,6 @@
 import React from 'react';
 import type { VivoTv } from '../programacion';
+import ChatTv from './ChatTv';
 
 type Props = {
   vivos: VivoTv[];
@@ -79,6 +80,8 @@ const EnVivo: React.FC<Props> = ({ vivos, senal, onSenal, onVerGrabado }) => {
       </div>
 
       <aside className="min-w-0 space-y-3">
+        {/* Una sala por transmisión: quien la mira desde otro canal cae en la misma charla. */}
+        <ChatTv sala={`vivo:${actual.videoId}`} titulo="Chat del vivo" className="h-96" />
         {vivos.length > 1 && (
           <section aria-labelledby="tv-senales" className="rounded-xl border border-slate-200 bg-white">
             <h2 id="tv-senales" className="border-b border-slate-100 px-4 py-2 text-sm font-semibold text-slate-900">

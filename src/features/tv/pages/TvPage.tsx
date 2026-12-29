@@ -15,6 +15,7 @@ import { fetchWithAuth } from '../../../utils/apiClient';
 import { cargarYoutubeIframeApi, type YTPlayer } from '../../../shared/utils/youtubeIframeApi';
 import { grilla, nombreCompetencia, videosDelCanal, type CanalTv, type Emision, type VideoTv, type VivoTv } from '../programacion';
 import EnVivo from '../components/EnVivo';
+import ChatTv from '../components/ChatTv';
 import { codigoSoporteDe } from '../../../shared/utils/codigoSoporte';
 
 /**
@@ -1204,7 +1205,7 @@ const TvPage: React.FC = () => {
         </div>
       )}
 
-      <div className="grid min-w-0 gap-3 sm:gap-4">
+      <div className={`grid min-w-0 gap-3 sm:gap-4 ${encendida ? 'lg:grid-cols-[minmax(0,1fr)_20rem]' : ''}`}>
         <div
           ref={pantalla}
           // Sólo se oculta la pantalla (no el contenedor): la guía, que es un modal, vive al lado.
@@ -1520,6 +1521,14 @@ const TvPage: React.FC = () => {
             </div>
           )}
         </div>
+
+        {/* Con el mini reproductor no hay pantalla al lado de la cual charlar. En escritorio el
+            chat no suma alto (absolute): toma el de la pantalla y scrollea adentro. */}
+        {encendida && (
+          <div className="relative min-w-0">
+            <ChatTv sala="tv" titulo="Chat de la TV" className="h-96 lg:absolute lg:inset-0 lg:h-auto" />
+          </div>
+        )}
 
         {guiaAbierta && (
         <div className="fixed inset-0 z-[60]">
