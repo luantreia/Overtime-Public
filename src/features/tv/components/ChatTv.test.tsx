@@ -6,7 +6,7 @@ import ChatTv from './ChatTv';
 import * as servicio from '../chatTvService';
 
 const mockEscuchas: Record<string, (d: unknown) => void> = {};
-let mockUsuario: { id: string } | null = { id: 'yo' };
+let mockUsuario: { id: string; rol?: string } | null = { id: 'yo' };
 
 jest.mock('../../../shared/utils/socket', () => ({
   socket: {
@@ -63,13 +63,24 @@ test('reportar por tercera vez saca el mensaje', async () => {
   await waitFor(() => expect(screen.queryByText('hola')).toBeNull());
 });
 
-test('sin email confirmado conserva el texto y ofrece reenviar el mail', async () => {
-  s.escribirEnChat.mockRejectedValue(Object.assign(new Error('x'), { details: { codigo: 'email_sin_verificar' } }));
+test('reportar sin email confirmado ofrece reenviar el mail y deja el mensaje', async () => {
+  s.reportarMensaje.mockRejectedValue(Object.assign(new Error('x'), { details: { codigo: 'email_sin_verificar' } }));
   await montar();
-  fireEvent.change(screen.getByLabelText('Escribir en el chat'), { target: { value: 'buenas' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Enviar' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Reportar mensaje de Ana' }));
   expect(await screen.findByText('Reenviar el mail')).toBeTruthy();
-  expect(screen.getByDisplayValue('buenas')).toBeTruthy();
+  expect(screen.getByText('hola')).toBeTruthy();
+});
+
+test('el Super Admin borra mensajes ajenos; el resto no ve ese botón', async () => {
+  const { unmount } = await montar();
+  expect(screen.queryByRole('button', { name: 'Borrar mensaje de Ana' })).toBeNull();
+  unmount();
+  mockUsuario = { id: 'jefe', rol: 'admin' };
+  s.borrarMensaje.mockResolvedValue(undefined);
+  await montar();
+  fireEvent.click(screen.getByRole('button', { name: 'Borrar mensaje de Ana' }));
+  await waitFor(() => expect(screen.queryByText('hola')).toBeNull());
+  expect(s.borrarMensaje).toHaveBeenCalledWith('1');
 });
 
 test('sin cuenta se lee pero no se escribe ni se reporta', async () => {

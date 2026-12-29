@@ -29,8 +29,9 @@ type Props = {
 };
 
 /**
- * Chat público de Overtime TV. Leer es libre; escribir y reportar pide cuenta con email
- * confirmado. Modera la comunidad: 1 reporte deja el mensaje con aviso y 3 lo borran.
+ * Chat público de Overtime TV. Leer es libre, escribir pide cuenta y reportar, además, el email
+ * confirmado. Modera la comunidad: 1 reporte deja el mensaje con aviso y 3 lo borran. El Super
+ * Admin puede borrar cualquiera.
  * En el celular arranca plegado para no tapar el catálogo; en escritorio está siempre abierto.
  */
 const ChatTv: React.FC<Props> = ({ sala, titulo, className = '' }) => {
@@ -83,7 +84,6 @@ const ChatTv: React.FC<Props> = ({ sala, titulo, className = '' }) => {
     setError(null);
     try {
       const m = await escribirEnChat(sala, texto);
-      setFaltaVerificar(false);
       alFinal.current = true;
       if (m.sala === sala) poner(m);
       setTexto('');
@@ -105,6 +105,7 @@ const ChatTv: React.FC<Props> = ({ sala, titulo, className = '' }) => {
     setError(null);
     try {
       const r = await reportarMensaje(m._id);
+      setFaltaVerificar(false);
       if (r.estado === 'borrado') sacar(m._id);
       else cambiar(m._id, { estado: 'reportado', yaReporte: true });
       addToast({ type: 'success', title: 'Gracias por avisar', message: r.estado === 'borrado' ? 'El mensaje se borró.' : 'El mensaje quedó con aviso.' });
@@ -115,7 +116,7 @@ const ChatTv: React.FC<Props> = ({ sala, titulo, className = '' }) => {
   };
 
   const borrar = async (m: MensajeChatTv) => {
-    const ok = await confirmar({ title: 'Borrar mensaje', message: '¿Borrar tu mensaje para todos?', confirmLabel: 'Borrar', cancelLabel: 'Cancelar', danger: true });
+    const ok = await confirmar({ title: 'Borrar mensaje', message: m.mio ? '¿Borrar tu mensaje para todos?' : `¿Borrar el mensaje de ${m.nombre} para todos?`, confirmLabel: 'Borrar', cancelLabel: 'Cancelar', danger: true });
     if (!ok) return;
     try {
       await borrarMensaje(m._id);
@@ -178,12 +179,12 @@ const ChatTv: React.FC<Props> = ({ sala, titulo, className = '' }) => {
                         </p>
                       )}
                     </div>
-                    {m.mio ? (
-                      <button type="button" onClick={() => void borrar(m)} aria-label="Borrar mi mensaje" title="Borrar" className="shrink-0 rounded p-2 text-slate-400 hover:bg-white/10 hover:text-white">
+                    {(m.mio || user?.rol === 'admin') && (
+                      <button type="button" onClick={() => void borrar(m)} aria-label={m.mio ? 'Borrar mi mensaje' : `Borrar mensaje de ${m.nombre}`} title="Borrar" className="shrink-0 rounded p-2 text-slate-400 hover:bg-white/10 hover:text-white">
                         <TrashIcon className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
-                    ) : (
-                      user && (
+                    )}
+                    {user && !m.mio && (
                         <button
                           type="button"
                           onClick={() => void reportar(m)}
@@ -194,7 +195,6 @@ const ChatTv: React.FC<Props> = ({ sala, titulo, className = '' }) => {
                         >
                           <FlagIcon className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
-                      )
                     )}
                   </li>
                 ))}
@@ -211,7 +211,7 @@ const ChatTv: React.FC<Props> = ({ sala, titulo, className = '' }) => {
             {error && <p role="alert" className="px-2 pb-2 text-xs text-red-300">{error}</p>}
             {faltaVerificar && (
               <p role="alert" className="px-2 pb-2 text-xs text-amber-200">
-                Para participar tenés que confirmar tu email.{' '}
+                Para reportar tenés que confirmar tu email.{' '}
                 <button type="button" onClick={() => void reenviar()} className="font-semibold underline">Reenviar el mail</button>
               </p>
             )}
