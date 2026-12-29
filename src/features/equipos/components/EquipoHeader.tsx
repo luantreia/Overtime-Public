@@ -1,5 +1,7 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Overlay } from 'overtime-kit';
+import { BackButton } from '../../../shared/components';
 import { useAuth } from '../../../app/providers/AuthContext';
 import { useToast } from '../../../shared/components/Toast/ToastProvider';
 import { crearSolicitudEdicion } from '../../solicitudes/services/solicitudesEdicionService';
@@ -11,6 +13,10 @@ interface EquipoHeaderProps {
 }
 
 const MAX_ADMINS = 3;
+
+const conProtocolo = (url: string) => (/^https?:\/\//i.test(url) ? url : `https://${url}`);
+
+const ENLACE = 'inline-flex h-11 shrink-0 items-center rounded-lg px-3 text-xs font-semibold text-brand-700 hover:bg-brand-50';
 
 const SOCIAL_ICONS: Record<keyof RedesSociales, { label: string; path: React.ReactNode }> = {
   instagram: {
@@ -51,6 +57,13 @@ export const EquipoHeader: React.FC<EquipoHeaderProps> = ({ equipo }) => {
   const { addToast } = useToast();
   const [actionLoading, setActionLoading] = useState(false);
   const [solicitudEnviada, setSolicitudEnviada] = useState(false);
+  const [verInfo, setVerInfo] = useState(false);
+  const botonInfo = useRef<HTMLButtonElement>(null);
+  const cerrarInfo = () => {
+    setVerInfo(false);
+    // Overlay no devuelve el foco al cerrarse.
+    setTimeout(() => botonInfo.current?.focus(), 0);
+  };
 
   const escudo = equipo.escudo || equipo.imagen;
   const equipoId = equipo._id || equipo.id;
@@ -83,166 +96,113 @@ export const EquipoHeader: React.FC<EquipoHeaderProps> = ({ equipo }) => {
     }
   };
 
+  const redes = (Object.keys(SOCIAL_ICONS) as (keyof RedesSociales)[]).flatMap((clave) => {
+    const url = equipo.redesSociales?.[clave];
+    return url ? [{ clave, url: conProtocolo(url), ...SOCIAL_ICONS[clave] }] : [];
+  });
+  const puedePedirAdmin = !esAdmin && (equipo.administradores?.length ?? 0) < MAX_ADMINS;
+  const tieneInfo = puedePedirAdmin || !!equipo.descripcion;
+  const datos = [
+    equipo.ciudad,
+    equipo.pais,
+    (equipo.miembros ?? 0) > 0 ? `${equipo.miembros} en el plantel` : null,
+  ].filter(Boolean).join(' · ');
+
   return (
-    <>
-      <div className="h-16 sm:h-28 bg-gradient-to-r from-slate-800 to-slate-900" />
-
-      <div className="px-4 sm:px-8 pb-6 sm:pb-8">
-        <div className="flex items-end gap-4 -mt-8 sm:-mt-14 mb-4">
-          <div className="p-2 bg-white rounded-3xl shadow-md border border-slate-100 w-fit flex-shrink-0">
-            <div className="h-[72px] w-[72px] sm:h-32 sm:w-32 rounded-2xl bg-slate-50 flex items-center justify-center text-2xl sm:text-4xl font-bold text-muted overflow-hidden border border-slate-100">
-              {escudo ? (
-                <img src={escudo} alt={equipo.nombre} className="h-full w-full object-cover" />
-              ) : (
-                equipo.nombre.charAt(0)
-              )}
-            </div>
-          </div>
-        </div>
-
-        <div className="pb-4 sm:pb-5">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl sm:text-4xl font-extrabold text-slate-900 break-words">{equipo.nombre}</h1>
-            {equipoId && (
-              <button
-                type="button"
-                onClick={() => {
-                  const ahora = alternar({ id: equipoId, nombre: equipo.nombre, escudo: escudo || undefined });
-                  addToast({
-                    type: 'success',
-                    message: ahora ? `Seguís a ${equipo.nombre}: sus partidos aparecen en el inicio.` : `Dejaste de seguir a ${equipo.nombre}.`,
-                  });
-                }}
-                aria-pressed={siguiendo}
-                className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold transition ${
-                  siguiendo
-                    ? 'border-brand-600 bg-brand-600 text-white hover:bg-brand-700'
-                    : 'border-slate-300 bg-white text-slate-800 hover:border-brand-600 hover:text-brand-700'
-                }`}
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5" viewBox="0 0 24 24" fill={siguiendo ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={2} aria-hidden="true">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M11.48 3.5a.56.56 0 011.04 0l2.13 5.11 5.52.44c.5.04.7.66.32.99l-4.2 3.6 1.28 5.38a.56.56 0 01-.84.61L12 16.77l-4.73 2.86a.56.56 0 01-.84-.61l1.28-5.38-4.2-3.6a.56.56 0 01.32-.99l5.52-.44 2.13-5.11z" />
-                </svg>
-                {siguiendo ? 'Siguiendo' : 'Seguir'}
-              </button>
-            )}
-            {!equipo.fechaDisolucion && (
-              <span className="inline-flex items-center gap-1 bg-green-100 text-green-800 text-[11px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3" viewBox="0 0 20 20" fill="currentColor">
-                  <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
-                </svg>
-                Activo
-              </span>
-            )}
-          </div>
-          <div className="flex flex-wrap items-center gap-2 mt-2">
-            {equipo.ciudad && (
-              <span className="text-sm sm:text-lg text-slate-500 flex items-center gap-1">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-4 h-4 sm:w-5 sm:h-5 text-muted flex-shrink-0">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z" />
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z" />
-                </svg>
-                {equipo.ciudad}
-              </span>
-            )}
-            {equipo.pais && (
-              <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-800">
-                {equipo.pais}
-              </span>
-            )}
-          </div>
-
-          {(equipo.miembros ?? 0) > 0 && (
-            <div className="flex flex-wrap items-center gap-4 mt-3 text-xs sm:text-sm text-slate-500">
-              <span className="flex items-center gap-1.5">
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-muted" viewBox="0 0 20 20" fill="currentColor">
-                  <path d="M9 6a3 3 0 11-6 0 3 3 0 016 0zM17 6a3 3 0 11-6 0 3 3 0 016 0zM12.93 17c.046-.327.07-.66.07-1a6.97 6.97 0 00-1.5-4.33A5 5 0 0119 16v1h-6.07zM6 11a5 5 0 015 5v1H1v-1a5 5 0 015-5z" />
-                </svg>
-                <span><strong className="text-slate-700">{equipo.miembros}</strong> en el plantel</span>
-              </span>
-            </div>
-          )}
-        </div>
-
-        {(equipo.sitioWeb || (equipo.redesSociales && Object.values(equipo.redesSociales).some(Boolean))) && (
-          <div className="py-4 border-t border-slate-100">
-            <p className="mb-3 text-sm text-slate-500">
-              <span className="font-semibold text-slate-700">¿Querés sumarte a este equipo?</span> Contactalo por acá:
-            </p>
-            <div className="flex flex-wrap items-center gap-3">
-            {equipo.sitioWeb && (
-              <a
-                href={equipo.sitioWeb.startsWith('http') ? equipo.sitioWeb : `https://${equipo.sitioWeb}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-sm text-brand-600 hover:underline mr-1"
-              >
-                Sitio web
-              </a>
-            )}
-            {(Object.keys(SOCIAL_ICONS) as (keyof RedesSociales)[]).map((key) => {
-              const url = equipo.redesSociales?.[key];
-              if (!url) return null;
-              const { label, path } = SOCIAL_ICONS[key];
-              return (
-                <a
-                  key={key}
-                  href={url.startsWith('http') ? url : `https://${url}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={label}
-                  title={label}
-                  className="flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-brand-50 hover:text-brand-600 transition-colors"
-                >
-                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4">
-                    {path}
-                  </svg>
-                </a>
-              );
-            })}
-            </div>
-          </div>
-        )}
-
-        {!esAdmin && (equipo.administradores?.length ?? 0) < MAX_ADMINS && (
-          <details className="pt-4 border-t border-slate-100 group">
-            <summary className="text-xs text-muted hover:text-slate-600 cursor-pointer list-none flex items-center gap-1.5">
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-              ¿Sos responsable de este equipo?
-            </summary>
-            <div className="mt-3 max-w-sm">
-              {solicitudEnviada ? (
-                <div className="flex items-center gap-2 px-3 py-1.5 bg-green-50 border border-green-100 rounded-lg w-fit">
-                  <span className="flex h-1.5 w-1.5 rounded-full bg-green-500"></span>
-                  <span className="text-xs font-semibold text-green-700">Solicitud enviada</span>
-                </div>
-              ) : (
-                <div className="p-4 bg-white border border-slate-200 rounded-xl text-sm text-slate-600 space-y-3">
-                  <p>Si sos responsable de este equipo, podés solicitar administración para mantener el perfil actualizado.</p>
-                  {user ? (
-                    <button
-                      onClick={handleRequestAdmin}
-                      disabled={actionLoading}
-                      className="w-full py-2 bg-brand-600 text-white rounded-lg font-semibold text-xs hover:bg-brand-700 transition-all disabled:opacity-50"
-                    >
-                      {actionLoading ? 'Enviando...' : 'Solicitar administración'}
-                    </button>
-                  ) : (
-                    <button
-                      onClick={() => navigate(`/register?redirect=/equipos/${equipoId}`)}
-                      className="w-full py-2 bg-brand-600 text-white rounded-lg font-semibold text-xs hover:bg-brand-700 transition-all"
-                    >
-                      Registrate para solicitarlo
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
-          </details>
+    <header className="flex shrink-0 flex-wrap items-center gap-x-2 rounded-xl border border-slate-200 bg-white p-2.5 shadow-sm sm:gap-x-3 sm:p-3">
+      <BackButton fallback="/equipos" label="" aria-label="Volver" className="h-11 w-8 shrink-0 justify-center text-lg" />
+      <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-100 bg-slate-50 text-xl font-bold text-muted sm:h-16 sm:w-16 sm:text-2xl">
+        {escudo ? <img src={escudo} alt="" className="h-full w-full object-contain" /> : equipo.nombre.charAt(0)}
+      </div>
+      <div className="min-w-0 flex-1">
+        <h1 className="line-clamp-2 break-words text-base font-extrabold leading-tight text-slate-900 sm:text-2xl">{equipo.nombre}</h1>
+        {(datos || equipo.fechaDisolucion) && (
+          <p className="truncate text-xs text-slate-500 sm:text-sm">
+            {equipo.fechaDisolucion && <strong className="font-semibold text-slate-700">Disuelto{datos && ' · '}</strong>}
+            {datos}
+          </p>
         )}
       </div>
-    </>
+
+      {(redes.length > 0 || equipo.sitioWeb || tieneInfo) && (
+        <div className="order-last flex w-full items-center gap-1 sm:order-none sm:w-auto">
+          {redes.map(({ clave, url, label, path }) => (
+            <a
+              key={clave}
+              href={url}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={label}
+              title={label}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-brand-50 hover:text-brand-600"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="h-5 w-5" aria-hidden="true">
+                {path}
+              </svg>
+            </a>
+          ))}
+          {equipo.sitioWeb && (
+            <a href={conProtocolo(equipo.sitioWeb)} target="_blank" rel="noopener noreferrer" className={ENLACE}>
+              Web
+            </a>
+          )}
+          {tieneInfo && (
+            <button ref={botonInfo} type="button" onClick={() => setVerInfo(true)} className={`${ENLACE} ml-auto sm:ml-0`}>
+              Info
+            </button>
+          )}
+        </div>
+      )}
+
+      {equipoId && (
+        <button
+          type="button"
+          onClick={() => {
+            const ahora = alternar({ id: equipoId, nombre: equipo.nombre, escudo: escudo || undefined });
+            addToast({
+              type: 'success',
+              message: ahora ? `Seguís a ${equipo.nombre}: sus partidos aparecen en el inicio.` : `Dejaste de seguir a ${equipo.nombre}.`,
+            });
+          }}
+          aria-pressed={siguiendo}
+          className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-bold transition ${
+            siguiendo
+              ? 'border-brand-600 bg-brand-600 text-white hover:bg-brand-700'
+              : 'border-slate-300 bg-white text-slate-800 hover:border-brand-600 hover:text-brand-700'
+          }`}
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5" viewBox="0 0 24 24" fill={siguiendo ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={2} aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M11.48 3.5a.56.56 0 011.04 0l2.13 5.11 5.52.44c.5.04.7.66.32.99l-4.2 3.6 1.28 5.38a.56.56 0 01-.84.61L12 16.77l-4.73 2.86a.56.56 0 01-.84-.61l1.28-5.38-4.2-3.6a.56.56 0 01.32-.99l5.52-.44 2.13-5.11z" />
+          </svg>
+          {siguiendo ? 'Siguiendo' : 'Seguir'}
+        </button>
+      )}
+
+      <Overlay isOpen={verInfo} onClose={cerrarInfo} presentacion="sheet" title={equipo.nombre}>
+        <div className="space-y-4 p-4 text-sm text-slate-600">
+          {equipo.descripcion && <p className="whitespace-pre-line">{equipo.descripcion}</p>}
+          {puedePedirAdmin && (
+            <section className="space-y-3">
+              <h3 className="font-semibold text-slate-900">¿Sos responsable de este equipo?</h3>
+              {solicitudEnviada ? (
+                <p className="font-semibold text-green-700">Solicitud enviada</p>
+              ) : (
+                <>
+                  <p>Podés solicitar administración para mantener el perfil actualizado.</p>
+                  <button
+                    type="button"
+                    onClick={user ? handleRequestAdmin : () => navigate(`/register?redirect=/equipos/${equipoId}`)}
+                    disabled={actionLoading}
+                    className="min-h-[44px] w-full rounded-lg bg-brand-600 text-sm font-semibold text-white transition-colors hover:bg-brand-700 disabled:opacity-50"
+                  >
+                    {!user ? 'Registrate para solicitarlo' : actionLoading ? 'Enviando...' : 'Solicitar administración'}
+                  </button>
+                </>
+              )}
+            </section>
+          )}
+        </div>
+      </Overlay>
+    </header>
   );
 };

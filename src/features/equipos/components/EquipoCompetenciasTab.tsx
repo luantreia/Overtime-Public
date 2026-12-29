@@ -5,6 +5,7 @@ import { CompetenciaService } from '../../competencias/services/competenciaServi
 import { EmptyState } from '../../../shared/components/EmptyState/EmptyState';
 import { EquipoHistoriaModal } from './EquipoHistoriaModal';
 import { EquipoCompetenciaModal } from '../../competencias/components/EquipoCompetenciaModal';
+import { ZonaLista } from './ZonaLista';
 import type { Equipo } from '../services/equipoService';
 
 interface EquipoCompetenciasTabProps {
@@ -59,32 +60,26 @@ export const EquipoCompetenciasTab: React.FC<EquipoCompetenciasTabProps> = ({ eq
   }, [equipo, competenciasMap]);
 
   return (
-    <div className="space-y-8">
-      <section>
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-            <span className="h-8 w-1 bg-brand-600 rounded-full"></span>
-            Competencias
-          </h2>
+    <div className="flex h-full flex-col gap-2.5">
           {(equipo.participaciontemporadas?.length || 0) > 0 && (
             <button
               type="button"
               onClick={() => setHistoriaAbierta(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:border-brand-200 hover:text-brand-600"
+              className="inline-flex h-11 shrink-0 items-center gap-1.5 self-end rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 transition-colors hover:border-brand-200 hover:text-brand-600"
             >
               🕒 Ver línea de tiempo
             </button>
           )}
-        </div>
+      <ZonaLista etiqueta="Competencias del equipo">
         {(equipo.participaciontemporadas?.length || 0) === 0 ? (
           <EmptyState message="Este equipo aún no participa en ninguna competencia registrada." />
         ) : (
-          <div className="space-y-3">
+          <div className="grid gap-2.5 lg:grid-cols-2">
             {competenciasAgrupadas.map(({ cid, comp, temporadas }) => {
               const organizacion = comp?.organizacion;
 
               return (
-                <div key={cid || 'sin-competencia'} className="p-4 bg-white border border-slate-200 rounded-xl hover:border-brand-200 transition-colors">
+                <div key={cid || 'sin-competencia'} className="p-3 bg-white border border-slate-200 rounded-xl hover:border-brand-200 transition-colors">
                   <div className="flex items-center justify-between gap-4">
                     <div className="min-w-0">
                       <div className="font-semibold text-slate-900 truncate">
@@ -124,7 +119,7 @@ export const EquipoCompetenciasTab: React.FC<EquipoCompetenciasTabProps> = ({ eq
                               .map((t: any) => ({ _id: t.temporada._id, nombre: t.temporada.nombre })),
                             temporadaId: p.temporada._id,
                           })}
-                          className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full bg-slate-100 text-slate-700 hover:bg-brand-50 hover:text-brand-700 transition-colors disabled:cursor-default disabled:hover:bg-slate-100 disabled:hover:text-slate-700"
+                          className="inline-flex min-h-[36px] items-center gap-1 text-xs px-3 py-1 rounded-full bg-slate-100 text-slate-700 hover:bg-brand-50 hover:text-brand-700 transition-colors disabled:cursor-default disabled:hover:bg-slate-100 disabled:hover:text-slate-700"
                         >
                           {p.temporada?.nombre}
                           {gano && <span title="Campeón de esta temporada">🏆</span>}
@@ -138,7 +133,7 @@ export const EquipoCompetenciasTab: React.FC<EquipoCompetenciasTabProps> = ({ eq
             })}
           </div>
         )}
-      </section>
+      </ZonaLista>
 
       {historiaAbierta && (
         <EquipoHistoriaModal
