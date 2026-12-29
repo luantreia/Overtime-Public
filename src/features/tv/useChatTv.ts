@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { socket } from '../../shared/utils/socket';
 import { leerChat, type MensajeChatTv } from './chatTvService';
 
@@ -18,8 +18,15 @@ export const useChatTv = (sala: string, activo: boolean, usuarioId: string | nul
   const [mensajes, setMensajes] = useState<MensajeChatTv[]>([]);
   const [estado, setEstado] = useState<'cargando' | 'listo' | 'error'>('cargando');
 
-  /** Suma o actualiza un mensaje. Lo que respondió la API pisa a lo que vino por socket. */
-  const poner = useCallback((m: MensajeChatTv) => setMensajes((ms) => ordenar([...ms.filter((x) => x._id !== m._id), m])), []);
+  const salaActual = useRef(sala);
+  salaActual.current = sala;
+  /**
+   * Suma o actualiza un mensaje. Lo que respondió la API pisa a lo que vino por socket. Si se
+   * cambió de canal mientras se enviaba, no va: es de la otra sala.
+   */
+  const poner = useCallback((m: MensajeChatTv) => {
+    if (m.sala === salaActual.current) setMensajes((ms) => ordenar([...ms.filter((x) => x._id !== m._id), m]));
+  }, []);
   const cambiar = useCallback(
     (id: string, cambios: Partial<MensajeChatTv>) => setMensajes((ms) => ms.map((m) => (m._id === id ? { ...m, ...cambios } : m))),
     [],

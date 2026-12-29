@@ -83,6 +83,15 @@ test('el Super Admin borra mensajes ajenos; el resto no ve ese botón', async ()
   expect(s.borrarMensaje).toHaveBeenCalledWith('1');
 });
 
+test('al cambiar de canal muestra sólo los mensajes de ese canal', async () => {
+  const { rerender } = await montar();
+  s.leerChat.mockResolvedValue([m('2', 'charla de foam', { sala: 'canal:x' })]);
+  rerender(<MemoryRouter><ChatTv sala="canal:x" titulo="Chat de Foam" /></MemoryRouter>);
+  expect(await screen.findByText('charla de foam')).toBeTruthy();
+  expect(screen.queryByText('hola')).toBeNull();
+  expect(s.leerChat).toHaveBeenLastCalledWith('canal:x');
+});
+
 test('sin cuenta se lee pero no se escribe ni se reporta', async () => {
   mockUsuario = null;
   await montar();

@@ -21,7 +21,7 @@ const hora = (f: string) => new Date(f).toLocaleTimeString('es-AR', { hour: '2-d
 const esEscritorio = () => typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 1024px)').matches;
 
 type Props = {
-  /** `tv` o `vivo:<videoId>`. */
+  /** `canal:<_id>`, `tv` o `vivo:<videoId>`. */
   sala: string;
   titulo: string;
   /** Alto del chat abierto. */
@@ -85,7 +85,7 @@ const ChatTv: React.FC<Props> = ({ sala, titulo, className = '' }) => {
     try {
       const m = await escribirEnChat(sala, texto);
       alFinal.current = true;
-      if (m.sala === sala) poner(m);
+      poner(m);
       setTexto('');
     } catch (err) {
       alFallar(err);

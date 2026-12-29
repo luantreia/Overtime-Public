@@ -523,6 +523,8 @@ const TvPage: React.FC = () => {
   }, [items, canalesAdmin, vivosAlAire]);
 
   const { actual, emisiones } = useMemo(() => grilla(items, canal, ahora, 4, 10, canalesAdmin), [items, canal, ahora, canalesAdmin]);
+  // Un chat por canal. "Todo" (y los canales armados por competencia, sin _id) usan el general.
+  const canalDelChat = canalesAdmin.find((c) => c.slug === canal && !c.soloVivo);
   const vod = ver ? items.find((v) => v._id === ver) ?? null : null;
   const modo: 'vivo' | 'vod' = vod ? 'vod' : 'vivo';
   const enPantalla: VideoTv | null = vod ?? actual?.video ?? null;
@@ -1526,7 +1528,11 @@ const TvPage: React.FC = () => {
             chat no suma alto (absolute): toma el de la pantalla y scrollea adentro. */}
         {encendida && (
           <div className="relative min-w-0">
-            <ChatTv sala="tv" titulo="Chat de la TV" className="h-96 lg:absolute lg:inset-0 lg:h-auto" />
+            <ChatTv
+              sala={canalDelChat ? `canal:${canalDelChat._id}` : 'tv'}
+              titulo={canalDelChat ? `Chat de ${canalDelChat.nombre}` : 'Chat general'}
+              className="h-96 lg:absolute lg:inset-0 lg:h-auto"
+            />
           </div>
         )}
 

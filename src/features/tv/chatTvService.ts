@@ -4,7 +4,7 @@ export const LARGO_MAXIMO_CHAT = 300;
 
 export interface MensajeChatTv {
   _id: string;
-  /** `tv` (chat general) o `vivo:<videoId>`. */
+  /** `canal:<_id>`, `tv` (chat general, la vista "Todo") o `vivo:<videoId>`. */
   sala: string;
   nombre: string;
   texto: string;
