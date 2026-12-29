@@ -198,8 +198,8 @@ const DetallePartido: React.FC<DetallePartidoProps> = ({ partidoId }) => {
     : partido.fecha
     ? formatFechaPartido(partido.fecha)
     : 'Fecha no disponible';
-  const nombreLocal = partido.equipoLocal?.nombre || 'Local';
-  const nombreVisitante = partido.equipoVisitante?.nombre || 'Visitante';
+  const nombreLocal = partido.equipoLocal?.nombre || 'Por definir';
+  const nombreVisitante = partido.equipoVisitante?.nombre || 'Por definir';
   const sets = (partido.sets || []) as SetData[];
   const jugadores = (partido.jugadores || []) as JugadorPartido[];
   const hayVideo = Boolean(extraerYoutubeId(partido.videoUrl));

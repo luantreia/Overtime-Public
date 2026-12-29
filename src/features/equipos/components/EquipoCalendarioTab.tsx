@@ -114,7 +114,8 @@ export const EquipoCalendarioTab: React.FC<EquipoCalendarioTabProps> = ({ equipo
       />
 
       {vista === 'mes' ? (
-        <div className="min-h-0 flex-1">
+        // El margen derecho en celular deja libre el botón flotante, que tapaba el último domingo.
+        <div className="min-h-0 flex-1 pr-12 sm:pr-0">
           <PartidoCalendar partidos={partidos} labelFn={(p) => rivalLabel(p, equipoId)} ajustado fechaInicial={fechaParaAbrir(partidos)} />
         </div>
       ) : (
@@ -122,7 +123,7 @@ export const EquipoCalendarioTab: React.FC<EquipoCalendarioTabProps> = ({ equipo
           {lista.length === 0 ? (
             <EmptyState message={vista === 'proximos' ? 'No hay partidos programados por el momento.' : 'Este equipo todavía no jugó partidos finalizados.'} />
           ) : (
-            <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
               {lista.map((p) => renderPartido(p, vista === 'proximos' ? 'proximo' : 'resultado'))}
             </div>
           )}

@@ -1,3 +1,4 @@
+import '@testing-library/jest-dom';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -5,6 +6,7 @@ import EquipoDetalle from './EquipoDetalle';
 import { EquipoService } from '../services/equipoService';
 import { PartidoService } from '../../partidos/services/partidoService';
 
+jest.mock('react-leaflet', () => ({ MapContainer: () => null, TileLayer: () => null, Marker: () => null, Popup: () => null }));
 jest.mock('../services/equipoService', () => ({ EquipoService: { getById: jest.fn(), getCategorias: jest.fn() } }));
 jest.mock('../../partidos/services/partidoService', () => ({ PartidoService: { getAll: jest.fn() } }));
 jest.mock('../../../app/providers/AuthContext', () => ({ useAuth: () => ({ user: null }) }));
@@ -37,7 +39,7 @@ it('las redes quedan a la vista y el pedido de administración en Info, que devu
   fireEvent.click(info);
   expect(screen.getByText('¿Sos responsable de este equipo?')).toBeTruthy();
   fireEvent.keyDown(document, { key: 'Escape' });
-  await waitFor(() => expect(document.activeElement).toBe(info));
+  await waitFor(() => expect(info).toHaveFocus());
 });
 
 it('avisa si el equipo está disuelto', async () => {

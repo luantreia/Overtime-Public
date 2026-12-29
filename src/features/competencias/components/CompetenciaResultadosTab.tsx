@@ -4,6 +4,7 @@ import { type Fase } from '../services/faseService';
 import { type Partido, type PartidoEstado } from '../../partidos/services/partidoService';
 import { TablaPosiciones } from '../../../shared/components/TablaPosiciones/TablaPosiciones';
 import { ArbolLlave, BracketMovil, MarcoEpico } from '../../../shared/components/Bracket/Bracket';
+import { esDobleEliminacion } from '../../../shared/components/Bracket/derivarRondas';
 import PartidoCard from '../../../shared/components/PartidoCard/PartidoCard';
 import { EquipoCompetenciaModal } from './EquipoCompetenciaModal';
 
@@ -147,6 +148,8 @@ export const CompetenciaResultadosTab: React.FC<CompetenciaResultadosTabProps> =
               {/* El árbol (camino al campeón) en todos los tamaños; en celular se puede pasar a
                   "Rondas" para ver las tarjetas completas de una ronda. */}
               <MarcoEpico matches={fasePartidos}>
+                {/* La doble eliminación no es un solo árbol: va siempre por rondas. */}
+                {esDobleEliminacion(fasePartidos) ? <BracketMovil matches={fasePartidos} onMatchClick={onPartidoClick} /> : (
                 <div className="flex h-full flex-col gap-2">
                   <div role="group" aria-label="Vista de la llave" className="flex shrink-0 self-end rounded-md bg-slate-100 p-0.5 text-2xs font-bold md:hidden">
                     {(['arbol', 'rondas'] as const).map((v) => (
@@ -172,6 +175,7 @@ export const CompetenciaResultadosTab: React.FC<CompetenciaResultadosTabProps> =
                     </div>
                   </div>
                 </div>
+                )}
               </MarcoEpico>
             </>
           ) : (

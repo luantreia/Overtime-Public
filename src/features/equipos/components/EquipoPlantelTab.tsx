@@ -122,103 +122,102 @@ export const EquipoPlantelTab: React.FC<EquipoPlantelTabProps> = ({ equipo }) =>
 
   return (
     <div className="flex h-full flex-col gap-2.5">
-        <div className="flex shrink-0 items-center justify-between gap-2">
-          {categorias.length > 0 && (
-            <select
-              value={filtroCategoria}
-              onChange={(e) => setFiltroCategoria(e.target.value)}
-              aria-label="Categoría"
-              className="h-11 min-w-0 flex-1 truncate rounded-lg border border-slate-300 py-1.5 pl-2 pr-7 text-sm focus:border-brand-500 focus:ring-brand-500 sm:flex-none"
-            >
-              <option value="todos">Todas las categorías</option>
-              {categorias.map((g) => (
-                <option key={`${g.modalidad}|${g.categoria}`} value={`${g.modalidad}|${g.categoria}`}>
-                  {g.modalidad} · {g.categoria}
-                </option>
-              ))}
-            </select>
-          )}
-          <Tabs
-            aria-label="Plantel"
-            variante="segmentado"
-            items={[{ id: 'actual', label: 'Actual' }, { id: 'historial', label: 'Historial' }]}
-            value={activeTab}
-            onChange={setActiveTab}
-            className="shrink-0"
-          />
-        </div>
+      <div className="flex shrink-0 items-center justify-between gap-2">
+        {categorias.length > 0 && (
+          <select
+            value={filtroCategoria}
+            onChange={(e) => setFiltroCategoria(e.target.value)}
+            aria-label="Categoría"
+            className="h-11 min-w-0 flex-1 truncate rounded-lg border border-slate-300 py-1.5 pl-2 pr-7 text-sm focus:border-brand-500 focus:ring-brand-500 sm:flex-none"
+          >
+            <option value="todos">Todas las categorías</option>
+            {categorias.map((g) => (
+              <option key={`${g.modalidad}|${g.categoria}`} value={`${g.modalidad}|${g.categoria}`}>
+                {g.modalidad} · {g.categoria}
+              </option>
+            ))}
+          </select>
+        )}
+        <Tabs
+          aria-label="Plantel"
+          variante="segmentado"
+          items={[{ id: 'actual', label: 'Actual' }, { id: 'historial', label: 'Historial' }]}
+          value={activeTab}
+          onChange={setActiveTab}
+          className="shrink-0"
+        />
+      </div>
 
       <ZonaLista etiqueta="Integrantes del plantel">
-
-      {activeTab === 'actual' ? (
-        jugadoresActivosFiltrados.length > 0 ? (
-          <div className="space-y-4">
-            {gruposActivos.map(({ titulo, integrantes }) => (
-              <section key={titulo} aria-label={titulo}>
-                <h3 className="mb-1.5 text-sm font-semibold text-slate-700">
-                  {titulo} <span className="font-normal text-muted">({integrantes.length})</span>
-                </h3>
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                  {integrantes.map(({ jugador, contratos }) => (
-                    <TarjetaIntegrante key={jugador?._id || jugador?.id} jugador={jugador} contratos={contratos} />
-                  ))}
+        {activeTab === 'actual' ? (
+          jugadoresActivosFiltrados.length > 0 ? (
+            <div className="space-y-4">
+              {gruposActivos.map(({ titulo, integrantes }) => (
+                <section key={titulo} aria-label={titulo}>
+                  <h3 className="mb-1.5 text-sm font-semibold text-slate-700">
+                    {titulo} <span className="font-normal text-muted">({integrantes.length})</span>
+                  </h3>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                    {integrantes.map(({ jugador, contratos }) => (
+                      <TarjetaIntegrante key={jugador?._id || jugador?.id} jugador={jugador} contratos={contratos} />
+                    ))}
+                  </div>
+                </section>
+              ))}
+            </div>
+          ) : (
+            <div className="rounded-xl bg-white p-6 border border-slate-100 text-center">
+              <div className="mx-auto h-12 w-12 text-muted mb-4 text-center flex justify-center">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-12 h-12">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M18 18.72a9.094 9.094 0 003.741-.479 3 3 0 00-4.682-2.72m.94 3.198l.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0112 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 016 18.719m12 0a5.998 5.998 0 00-12 0m12 0c0-1.657-1.343-3-3-3m-3 3c0-1.657-1.343-3-3-3m-3 3c0-1.657-1.343-3-3-3m-3 3a5.998 5.998 0 0112 0" />
+                </svg>
+              </div>
+              <h3 className="text-lg font-medium text-slate-900">Sin jugadores activos</h3>
+              <p className="text-sm text-slate-500 mt-2">No se encontraron jugadores con contrato vigente en este equipo.</p>
+            </div>
+          )
+        ) : jugadoresHistorialFiltrados.length > 0 ? (
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {jugadoresHistorialFiltrados.map(({ jugador, contratos }) => (
+              <Link
+                key={jugador?._id || jugador?.id}
+                to={`/jugadores/${jugador?._id || jugador?.id}`}
+                className="flex items-center gap-3 p-2 bg-white border border-slate-200 rounded-xl opacity-75 hover:opacity-100 transition-opacity"
+              >
+                <div className="h-10 w-10 rounded-lg bg-slate-50 flex items-center justify-center overflow-hidden grayscale flex-shrink-0">
+                  {jugador?.foto ? (
+                    <img src={jugador.foto} alt={jugador.nombre} className="h-full w-full object-cover" />
+                  ) : (
+                    <span className="text-base font-bold text-muted">{jugador?.nombre?.charAt(0) || '?'}</span>
+                  )}
                 </div>
-              </section>
+                <div className="flex-1 min-w-0">
+                  <div className="text-sm font-bold text-slate-900 truncate">
+                    {jugador?.nombre}
+                  </div>
+                  {contratos.length === 1 ? (
+                    <div className="text-xs text-slate-500">
+                      {contratos[0].hasta ? `Hasta: ${formatDate(contratos[0].hasta)}` : 'Contrato finalizado'}
+                    </div>
+                  ) : (
+                    <div className="mt-1 space-y-0.5">
+                      <span className="text-2xs font-bold text-slate-500 uppercase tracking-wider">{contratos.length} contratos anteriores</span>
+                      {contratos.map((c: any) => (
+                        <div key={c._id} className="text-[11px] text-muted">
+                          {c.desde ? formatDate(c.desde) : '—'} – {c.hasta ? formatDate(c.hasta) : 'Contrato finalizado'}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </Link>
             ))}
           </div>
         ) : (
           <div className="rounded-xl bg-white p-6 border border-slate-100 text-center">
-            <div className="mx-auto h-12 w-12 text-muted mb-4 text-center flex justify-center">
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-12 h-12">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M18 18.72a9.094 9.094 0 003.741-.479 3 3 0 00-4.682-2.72m.94 3.198l.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0112 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 016 18.719m12 0a5.998 5.998 0 00-12 0m12 0c0-1.657-1.343-3-3-3m-3 3c0-1.657-1.343-3-3-3m-3 3c0-1.657-1.343-3-3-3m-3 3a5.998 5.998 0 0112 0" />
-              </svg>
-            </div>
-            <h3 className="text-lg font-medium text-slate-900">Sin jugadores activos</h3>
-            <p className="text-sm text-slate-500 mt-2">No se encontraron jugadores con contrato vigente en este equipo.</p>
+            <p className="text-slate-500">No hay historial de antiguos jugadores disponible.</p>
           </div>
-        )
-      ) : jugadoresHistorialFiltrados.length > 0 ? (
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {jugadoresHistorialFiltrados.map(({ jugador, contratos }) => (
-            <Link
-              key={jugador?._id || jugador?.id}
-              to={`/jugadores/${jugador?._id || jugador?.id}`}
-              className="flex items-center gap-3 p-2 bg-white border border-slate-200 rounded-xl opacity-75 hover:opacity-100 transition-opacity"
-            >
-              <div className="h-10 w-10 rounded-lg bg-slate-50 flex items-center justify-center overflow-hidden grayscale flex-shrink-0">
-                {jugador?.foto ? (
-                  <img src={jugador.foto} alt={jugador.nombre} className="h-full w-full object-cover" />
-                ) : (
-                  <span className="text-base font-bold text-muted">{jugador?.nombre?.charAt(0) || '?'}</span>
-                )}
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="text-sm font-bold text-slate-900 truncate">
-                  {jugador?.nombre}
-                </div>
-                {contratos.length === 1 ? (
-                  <div className="text-xs text-slate-500">
-                    {contratos[0].hasta ? `Hasta: ${formatDate(contratos[0].hasta)}` : 'Contrato finalizado'}
-                  </div>
-                ) : (
-                  <div className="mt-1 space-y-0.5">
-                    <span className="text-2xs font-bold text-slate-500 uppercase tracking-wider">{contratos.length} contratos anteriores</span>
-                    {contratos.map((c: any) => (
-                      <div key={c._id} className="text-[11px] text-muted">
-                        {c.desde ? formatDate(c.desde) : '—'} – {c.hasta ? formatDate(c.hasta) : 'Contrato finalizado'}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </Link>
-          ))}
-        </div>
-      ) : (
-        <div className="rounded-xl bg-white p-6 border border-slate-100 text-center">
-          <p className="text-slate-500">No hay historial de antiguos jugadores disponible.</p>
-        </div>
-      )}
+        )}
       </ZonaLista>
     </div>
   );

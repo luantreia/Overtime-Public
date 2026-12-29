@@ -61,8 +61,8 @@ const fechaHoraValue = (p: Partido): number => {
 };
 
 const defaultLabel = (p: Partido): string => {
-  const local = p.equipoLocal?.nombre || 'Local';
-  const visitante = p.equipoVisitante?.nombre || 'Visitante';
+  const local = p.equipoLocal?.nombre || 'Por definir';
+  const visitante = p.equipoVisitante?.nombre || 'Por definir';
   return `${local} vs ${visitante}`;
 };
 
@@ -183,7 +183,7 @@ export const PartidoCalendar: React.FC<PartidoCalendarProps> = ({
             {/* Mobile: solo puntos de estado, el detalle completo se ve al tocar el día */}
             {items.length > 0 && (
               <span className="mt-1 flex flex-wrap gap-0.5 sm:hidden">
-                {items.slice(0, 6).map((p, i) => (
+                {items.slice(0, ajustado ? 3 : 6).map((p, i) => (
                   <span key={p.id || p._id || i} className={`h-1.5 w-1.5 rounded-full ${ESTADO_DOT[p.estado || 'programado']}`} />
                 ))}
               </span>

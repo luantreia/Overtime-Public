@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { Partido } from '../../../features/partidos/services/partidoService';
 import { formatFechaPartido } from '../../utils/formatDate';
-import { derivarRondas, extraerTercerPuesto, construirEnlaces } from './derivarRondas';
+import { derivarRondas, extraerTercerPuesto, construirEnlaces, esDobleEliminacion, POR_DEFINIR } from './derivarRondas';
 import { useConectoresLlave } from './useConectoresLlave';
 
 interface BracketProps {
@@ -13,8 +13,12 @@ interface BracketProps {
 
 /** Ganador de la final, si ya se jugó. */
 const campeonDe = (matches: Partido[]) => {
-  const final = matches.find((m) => (m.etapa || '').toLowerCase() === 'final' && m.estado === 'finalizado');
-  if (!final) return null;
+  // En doble eliminación también hay una final de ganadores, y la gran final puede ir a desempate.
+  const finales = esDobleEliminacion(matches)
+    ? matches.filter((m) => m.llave === 'gran_final' && m.estado !== 'cancelado' && (!m.condicional || m.equipoLocal)).sort((a, b) => b.ronda - a.ronda)
+    : matches.filter((m) => (m.etapa || '').toLowerCase() === 'final' && m.estado === 'finalizado');
+  const final = finales[0];
+  if (final?.estado !== 'finalizado') return null;
   const l = final.marcadorLocal ?? 0;
   const v = final.marcadorVisitante ?? 0;
   if (l === v) return null;
@@ -98,6 +102,7 @@ const TarjetaCruce = React.forwardRef<HTMLDivElement, { match: PartidoConIds; on
 
   const terminado = match.estado === 'finalizado';
   const enVivo = match.estado === 'en_juego';
+  const conMarcador = terminado || enVivo;
   return (
     <div
       ref={ref}
@@ -120,8 +125,8 @@ const TarjetaCruce = React.forwardRef<HTMLDivElement, { match: PartidoConIds; on
       onKeyDown={handleKeyDown}
     >
       <div className={epica ? 'divide-y divide-white/10' : 'divide-y divide-slate-100'}>
-        <LineaEquipo nombre={match.equipoLocal?.nombre || 'Local'} marcador={match.marcadorLocal} gano={localGana} perdio={terminado && visitaGana} epica={epica} />
-        <LineaEquipo nombre={match.equipoVisitante?.nombre || 'Visitante'} marcador={match.marcadorVisitante} gano={visitaGana} perdio={terminado && localGana} epica={epica} />
+        <LineaEquipo nombre={match.equipoLocal?.nombre || POR_DEFINIR} marcador={conMarcador ? match.marcadorLocal : undefined} gano={localGana} perdio={terminado && visitaGana} epica={epica} />
+        <LineaEquipo nombre={match.equipoVisitante?.nombre || POR_DEFINIR} marcador={conMarcador ? match.marcadorVisitante : undefined} gano={visitaGana} perdio={terminado && localGana} epica={epica} />
       </div>
       <div className={epica ? 'border-t border-white/10 px-2.5 py-1 text-center text-2xs text-white/70' : 'border-t border-slate-100 bg-slate-50/60 px-2.5 py-1 text-center text-2xs text-muted'}>
         {enVivo ? <span className="font-black uppercase tracking-wider text-red-400">● En vivo</span> : match.fecha ? formatFechaPartido(match.fecha) : 'Fecha por definir'}
@@ -148,11 +153,27 @@ export const BracketMovil: React.FC<BracketProps> = ({ matches, onMatchClick, ep
     [rondas, tercerPuesto]
   );
   // Primera ronda con partidos sin terminar; si ya terminó todo, la final (última ronda, no el 3er puesto).
-  const pendiente = pestanas.findIndex((p) => !p.tercero && p.partidos.some((m) => m.estado !== 'finalizado'));
+  const pendiente = pestanas.findIndex((p) => !p.tercero && p.partidos.some((m) => m.estado !== 'finalizado' && m.estado !== 'cancelado'));
   const ultimaRonda = Math.max(0, pestanas.length - 1 - (tercerPuesto ? 1 : 0));
   const [idx, setIdx] = React.useState<number | null>(null);
   const actual = Math.min(pestanas.length - 1, idx ?? (pendiente >= 0 ? pendiente : ultimaRonda));
   const toque = React.useRef<number | null>(null);
+  const tira = React.useRef<HTMLDivElement>(null);
+
+  // Con muchas rondas la elegida puede quedar fuera de la tira: se centra al abrir, al cambiar y al girar el celular.
+  React.useEffect(() => {
+    const centrar = () => {
+      const caja = tira.current;
+      const elegida = caja?.children[actual] as HTMLElement | undefined;
+      if (!caja || !elegida) return;
+      const a = caja.getBoundingClientRect();
+      const b = elegida.getBoundingClientRect();
+      caja.scrollLeft += b.left + b.width / 2 - (a.left + a.width / 2);
+    };
+    centrar();
+    window.addEventListener('resize', centrar);
+    return () => window.removeEventListener('resize', centrar);
+  }, [actual, pestanas.length]);
 
   if (pestanas.length === 0) {
     return <div className="p-8 text-center text-slate-500">No hay partidos de playoff configurados.</div>;
@@ -163,7 +184,7 @@ export const BracketMovil: React.FC<BracketProps> = ({ matches, onMatchClick, ep
 
   return (
     <div className="flex h-full flex-col gap-2">
-      <div role="tablist" aria-label="Rondas" className={`flex shrink-0 gap-1 overflow-x-auto rounded-lg p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${epica ? 'bg-white/10' : 'bg-slate-100'}`}>
+      <div ref={tira} role="tablist" aria-label="Rondas" className={`flex shrink-0 gap-1 overflow-x-auto rounded-lg p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${epica ? 'bg-white/10' : 'bg-slate-100'}`}>
         {pestanas.map((p, i) => (
           <button
             key={p.id}
@@ -209,7 +230,7 @@ export const BracketMovil: React.FC<BracketProps> = ({ matches, onMatchClick, ep
           ))}
         </div>
       </div>
-      <div className={`flex shrink-0 items-center justify-between text-xs ${epica ? 'text-white/70' : 'text-muted'}`}>
+      <div className={`flex shrink-0 items-center justify-between pr-12 text-xs lg:pr-0 ${epica ? 'text-white/70' : 'text-muted'}`}>
         <button type="button" onClick={() => ir(-1)} disabled={actual === 0} className="rounded px-2 py-1 font-semibold disabled:opacity-30">
           ‹ {actual > 0 ? pestanas[actual - 1].label : ''}
         </button>
@@ -415,7 +436,7 @@ export const ArbolLlave: React.FC<BracketProps> = ({ matches, onMatchClick }) =>
             .map((h) => ({ ...h, eq: h.rol === 'local' ? h.m.equipoLocal : h.m.equipoVisitante }))
             .map(({ m, lado, eq, y, rol }) => {
             const g = ganadorDe(m);
-            const nombre = eq?.nombre || (rol === 'local' ? 'Local' : 'Visitante');
+            const nombre = eq?.nombre || POR_DEFINIR;
             return (
               <div
                 key={`${m.id}-${rol}`}
@@ -441,8 +462,8 @@ export const ArbolLlave: React.FC<BracketProps> = ({ matches, onMatchClick }) =>
                 key={`nodo-${m.id}`}
                 type="button"
                 onClick={onMatchClick ? () => onMatchClick(m.id) : undefined}
-                title={`${m.equipoLocal?.nombre ?? 'Local'} vs ${m.equipoVisitante?.nombre ?? 'Visitante'}${m.fecha ? ` · ${formatFechaPartido(m.fecha)}` : ''}`}
-                aria-label={`Ver partido ${m.equipoLocal?.nombre ?? 'local'} contra ${m.equipoVisitante?.nombre ?? 'visitante'}`}
+                title={`${m.equipoLocal?.nombre ?? POR_DEFINIR} vs ${m.equipoVisitante?.nombre ?? POR_DEFINIR}${m.fecha ? ` · ${formatFechaPartido(m.fecha)}` : ''}`}
+                aria-label={`Ver partido ${m.equipoLocal?.nombre ?? 'equipo por definir'} contra ${m.equipoVisitante?.nombre ?? 'equipo por definir'}`}
                 className={`absolute z-10 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full px-1.5 text-2xs font-black tabular-nums transition hover:scale-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${
                   vivo
                     ? 'h-6 min-w-6 bg-red-600 text-white shadow-sm'

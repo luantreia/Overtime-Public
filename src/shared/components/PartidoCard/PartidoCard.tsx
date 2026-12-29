@@ -107,7 +107,7 @@ const PartidoCard = ({ partido, variante = 'proximo', actions, onClick, eloDelta
         <div className="flex flex-col items-center gap-1.5 sm:gap-2 w-1/3 text-center min-w-0">
           {renderEscudo(partido.equipoLocal, 'L')}
           <span className="text-xs sm:text-sm font-semibold text-slate-900 line-clamp-2 leading-tight break-words">
-            {partido.equipoLocal?.nombre || 'Local'}
+            {partido.equipoLocal?.nombre || 'Por definir'}
           </span>
         </div>
 
@@ -146,7 +146,7 @@ const PartidoCard = ({ partido, variante = 'proximo', actions, onClick, eloDelta
         <div className="flex flex-col items-center gap-1.5 sm:gap-2 w-1/3 text-center min-w-0">
           {renderEscudo(partido.equipoVisitante, 'V')}
           <span className="text-xs sm:text-sm font-semibold text-slate-900 line-clamp-2 leading-tight break-words">
-            {partido.equipoVisitante?.nombre || partido.rival || 'Visitante'}
+            {partido.equipoVisitante?.nombre || partido.rival || 'Por definir'}
           </span>
         </div>
       </div>

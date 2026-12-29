@@ -61,20 +61,20 @@ export const EquipoCompetenciasTab: React.FC<EquipoCompetenciasTabProps> = ({ eq
 
   return (
     <div className="flex h-full flex-col gap-2.5">
-          {(equipo.participaciontemporadas?.length || 0) > 0 && (
-            <button
-              type="button"
-              onClick={() => setHistoriaAbierta(true)}
-              className="inline-flex h-11 shrink-0 items-center gap-1.5 self-end rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 transition-colors hover:border-brand-200 hover:text-brand-600"
-            >
-              🕒 Ver línea de tiempo
-            </button>
-          )}
+      {(equipo.participaciontemporadas?.length || 0) > 0 && (
+        <button
+          type="button"
+          onClick={() => setHistoriaAbierta(true)}
+          className="inline-flex h-11 shrink-0 items-center gap-1.5 self-end rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 transition-colors hover:border-brand-200 hover:text-brand-600"
+        >
+          🕒 Ver línea de tiempo
+        </button>
+      )}
       <ZonaLista etiqueta="Competencias del equipo">
         {(equipo.participaciontemporadas?.length || 0) === 0 ? (
           <EmptyState message="Este equipo aún no participa en ninguna competencia registrada." />
         ) : (
-          <div className="grid gap-2.5 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">
             {competenciasAgrupadas.map(({ cid, comp, temporadas }) => {
               const organizacion = comp?.organizacion;
 
