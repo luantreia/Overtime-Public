@@ -5,7 +5,7 @@ const SITE = 'Overtime Dodgeball';
 const DEFAULT_TITLE = `${SITE} · Ligas, torneos y estadísticas`;
 const DEFAULT_DESCRIPTION =
   'Seguí ligas y torneos de dodgeball: fixture, resultados en vivo, tablas de posiciones y estadísticas de equipos y jugadores.';
-const DEFAULT_IMAGE = `${window.location.origin}/logo.png`;
+const DEFAULT_IMAGE = `${window.location.origin}/compartir.jpg`;
 const JSON_LD_ID = 'page-jsonld';
 
 export interface PageMeta {
