@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../../app/providers/AuthContext';
 import { useToast } from '../../../shared/components/Toast/ToastProvider';
 import { usePageTitle } from '../../../shared/hooks/usePageTitle';
-import { appDeRegistro } from '../../../shared/utils/appsUrls';
+import { appDeRegistro, rutaInterna } from '../../../shared/utils/appsUrls';
 
 const RegisterPage: React.FC = () => {
   usePageTitle('Registrarse');
@@ -11,9 +11,12 @@ const RegisterPage: React.FC = () => {
   const { register, isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const redirectTo = searchParams.get('redirect') || '/';
+  const redirect = rutaInterna(searchParams.get('redirect'));
+  const redirectTo = redirect ?? '/';
   // Vino desde el login de otra app: al terminar vuelve a esa app, no a la home de Public.
   const appOrigen = appDeRegistro(searchParams.get('app'));
+  // Pantalla de esa app donde estaba (por ejemplo, buscando su ficha).
+  const volver = rutaInterna(searchParams.get('volver')) ?? '';
   const [formData, setFormData] = useState({
     nombre: '',
     email: '',
@@ -96,7 +99,7 @@ const RegisterPage: React.FC = () => {
               : `Entrá en ${appOrigen.nombre} con el mismo email y contraseña.`}
           </p>
           <a
-            href={appOrigen.compartida ? appOrigen.url : `${appOrigen.url}/login`}
+            href={appOrigen.compartida ? `${appOrigen.url}${volver}` : `${appOrigen.url}/login`}
             className="mt-6 block w-full rounded-lg bg-brand-600 px-4 py-2 font-medium text-white hover:bg-brand-700"
           >
             Ir a {appOrigen.nombre}
@@ -158,8 +161,11 @@ const RegisterPage: React.FC = () => {
               value={formData.password}
               onChange={handleChange}
               required
-              placeholder="Mínimo 8 caracteres, con mayúscula, minúscula y número"
+              aria-describedby="registerpage-contrasena-ayuda"
             />
+            <p id="registerpage-contrasena-ayuda" className="mt-1 text-xs text-slate-200">
+              Mínimo 8 caracteres, con mayúscula, minúscula y número.
+            </p>
           </div>
 
           <div>
@@ -197,7 +203,8 @@ const RegisterPage: React.FC = () => {
               </a>
             ) : (
               <button
-                onClick={() => navigate('/login')}
+                type="button"
+                onClick={() => navigate(redirect ? `/login?redirect=${encodeURIComponent(redirect)}` : '/login')}
                 className="text-brand-400 hover:text-brand-300 underline"
               >
                 Inicia sesión

@@ -1,9 +1,10 @@
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { AuthLayout, LoginForm } from 'overtime-kit';
 import { useAuth } from '../../../app/providers/AuthContext';
 import { useToast } from '../../../shared/components/Toast/ToastProvider';
 import { login as loginService } from '../services/authService';
 import { usePageTitle } from '../../../shared/hooks/usePageTitle';
+import { rutaInterna } from '../../../shared/utils/appsUrls';
 
 /** El formulario y el marco vienen de overtime-kit; acá sólo queda qué hace esta app al entrar. */
 const LoginPage = () => {
@@ -12,7 +13,9 @@ const LoginPage = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { addToast } = useToast();
-  const from = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname ?? '/';
+  const [searchParams] = useSearchParams();
+  const redirect = rutaInterna(searchParams.get('redirect'));
+  const from = redirect ?? (location.state as { from?: { pathname?: string } } | null)?.from?.pathname ?? '/';
 
   const ingresar = async (email: string, password: string) => {
     const { user, accessToken, refreshToken } = await loginService({ email, password });
@@ -27,7 +30,7 @@ const LoginPage = () => {
       pie={
         <p>
           ¿Todavía no tenés cuenta?{' '}
-          <Link to="/register" className="font-semibold text-brand-300 underline hover:text-brand-200">
+          <Link to={redirect ? `/register?redirect=${encodeURIComponent(redirect)}` : '/register'} className="font-semibold text-brand-300 underline hover:text-brand-200">
             Crear una
           </Link>
         </p>

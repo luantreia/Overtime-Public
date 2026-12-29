@@ -186,7 +186,7 @@ const Jugadores: React.FC = () => {
             <div className="flex items-center gap-3">
               <span className="text-xl">🏆</span>
               <p className="text-sm text-brand-800">
-                <span className="font-bold">¿Buscando tu perfil?</span> Si ya has participado antes, búscate aquí abajo y dale a <strong>"Reclamar este Perfil"</strong> para que tus estadísticas se vinculen a tu nueva cuenta.
+                <span className="font-bold">¿Ya jugaste?</span> Buscate acá abajo, entrá a tu ficha y reclamala: tus partidos y estadísticas quedan en tu cuenta.
               </p>
             </div>
           </div>
@@ -195,7 +195,8 @@ const Jugadores: React.FC = () => {
             className="mb-4"
             message={
               <>
-                <span className="font-bold">¿Todavía no jugaste?</span> Para sumarte a una competencia, contactá a un{' '}
+                <span className="font-bold">¿Ya jugaste?</span> Buscate acá abajo y reclamá tu ficha: es gratis.{' '}
+                <span className="font-bold">¿Todavía no?</span> Para sumarte a una competencia, contactá a un{' '}
                 <button onClick={() => navigate('/equipos')} className="font-semibold underline hover:text-brand-900">equipo</button>
                 {' '}o una{' '}
                 <button onClick={() => navigate('/competencias')} className="font-semibold underline hover:text-brand-900">organización</button>

@@ -25,6 +25,12 @@ export interface HistoryPage {
   pages: number;
 }
 
+/** La ficha de la cuenta, o el pedido que está esperando respuesta. */
+export type MiReclamo = {
+  ficha: { _id: string; nombre: string } | null;
+  pendiente: { jugadorId: string; nombre: string; faltaConfirmarEmail: boolean } | null;
+};
+
 export class JugadorService {
   private static readonly API_ENDPOINT = '/jugadores';
 
@@ -133,10 +139,15 @@ export class JugadorService {
     });
   }
 
-  static async claim(id: string): Promise<any> {
-    return fetchWithAuth<any>(`${this.API_ENDPOINT}/${id}/claim`, {
+  /** `vinculado`: la ficha estaba libre y ya es suya. Si no, quedó un pedido. */
+  static async claim(id: string): Promise<{ vinculado?: boolean; faltaConfirmarEmail?: boolean }> {
+    return fetchWithAuth(`${this.API_ENDPOINT}/${id}/claim`, {
       method: 'POST'
     });
+  }
+
+  static async getMiReclamo(): Promise<MiReclamo> {
+    return fetchWithAuth<MiReclamo>(`${this.API_ENDPOINT}/me/reclamo`);
   }
 
   static async getIdsByEquipo(equipoId: string): Promise<string[]> {

@@ -25,5 +25,4 @@ export const reportarMensaje = (id: string) =>
 
 export const borrarMensaje = (id: string) => fetchWithAuth<void>(`/chat/mensajes/${id}`, { method: 'DELETE' });
 
-export const reenviarVerificacion = () =>
-  fetchWithAuth<{ message: string }>('/auth/verificar-email/reenviar', { method: 'POST' });
+export { reenviarVerificacion } from '../auth/services/authService';

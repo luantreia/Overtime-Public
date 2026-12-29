@@ -56,9 +56,15 @@ export const getProfile = async (): Promise<Usuario> => {
   return mapUsuario(profile);
 };
 
+/** `ficha`: el jugador que había reclamado y pasó a ser suyo al confirmar. */
+type ResultadoVerificacion = { message: string; ficha?: { _id: string; nombre: string } | null };
+
+export const reenviarVerificacion = () =>
+  authFetch<{ message: string }>('/auth/verificar-email/reenviar', { method: 'POST' });
+
 /** Confirma el email con el token del mail. Todas las apps mandan ese link a Public. */
-export const verificarEmail = async (token: string): Promise<{ message: string }> =>
-  authFetch<{ message: string }>('/auth/verificar-email', { method: 'POST', body: { token }, useAuth: false });
+export const verificarEmail = async (token: string): Promise<ResultadoVerificacion> =>
+  authFetch<ResultadoVerificacion>('/auth/verificar-email', { method: 'POST', body: { token }, useAuth: false });
 
 /**
  * Pide el link de recuperación. El backend responde siempre lo mismo exista o no el email, y manda

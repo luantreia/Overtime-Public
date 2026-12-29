@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { useParams, useNavigate, useSearchParams, Link } from 'react-router-dom';
+import { useParams, useSearchParams, Link } from 'react-router-dom';
 import { usePageTitle } from '../../../shared/hooks/usePageTitle';
 import { useQuery } from '@tanstack/react-query';
 import { JugadorService } from '../services/jugadorService';
@@ -8,13 +8,11 @@ import { JugadorCompetenciaService } from '../../competencias/services/jugadorCo
 import { PlayerRankedHistoryModal, JugadorCompetenciaModal, RankedEvolutionChartModal, CompareVSModal } from '../../competencias/components';
 import { RankedService, type LeaderboardItem } from '../../competencias/services/rankedService';
 import { type RankingScope } from '../../competencias/components/RankingCardHeader';
+import ReclamarFicha from '../components/ReclamarFicha';
 import { DashboardMaestro } from '../components/DashboardMaestro';
 import { PartidosHistorial } from '../components/PartidosHistorial';
-import { useAuth } from '../../../app/providers/AuthContext';
-import { useToast } from '../../../shared/components/Toast/ToastProvider';
 import { BackButton, LoadingSpinner } from '../../../shared/components';
 import { Tabs } from 'overtime-kit';
-import { managerUrl } from '../../../shared/utils/managerUrl';
 
 type Tab = 'partidos' | 'torneos' | 'lod';
 
@@ -25,9 +23,6 @@ interface TemporadaBadge {
 
 const JugadorDetalle: React.FC = () => {
   const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
-  const { user } = useAuth();
-  const { addToast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
 
 
@@ -180,7 +175,6 @@ const JugadorDetalle: React.FC = () => {
       image: jugador.foto,
     },
   } : {});
-  const [actionLoading, setActionLoading] = useState(false);
   const [showAllComps, setShowAllComps] = useState(false);
   const activeTab = (searchParams.get('tab') as Tab) || 'partidos';
   const setActiveTab = useCallback((tab: Tab) => {
@@ -274,27 +268,6 @@ const JugadorDetalle: React.FC = () => {
     }
   };
 
-  const handleClaim = async () => {
-    if (!id || !user) return;
-    try {
-      setActionLoading(true);
-      await JugadorService.claim(id);
-      addToast({
-        type: 'success',
-        title: 'Solicitud enviada',
-        message: 'Primero responde quien maneja la ficha. Si no contesta en 7 días, decide Overtime.'
-      });
-    } catch (err: any) {
-      addToast({
-        type: 'error',
-        title: 'Error al reclamar',
-        message: err.message
-      });
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
   if (loading) {
     return <LoadingSpinner fullScreen message="Cargando perfil del jugador..." />;
   }
@@ -332,42 +305,7 @@ const JugadorDetalle: React.FC = () => {
                 </div>
               </div>
 
-              {!jugador.userId && !jugador.perfilReclamado && (
-                user ? (
-                  <button
-                    onClick={handleClaim}
-                    disabled={actionLoading}
-                    className="bg-brand-600 text-white px-6 py-2.5 rounded-xl font-bold text-sm shadow-lg shadow-brand-100 hover:bg-brand-700 transition-all disabled:opacity-50"
-                  >
-                    {actionLoading ? 'Enviando...' : 'Reclamar este Perfil'}
-                  </button>
-                ) : (
-                  <button
-                    onClick={() => navigate(`/register?redirect=/jugadores/${id}`)}
-                    className="flex flex-col items-center bg-brand-600 text-white px-6 py-2.5 rounded-xl font-bold text-sm shadow-lg shadow-brand-100 hover:bg-brand-700 transition-all"
-                  >
-                    <span>Administrar Jugador</span>
-                    <span className="text-xs font-normal opacity-80">Registrate para reclamar el perfil</span>
-                  </button>
-                )
-              )}
-
-              {jugador.userId && (
-                <div className="flex flex-wrap items-center justify-center gap-2">
-                  <div className="flex items-center gap-2 px-4 py-2 bg-green-50 border border-green-100 rounded-xl">
-                    <span className="flex h-2 w-2 rounded-full bg-green-500"></span>
-                    <span className="text-xs font-bold text-green-700 uppercase tracking-wider">Perfil Verificado</span>
-                  </div>
-                  {user?.id !== jugador.userId && (
-                    <a
-                      href={managerUrl('/mi-jugador/buscar')}
-                      className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-brand-700 underline"
-                    >
-                      ¿Es tuyo? Reclamalo
-                    </a>
-                  )}
-                </div>
-              )}
+              <ReclamarFicha jugadorId={id!} duenio={jugador.userId} perfilReclamado={jugador.perfilReclamado} />
             </div>
 
             <div className="mb-8 text-center sm:text-left">
