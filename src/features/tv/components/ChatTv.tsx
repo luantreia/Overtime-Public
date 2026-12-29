@@ -17,13 +17,20 @@ type ErrorApi = Error & { details?: { error?: string; codigo?: string } };
 const mensajeDe = (e: unknown) => (e as ErrorApi).details?.error ?? 'No se pudo conectar. Probá de nuevo.';
 const codigoDe = (e: unknown) => (e as ErrorApi).details?.codigo;
 
-const hora = (f: string) => new Date(f).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+/** La hora sola si es de hoy; si no, también el día. */
+const cuando = (f: string) => {
+  const d = new Date(f);
+  const hora = d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+  return d.toDateString() === new Date().toDateString() ? hora : `${d.toLocaleDateString('es-AR', { day: 'numeric', month: 'short' })} ${hora}`;
+};
 const esEscritorio = () => typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 1024px)').matches;
 
 type Props = {
-  /** `canal:<_id>`, `tv` o `vivo:<videoId>`. */
+  /** `canal:<_id>`, `tv`, `vivo:<videoId>` o `video:<_id>`. */
   sala: string;
   titulo: string;
+  /** On demand: los comentarios pueden contar el resultado, así que se muestran recién a pedido. */
+  taparPorSpoilers?: boolean;
   /** Alto del chat abierto. */
   className?: string;
 };
@@ -34,13 +41,16 @@ type Props = {
  * Admin puede borrar cualquiera.
  * En el celular arranca plegado para no tapar el catálogo; en escritorio está siempre abierto.
  */
-const ChatTv: React.FC<Props> = ({ sala, titulo, className = '' }) => {
+const ChatTv: React.FC<Props> = ({ sala, titulo, taparPorSpoilers = false, className = '' }) => {
   const { user } = useAuth();
   const { addToast } = useToast();
   const confirmar = useConfirm();
   const location = useLocation();
   const [abierto, setAbierto] = useState(esEscritorio);
-  const { mensajes, estado, poner, cambiar, sacar } = useChatTv(sala, abierto, user?.id ?? null);
+  /** Sala que la persona eligió destapar: al pasar a otro partido vuelve a estar tapada. */
+  const [destapada, setDestapada] = useState<string | null>(null);
+  const tapado = taparPorSpoilers && destapada !== sala;
+  const { mensajes, estado, poner, cambiar, sacar } = useChatTv(sala, abierto && !tapado, user?.id ?? null);
   const [texto, setTexto] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -155,7 +165,16 @@ const ChatTv: React.FC<Props> = ({ sala, titulo, className = '' }) => {
         </button>
       </div>
 
-      {abierto && (
+      {abierto && tapado && (
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 px-4 py-6 text-center text-sm text-slate-200">
+          <p>Los comentarios pueden contar cómo termina el partido.</p>
+          <button type="button" onClick={() => setDestapada(sala)} className="min-h-[44px] rounded-lg bg-white/10 px-4 text-sm font-semibold hover:bg-white/20">
+            Ver comentarios
+          </button>
+        </div>
+      )}
+
+      {abierto && !tapado && (
         <>
           <div className="relative min-h-0 flex-1">
             <div ref={lista} onScroll={alScrollear} role="log" aria-label="Mensajes del chat" className="h-full overflow-y-auto overscroll-contain px-2 py-2">
@@ -171,7 +190,7 @@ const ChatTv: React.FC<Props> = ({ sala, titulo, className = '' }) => {
                   <li key={m._id} className="flex items-start gap-1 rounded-lg px-2 py-1 text-sm hover:bg-white/5">
                     <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                       <span className={`font-bold ${m.mio ? 'text-red-300' : 'text-brand-300'}`}>{m.nombre}</span>{' '}
-                      <time dateTime={m.createdAt} className="text-2xs tabular-nums text-slate-400">{hora(m.createdAt)}</time>
+                      <time dateTime={m.createdAt} className="text-2xs tabular-nums text-slate-400">{cuando(m.createdAt)}</time>
                       <p>{m.texto}</p>
                       {m.estado === 'reportado' && (
                         <p className="mt-0.5 flex items-center gap-1 text-2xs font-semibold text-amber-300">

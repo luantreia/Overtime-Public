@@ -92,6 +92,18 @@ test('al cambiar de canal muestra sólo los mensajes de ese canal', async () => 
   expect(s.leerChat).toHaveBeenLastCalledWith('canal:x');
 });
 
+test('los comentarios de un partido se piden recién al destaparlos, y se tapan al cambiar de partido', async () => {
+  const ver = (sala: string) => <MemoryRouter><ChatTv sala={sala} titulo="Comentarios del partido" taparPorSpoilers /></MemoryRouter>;
+  const { rerender } = render(ver('video:a'));
+  fireEvent.click(screen.getByRole('button', { name: 'Abrir chat' }));
+  expect(s.leerChat).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Ver comentarios' }));
+  expect(await screen.findByText('hola')).toBeTruthy();
+  rerender(ver('video:b'));
+  expect(screen.getByRole('button', { name: 'Ver comentarios' })).toBeTruthy();
+  expect(screen.queryByText('hola')).toBeNull();
+});
+
 test('sin cuenta se lee pero no se escribe ni se reporta', async () => {
   mockUsuario = null;
   await montar();

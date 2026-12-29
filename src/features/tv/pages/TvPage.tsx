@@ -1528,11 +1528,21 @@ const TvPage: React.FC = () => {
             chat no suma alto (absolute): toma el de la pantalla y scrollea adentro. */}
         {encendida && (
           <div className="relative min-w-0">
-            <ChatTv
-              sala={canalDelChat ? `canal:${canalDelChat._id}` : 'tv'}
-              titulo={canalDelChat ? `Chat de ${canalDelChat.nombre}` : 'Chat general'}
-              className="h-96 lg:absolute lg:inset-0 lg:h-auto"
-            />
+            {vod ? (
+              // On demand cada uno lo mira en otro momento: comentarios del video, no la charla del canal.
+              <ChatTv
+                sala={`video:${vod._id}`}
+                titulo={esPartido(vod) ? 'Comentarios del partido' : 'Comentarios del video'}
+                taparPorSpoilers={esPartido(vod)}
+                className="h-96 lg:absolute lg:inset-0 lg:h-auto"
+              />
+            ) : (
+              <ChatTv
+                sala={canalDelChat ? `canal:${canalDelChat._id}` : 'tv'}
+                titulo={canalDelChat ? `Chat de ${canalDelChat.nombre}` : 'Chat general'}
+                className="h-96 lg:absolute lg:inset-0 lg:h-auto"
+              />
+            )}
           </div>
         )}
 
