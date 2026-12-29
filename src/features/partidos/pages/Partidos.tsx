@@ -145,13 +145,20 @@ const Partidos: React.FC = () => {
   // La página trae exactamente las tarjetas que entran en pantalla (columnas × filas visibles), sin scroll.
   const gridRef = useRef<HTMLDivElement>(null);
   const [limit, setLimit] = useState(8);
+  // Alto de tarjeta ya medido en la primera página, y con cuántas columnas. Tiene que sobrevivir a la
+  // carga y no achicarse nunca: si cada estado calcula con un alto distinto, la cantidad va y viene
+  // entre dos valores ya cacheados sin parar y React corta la página («Algo salió mal»).
+  const medida = useRef({ cols: 0, alto: 0 });
   useLayoutEffect(() => {
     const calcular = () => {
       const el = gridRef.current;
       if (!el) return;
       const w = window.innerWidth;
       const cols = w >= 1280 ? 5 : w >= 1024 ? 4 : w >= 640 ? 3 : 2;
-      const card = (el.querySelector('li') as HTMLElement | null)?.offsetHeight || 112;
+      if (medida.current.cols !== cols) medida.current = { cols, alto: 0 };
+      const medido = page === 1 ? (el.querySelector('li') as HTMLElement | null)?.offsetHeight ?? 0 : 0;
+      medida.current.alto = Math.max(medida.current.alto, medido);
+      const card = medida.current.alto || 112;
       const GAP = 8;
       // Debajo del grid: paginación (~44px) + padding inferior real del <main> (= barra inferior medida, o pb-6 en lg).
       const main = el.closest('main');
