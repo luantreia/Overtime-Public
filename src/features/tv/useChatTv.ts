@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { socket } from '../../shared/utils/socket';
+import { tomarConexion } from './conexionTv';
 import { leerChat, type MensajeChatTv } from './chatTvService';
 
 const MAXIMO_EN_PANTALLA = 200;
@@ -65,7 +66,7 @@ export const useChatTv = (sala: string, activo: boolean, usuarioId: string | nul
     socket.on('chat:borrado', alBorrado);
     void cargar(); // sin esperar al socket: si no conecta, igual se puede leer
     if (socket.connected) entrar();
-    else socket.connect();
+    const soltar = tomarConexion();
 
     return () => {
       vigente = false;
@@ -74,8 +75,7 @@ export const useChatTv = (sala: string, activo: boolean, usuarioId: string | nul
       socket.off('chat:mensaje', alMensaje);
       socket.off('chat:reportado', alReporte);
       socket.off('chat:borrado', alBorrado);
-      // El chat es lo único que usa este socket en Public.
-      socket.disconnect();
+      soltar();
     };
     // usuarioId: al entrar o salir de la cuenta cambia qué mensajes son propios.
   }, [sala, activo, usuarioId, cambiar, sacar]);

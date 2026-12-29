@@ -9,6 +9,8 @@ type Props = {
   onSenal: (videoId: string) => void;
   /** Volver a la programación grabada del canal, si tiene. */
   onVerGrabado?: () => void;
+  /** Personas mirando cada transmisión desde Overtime (`vivo:<videoId>`), si llegan al mínimo. */
+  mirando?: Record<string, number>;
 };
 
 const haceCuanto = (desde: string | null) => {
@@ -23,13 +25,15 @@ const haceCuanto = (desde: string | null) => {
  * (con sus controles): un vivo no se sincroniza con la grilla, cada uno lo ve en directo.
  * Con varias transmisiones al mismo tiempo, se elige la señal.
  */
-const EnVivo: React.FC<Props> = ({ vivos, senal, onSenal, onVerGrabado }) => {
+const EnVivo: React.FC<Props> = ({ vivos, senal, onSenal, onVerGrabado, mirando = {} }) => {
   const actual = vivos.find((v) => v.videoId === senal) ?? vivos[0];
   if (!actual) return null;
+  const enOvertime = mirando[`vivo:${actual.videoId}`];
   const detalle = [
     actual.canalYoutube,
     haceCuanto(actual.desde),
-    actual.espectadores ? `${actual.espectadores.toLocaleString('es-AR')} mirando` : null,
+    enOvertime ? `${enOvertime.toLocaleString('es-AR')} en Overtime` : null,
+    actual.espectadores ? `${actual.espectadores.toLocaleString('es-AR')} en YouTube` : null,
   ]
     .filter(Boolean)
     .join(' · ');

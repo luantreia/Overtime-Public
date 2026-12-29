@@ -16,6 +16,9 @@ import { cargarYoutubeIframeApi, type YTPlayer } from '../../../shared/utils/you
 import { grilla, nombreCompetencia, videosDelCanal, type CanalTv, type Emision, type VideoTv, type VivoTv } from '../programacion';
 import EnVivo from '../components/EnVivo';
 import ChatTv from '../components/ChatTv';
+import BotonMeGusta from '../components/BotonMeGusta';
+import { usePresenciaTv } from '../usePresenciaTv';
+import { useContarReproduccion, useInteraccionTv } from '../useInteraccionTv';
 import { codigoSoporteDe } from '../../../shared/utils/codigoSoporte';
 
 /**
@@ -114,6 +117,8 @@ const BotonIcono: React.FC<React.ButtonHTMLAttributes<HTMLButtonElement>> = ({ c
 );
 
 // --- Catálogo estilo streaming (paso 1 del rediseño: Netflix/Prime/Spotify) ----------------
+const mirandoTexto = (n: number) => `${n.toLocaleString('es-AR')} mirando`;
+const reproduccionesTexto = (n: number) => (n === 1 ? '1 reproducción' : `${n.toLocaleString('es-AR')} reproducciones`);
 const miniatura = (v: VideoTv) => `https://i.ytimg.com/vi/${v.partes?.[0]?.videoId ?? v.videoId}/mqdefault.jpg`;
 const minutos = (s: number) => `${Math.max(1, Math.round(s / 60))} min`;
 
@@ -758,6 +763,35 @@ const TvPage: React.FC = () => {
     }
   };
 
+  // --- Gente mirando, reproducciones y me gusta ----------------------------------------------
+  const claveSonando = vod ? `vod-${vod._id}` : actual ? `${actual.desde}-${actual.video._id}` : null;
+  // Mini reproductor cerrado o video caído: la página está abierta, pero no se está mirando.
+  const mirandoVideo = !enVivoVisible && !soloVivo && !cerrado && enPantalla !== null && fallido !== claveSonando;
+  /** Sala de un canal: la de su chat. "Todo" es `tv`; un canal armado por competencia no tiene. */
+  const salaDeCanal = useCallback(
+    (valor: string) => {
+      if (!valor) return 'tv';
+      const c = canalesAdmin.find((x) => x.slug === valor);
+      return c ? `canal:${c._id}` : null;
+    },
+    [canalesAdmin],
+  );
+  const transmision = enVivoVisible ? vivosCanal.find((v) => v.videoId === senal) ?? vivosCanal[0] : null;
+  const salaCanal = salaDeCanal(canal);
+  // On demand no se está mirando el canal.
+  const salasMiradas = [
+    (transmision || (mirandoVideo && modo === 'vivo')) && salaCanal,
+    transmision && `vivo:${transmision.videoId}`,
+  ].filter((s): s is string => Boolean(s));
+  const mirando = usePresenciaTv(salasMiradas);
+  const mirandoCanal = (valor: string) => {
+    const sala = salaDeCanal(valor);
+    return sala ? mirando[sala] ?? 0 : 0;
+  };
+  const { numeros, meGustan, alternarMeGusta } = useInteraccionTv();
+  // Suma igual on demand que en la programación: la idea de la TV es dejarla prendida.
+  useContarReproduccion(player, listo && mirandoVideo ? enPantalla?._id ?? null : null);
+
   // Volumen 0–100 (además del silencio). Subir desde 0 o silenciado activa el sonido.
   const [volumen, setVolumen] = useState(() => {
     const v = Number(sessionStorage.getItem('tv-volumen'));
@@ -1006,6 +1040,8 @@ const TvPage: React.FC = () => {
     const filas: { titulo: string; videos: VideoTv[]; conProgreso?: boolean }[] = [];
     const seguir = items.filter((v) => progresoVod(v) !== undefined);
     filas.push({ titulo: 'Seguí viendo', videos: seguir, conProgreso: true });
+    const porId = new Map(items.map((v) => [v._id, v]));
+    filas.push({ titulo: 'Videos que te gustaron', videos: meGustan.map((id) => porId.get(id)).filter((v): v is VideoTv => Boolean(v)) });
     filas.push({ titulo: canal ? 'Lo último del canal' : 'Agregados recientemente', videos: catalogoCanal });
     filas.push({
       titulo: 'Finales',
@@ -1018,7 +1054,7 @@ const TvPage: React.FC = () => {
       }
     }
     return filas;
-  }, [items, canal, canales, canalesAdmin, catalogoCanal, progresoVod]);
+  }, [items, canal, canales, canalesAdmin, catalogoCanal, progresoVod, meGustan]);
 
   const verDesdeFila = (id: string) => {
     alternarEncendido(true); // elegir un partido prende la pantalla
@@ -1047,6 +1083,9 @@ const TvPage: React.FC = () => {
             {enVivo && <span className="h-2 w-2 animate-pulse rounded-full bg-red-500" aria-label="en vivo" />}
             {nombre}
             <span className={`text-xs tabular-nums ${activo ? 'text-slate-600' : 'text-slate-400'}`}>{n}</span>
+            {mirandoCanal(valor) > 0 && (
+              <span className={`text-xs tabular-nums ${activo ? 'text-slate-600' : 'text-slate-300'}`}>· {mirandoTexto(mirandoCanal(valor))}</span>
+            )}
           </button>
         );
       })}
@@ -1127,6 +1166,7 @@ const TvPage: React.FC = () => {
           vivos={vivosCanal}
           senal={senal}
           onSenal={setSenal}
+          mirando={mirando}
           onVerGrabado={items.length > 0 && !soloVivo ? () => setVerGrabado(true) : undefined}
         />
       </div>
@@ -1163,8 +1203,9 @@ const TvPage: React.FC = () => {
   }
 
   const restante = actual ? actual.hasta - ahora : Infinity;
-  const claveEnPantalla = vod ? `vod-${vod._id}` : actual ? `${actual.desde}-${actual.video._id}` : null;
-  const noDisponible = fallido !== null && fallido === claveEnPantalla;
+  const noDisponible = fallido !== null && fallido === claveSonando;
+  const numerosEnPantalla = (enPantalla && numeros[enPantalla._id]) || { vistas: 0, meGusta: 0 };
+  const genteEnCanal = modo === 'vivo' ? mirandoCanal(canal) : 0;
 
   // Fondo estilo Netflix: la imagen de lo que está en pantalla, enorme, desenfocada y oscurecida,
   // de borde a borde detrás de la parte de arriba, fundiéndose con el fondo hacia abajo y los costados.
@@ -1340,6 +1381,7 @@ const TvPage: React.FC = () => {
               }`}
             >
               {/* Una sola línea: título (abre el modal con equipos, info y resultado) + controles. */}
+              <div className="flex min-w-0 flex-1 items-center gap-1">
               <button
                 type="button"
                 onClick={() => setInfoAbierta(true)}
@@ -1348,18 +1390,32 @@ const TvPage: React.FC = () => {
               >
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-semibold">{titulo(enPantalla)}</span>
-                  {!inmersivo && <span className="block truncate text-xs text-slate-400">{subtitulo(enPantalla)}</span>}
+                  {!inmersivo && <span className="block truncate text-xs text-slate-400">
+                    {[subtitulo(enPantalla), numerosEnPantalla.vistas > 0 && reproduccionesTexto(numerosEnPantalla.vistas)].filter(Boolean).join(' · ')}
+                  </span>}
                 </span>
                 <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/25 text-xs font-bold text-slate-200" aria-hidden="true">
                   i
                 </span>
                 <span className="sr-only">Ver información del partido</span>
               </button>
+              <BotonMeGusta
+                key={enPantalla._id}
+                gusta={meGustan.includes(enPantalla._id)}
+                cantidad={numerosEnPantalla.meGusta}
+                onCambiar={(gusta) => alternarMeGusta(enPantalla._id, gusta)}
+              />
+              </div>
               <div
                 className={`flex shrink-0 items-center gap-1 ${
                   inmersivo ? '' : 'justify-between border-t border-white/10 pt-2'
                 }`}
               >
+                {genteEnCanal > 0 && (
+                  <span className="flex items-center gap-1.5 whitespace-nowrap px-2 text-xs font-semibold tabular-nums text-slate-300">
+                    <span className="h-2 w-2 rounded-full bg-red-500" aria-hidden="true" /> {mirandoTexto(genteEnCanal)}
+                  </span>
+                )}
                 {/* On demand: volver a la emisión de la TV (antes era un cartel sobre el video). */}
                 {modo === 'vod' && (
                   <button
@@ -1489,6 +1545,12 @@ const TvPage: React.FC = () => {
                     <dt className="text-2xs uppercase tracking-wider text-slate-400">Duración</dt>
                     <dd className="font-semibold">{minutos(enPantalla.duracion)}</dd>
                   </div>
+                  {numerosEnPantalla.vistas > 0 && (
+                    <div>
+                      <dt className="text-2xs uppercase tracking-wider text-slate-400">Reproducciones</dt>
+                      <dd className="font-semibold tabular-nums">{numerosEnPantalla.vistas.toLocaleString('es-AR')}</dd>
+                    </div>
+                  )}
                   {modo === 'vivo' && actual && (
                     <div>
                       <dt className="text-2xs uppercase tracking-wider text-slate-400">En la TV</dt>
@@ -1599,6 +1661,9 @@ const TvPage: React.FC = () => {
                         <span className="flex items-center gap-1.5">
                           {enVivo && <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-red-500" aria-label="en vivo" />}
                           <span className={`truncate font-bold ${activo ? 'text-white' : 'text-slate-200'}`}>{c.nombre}</span>
+                          {mirandoCanal(c.valor) > 0 && (
+                            <span className="shrink-0 text-2xs font-semibold tabular-nums text-slate-300">· {mirandoTexto(mirandoCanal(c.valor))}</span>
+                          )}
                         </span>
                         <span className="block truncate text-xs text-slate-300">{linea}</span>
                         {!enVivo && c.actual && (
