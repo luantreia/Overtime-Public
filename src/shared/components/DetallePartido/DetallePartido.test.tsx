@@ -50,3 +50,13 @@ test('sin video, sets ni jugadores muestra la información sin pestañas, aunque
   expect(pestanas()).toEqual([]);
   expect(screen.getByText('Competencia')).toBeTruthy();
 });
+
+test('ranked: muestra el ELO de cada jugador y se puede tocar', async () => {
+  jest.spyOn(PartidoService, 'getMatchPlayers').mockResolvedValue([
+    { playerId: { _id: 'a', nombre: 'Ana' }, teamColor: 'rojo', delta: 12.3456 },
+    { playerId: { _id: 'b', nombre: 'Beto' }, teamColor: 'azul', delta: -4.2 },
+  ]);
+  await montar({ esRanked: true }, { url: '/partidos/p1?tab=jugadores' });
+  expect(screen.getByRole('button', { name: /Ana.*\+12\.346 ELO/ })).toBeTruthy();
+  expect(screen.getByRole('button', { name: /Beto.*-4\.200 ELO/ })).toBeTruthy();
+});
