@@ -69,6 +69,7 @@ export const youtubePartidoEmbedUrl = (id: string): string => {
   const params = new URLSearchParams({
     rel: '0',
     modestbranding: '1',
+    enablejsapi: '1', // para poder pausarlo desde la página sin recargarlo
   });
   return `https://www.youtube-nocookie.com/embed/${id}?${params.toString()}`;
 };

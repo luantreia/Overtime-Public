@@ -38,15 +38,7 @@ const PartidoDetalle: React.FC = () => {
     );
   }
 
-  return (
-    <div className="min-h-dvh bg-slate-50 py-8">
-      <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
-        <BackButton fallback="/partidos" className="mb-6" />
-
-        <DetallePartido partidoId={id} />
-      </div>
-    </div>
-  );
+  return <DetallePartido partidoId={id} />;
 };
 
 export default PartidoDetalle;
