@@ -2,7 +2,6 @@ import React, { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Overlay, TabPanel, Tabs } from 'overtime-kit';
-import { useAuth } from '../../../app/providers/AuthContext';
 import { usePageTitle } from '../../../shared/hooks/usePageTitle';
 import { BackButton, CompetenciaCard, VideoFondoYoutube } from '../../../shared/components';
 import { PartidoCalendar } from '../../../shared/components/PartidoCalendar';
@@ -52,7 +51,6 @@ const Aviso: React.FC<{ children: React.ReactNode }> = ({ children }) => (
 const OrganizacionDetalle: React.FC = () => {
   const { id = '' } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { isAuthenticated } = useAuth();
   const [params, setParams] = useSearchParams();
   const pestana: Pestana = PESTANAS.find((p) => p.id === params.get('tab'))?.id ?? 'inicio';
   // `replace`: la flecha de volver sale de la organización, no recorre las pestañas.
@@ -180,12 +178,6 @@ const OrganizacionDetalle: React.FC = () => {
               </div>
             )}
           </div>
-          <Link
-            to={isAuthenticated ? '/perfil' : `/login?redirect=${encodeURIComponent(`/organizaciones/${id}`)}`}
-            className="inline-flex min-h-[44px] shrink-0 items-center rounded-lg bg-white px-3 text-sm font-semibold text-slate-900 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300 sm:px-4"
-          >
-            {isAuthenticated ? 'Mi cuenta' : 'Ingresar'}
-          </Link>
         </div>
       </header>
 

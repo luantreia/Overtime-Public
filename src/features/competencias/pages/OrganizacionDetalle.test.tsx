@@ -8,7 +8,6 @@ import { SedeService } from '../../sedes/services/sedeService';
 import { PartidoService } from '../../partidos/services/partidoService';
 
 jest.mock('react-leaflet', () => ({ MapContainer: () => null, TileLayer: () => null, Marker: () => null, Popup: () => null }));
-jest.mock('../../../app/providers/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: false }) }));
 jest.mock('../services/organizacionService', () => ({ OrganizacionService: { getById: jest.fn() } }));
 jest.mock('../services/competenciaService', () => ({ CompetenciaService: { getAll: jest.fn() } }));
 jest.mock('../../sedes/services/sedeService', () => ({ SedeService: { getAll: jest.fn() } }));
@@ -52,7 +51,6 @@ it('muestra los próximos del más cercano al más lejano, sin bajar el historia
   expect(PartidoService.getAll).toHaveBeenCalledWith(expect.objectContaining({ competencia: ['c1', 'c2'], confiables: 'true' }));
   expect(screen.getByText('Liga Foam')).toBeTruthy();
   expect(screen.queryByText('Liga ajena')).toBeNull();
-  expect(screen.getByRole('link', { name: 'Ingresar' }).getAttribute('href')).toBe('/login?redirect=%2Forganizaciones%2Forg');
 });
 
 it('sin próximos muestra los últimos resultados', async () => {
