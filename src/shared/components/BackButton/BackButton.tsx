@@ -6,6 +6,8 @@ export interface BackButtonProps {
   fallback: string;
   label?: string;
   className?: string;
+  /** Necesario si `label` va vacío: la flecha sola no se anuncia. */
+  'aria-label'?: string;
 }
 
 /** Vuelve al historial de la app si existe; si la página se abrió directamente por URL, va a `fallback`. */
@@ -24,13 +26,14 @@ export function useSmartBack(fallback: string) {
   };
 }
 
-export const BackButton: React.FC<BackButtonProps> = ({ fallback, label = 'Volver', className = '' }) => {
+export const BackButton: React.FC<BackButtonProps> = ({ fallback, label = 'Volver', className = '', 'aria-label': ariaLabel }) => {
   const handleClick = useSmartBack(fallback);
 
   return (
     <button
       type="button"
       onClick={handleClick}
+      aria-label={ariaLabel}
       className={`inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-700 transition-colors ${className}`}
     >
       <span aria-hidden="true">←</span>

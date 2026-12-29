@@ -1,15 +1,18 @@
-import React, { useMemo } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import { useQuery, useQueries } from '@tanstack/react-query';
+import React, { useMemo, useRef, useState } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { Overlay, TabPanel, Tabs } from 'overtime-kit';
+import { useAuth } from '../../../app/providers/AuthContext';
 import { usePageTitle } from '../../../shared/hooks/usePageTitle';
-import { CompetenciaCard, VideoFondoYoutube } from '../../../shared/components';
-import PartidoCard from '../../../shared/components/PartidoCard/PartidoCard';
-import { extraerYoutubeId } from '../../../shared/utils/youtube';
-import { CompetenciaService, type Competencia } from '../services/competenciaService';
-import { OrganizacionService } from '../services/organizacionService';
-import { SedeService } from '../../sedes/services/sedeService';
-import { PartidoService, type Partido } from '../../partidos/services/partidoService';
+import { BackButton, CompetenciaCard, VideoFondoYoutube } from '../../../shared/components';
+import { PartidoCalendar } from '../../../shared/components/PartidoCalendar';
 import { mapEstadoVariante, type CompetenciaEstadoVariante } from '../../../shared/utils/competenciaEstado';
+import { SedeService } from '../../sedes/services/sedeService';
+import { CompetenciaService, type Competencia } from '../services/competenciaService';
+import { OrganizacionService, type RedesSociales } from '../services/organizacionService';
+import InicioOrganizacion from '../components/organizacion/InicioOrganizacion';
+import SedesOrganizacion, { sedesDeOrganizacion } from '../components/organizacion/SedesOrganizacion';
+import { fechaParaAbrir, nombreCorto, traerHistorial, traerProximos, traerUltimos } from '../components/organizacion/partidosOrganizacion';
 
 const GRUPOS: { estado: CompetenciaEstadoVariante; titulo: string }[] = [
   { estado: 'en_curso', titulo: 'En curso' },
@@ -17,19 +20,55 @@ const GRUPOS: { estado: CompetenciaEstadoVariante; titulo: string }[] = [
   { estado: 'finalizada', titulo: 'Finalizadas' },
 ];
 
-const fechaHoraValue = (p: Partido): number => {
-  const iso = p.fecha && p.hora ? `${p.fecha}T${p.hora}` : p.fecha;
-  const date = iso ? new Date(iso) : null;
-  return date && !Number.isNaN(date.getTime()) ? date.getTime() : 0;
-};
+const PESTANAS = [
+  { id: 'inicio', label: 'Inicio' },
+  { id: 'calendario', label: 'Calendario' },
+  { id: 'ligas', label: 'Ligas' },
+  { id: 'sedes', label: 'Sedes' },
+] as const;
+type Pestana = (typeof PESTANAS)[number]['id'];
+
+const REDES: [keyof RedesSociales, string][] = [
+  ['instagram', 'Instagram'],
+  ['facebook', 'Facebook'],
+  ['twitter', 'X'],
+  ['tiktok', 'TikTok'],
+  ['youtube', 'YouTube'],
+];
+
+const conProtocolo = (url: string) => (/^https?:\/\//i.test(url) ? url : `https://${url}`);
+
+// Alto = pantalla − header − barra inferior (medidos por Navbar) − padding del <main>.
+// El mínimo devuelve el scroll de página en pantallas muy bajas (celular acostado, zoom 200%).
+const MARCO =
+  'mx-auto flex min-h-[26rem] h-[calc(100dvh-var(--alto-header,3.5rem)-var(--alto-barra-inferior,4rem)-1.5rem)] max-w-6xl flex-col gap-2.5 lg:h-[calc(100dvh-var(--alto-header,4rem)-3rem)]';
+
+const Aviso: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <div className="flex h-full items-center justify-center rounded-xl border border-slate-200 bg-white p-4 text-center text-sm text-muted">
+    <p>{children}</p>
+  </div>
+);
 
 const OrganizacionDetalle: React.FC = () => {
-  const { id } = useParams<{ id: string }>();
+  const { id = '' } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { isAuthenticated } = useAuth();
+  const [params, setParams] = useSearchParams();
+  const pestana: Pestana = PESTANAS.find((p) => p.id === params.get('tab'))?.id ?? 'inicio';
+  // `replace`: la flecha de volver sale de la organización, no recorre las pestañas.
+  const irA = (tab: Pestana) => setParams(tab === 'inicio' ? {} : { tab }, { replace: true });
 
-  const { data: organizacion, isLoading: loadingOrg, error: errorOrg } = useQuery({
+  const [verInfo, setVerInfo] = useState(false);
+  const botonInfo = useRef<HTMLButtonElement>(null);
+  const cerrarInfo = () => {
+    setVerInfo(false);
+    // Overlay no devuelve el foco al cerrarse.
+    setTimeout(() => botonInfo.current?.focus(), 0);
+  };
+
+  const { data: organizacion, isLoading: cargandoOrg, error: errorOrg } = useQuery({
     queryKey: ['organizacion', id],
-    queryFn: () => OrganizacionService.getById(id!),
+    queryFn: () => OrganizacionService.getById(id),
     enabled: !!id,
   });
   usePageTitle(organizacion?.nombre, organizacion ? {
@@ -39,270 +78,185 @@ const OrganizacionDetalle: React.FC = () => {
     jsonLd: { '@type': 'SportsOrganization', name: organizacion.nombre, sport: 'Dodgeball', logo: organizacion.logoUrl, url: organizacion.sitioWeb || undefined },
   } : {});
 
-  const { data: sedes = [] } = useQuery({
-    queryKey: ['sedes-organizacion', id],
-    queryFn: () => SedeService.getByOrganizacion(id!),
-    enabled: !!id,
-  });
-
-  const { data: competencias = [], isLoading: loadingComps } = useQuery({
+  const { data: competencias = [], isLoading: cargandoComps, isError: errorComps } = useQuery({
     queryKey: ['competencias'],
     queryFn: () => CompetenciaService.getAll(),
     enabled: !!id,
   });
-
-  const competenciasOrg = useMemo(
-    () => (competencias as Competencia[]).filter(c => (c.organizacion?._id || c.organizacion?.id) === id),
-    [competencias, id]
+  const propias = useMemo(
+    () => (competencias as Competencia[]).filter((c) => (c.organizacion?._id || c.organizacion?.id) === id),
+    [competencias, id],
   );
-
-  const gruposCompetencias = useMemo(() => {
-    return GRUPOS.map(({ estado, titulo }) => ({
-      titulo,
-      competencias: competenciasOrg.filter(c => mapEstadoVariante(c.estado) === estado),
-    }));
-  }, [competenciasOrg]);
-
-  // Solo pedimos partidos de competencias activas o próximas: acotamos la cantidad de
-  // requests en paralelo y evitamos traer historial de competencias finalizadas hace tiempo.
-  const competenciasActivas = useMemo(
-    () => competenciasOrg.filter(c => { const v = mapEstadoVariante(c.estado); return v === 'en_curso' || v === 'proximamente'; }),
-    [competenciasOrg]
+  const grupos = useMemo(
+    () => GRUPOS
+      .map((g) => ({ ...g, competencias: propias.filter((c) => mapEstadoVariante(c.estado) === g.estado) }))
+      .filter((g) => g.competencias.length > 0),
+    [propias],
   );
+  const vigentes = useMemo(() => grupos.filter((g) => g.estado !== 'finalizada').flatMap((g) => g.competencias), [grupos]);
 
-  const partidosQueries = useQueries({
-    queries: competenciasActivas.map((c) => ({
-      queryKey: ['partidos-competencia', c.id],
-      queryFn: () => PartidoService.getByCompetenciaId(c.id),
-      enabled: !!id,
-    })),
+  // Sin competencias no se pide nada: el listado sin filtro devolvería los partidos de todos.
+  const ids = useMemo(() => propias.map((c) => c.id).sort(), [propias]);
+  const hayIds = ids.length > 0;
+  const proximos = useQuery({
+    queryKey: ['organizacion-proximos', id, ids],
+    queryFn: () => traerProximos(ids),
+    enabled: hayIds && pestana === 'inicio',
   });
+  // Entre temporadas no hay próximos: en su lugar van los últimos resultados.
+  const sinProximos = proximos.data?.length === 0;
+  const ultimos = useQuery({
+    queryKey: ['organizacion-ultimos', id, ids],
+    queryFn: () => traerUltimos(ids),
+    enabled: hayIds && pestana === 'inicio' && sinProximos,
+  });
+  const historial = useQuery({
+    queryKey: ['organizacion-historial', id, ids],
+    queryFn: () => traerHistorial(ids),
+    enabled: hayIds && (pestana === 'calendario' || pestana === 'sedes'),
+  });
+  const partidos = useMemo(() => historial.data ?? [], [historial.data]);
 
-  const loadingPartidos = partidosQueries.some(q => q.isLoading);
-  const todosPartidos = useMemo(
-    () => partidosQueries.flatMap(q => (q.data as Partido[] | undefined) ?? []),
-    [partidosQueries]
-  );
+  const sedes = useQuery({
+    queryKey: ['sedes'],
+    queryFn: () => SedeService.getAll(),
+    enabled: pestana === 'sedes',
+  });
+  const partidosPorSede = useMemo(() => {
+    const m = new Map<string, number>();
+    partidos.forEach((p) => { if (p.sede?._id) m.set(p.sede._id, (m.get(p.sede._id) ?? 0) + 1); });
+    return m;
+  }, [partidos]);
+  const susSedes = useMemo(() => sedesDeOrganizacion(sedes.data ?? [], id, partidosPorSede), [sedes.data, id, partidosPorSede]);
 
-  const resultadosRecientes = useMemo(
-    () =>
-      todosPartidos
-        .filter(p => p.estado === 'finalizado')
-        .sort((a, b) => fechaHoraValue(b) - fechaHoraValue(a))
-        .slice(0, 5),
-    [todosPartidos]
-  );
-
-  const proximosPartidos = useMemo(
-    () =>
-      todosPartidos
-        .filter(p => p.estado === 'programado' || p.estado === 'en_juego')
-        .sort((a, b) => fechaHoraValue(a) - fechaHoraValue(b))
-        .slice(0, 5),
-    [todosPartidos]
-  );
-
-  if (loadingOrg || loadingComps) {
-    return (
-      <div className="flex min-h-dvh items-center justify-center">
-        <div className="text-center">
-          <div className="mb-4 h-8 w-8 animate-spin rounded-full border-4 border-brand-200 border-t-brand-600 mx-auto"></div>
-          <p className="text-slate-600">Cargando organización...</p>
-        </div>
-      </div>
-    );
+  if (cargandoOrg || cargandoComps) {
+    return <div className={MARCO}><Aviso>Cargando organización…</Aviso></div>;
   }
-
   if (errorOrg || !organizacion) {
     return (
-      <div className="flex min-h-dvh items-center justify-center">
-        <div className="text-center">
-          <p className="mb-4 text-red-600">No se pudo cargar la organización.</p>
-          <button
-            onClick={() => navigate('/competencias?vista=organizaciones')}
-            className="rounded-lg bg-brand-600 px-4 py-2 text-white hover:bg-brand-700"
-          >
-            Volver a organizaciones
-          </button>
-        </div>
+      <div className={`${MARCO} items-center justify-center`}>
+        <p className="text-red-600">No se pudo cargar la organización.</p>
+        <Link to="/competencias?vista=organizaciones" className="rounded-lg bg-brand-600 px-4 py-2.5 text-white hover:bg-brand-700">
+          Ver organizaciones
+        </Link>
       </div>
     );
   }
 
-  // Solo pasamos a header con video si la URL cargada es reconocible: una mal pegada tiene que
-  // dejar el header claro de siempre, no un bloque negro vacío.
-  const tieneVideo = !!extraerYoutubeId(organizacion.videoFondoUrl);
+  const redes = REDES.flatMap(([clave, nombre]) => {
+    const url = organizacion.redesSociales?.[clave];
+    return url ? [{ nombre, url: conProtocolo(url) }] : [];
+  });
+  const tieneInfo = !!(organizacion.descripcion || organizacion.sitioWeb);
+  const enlace = 'inline-flex h-11 shrink-0 items-center text-xs font-medium text-slate-200 hover:text-white hover:underline';
 
   return (
-    <div className="min-h-dvh bg-slate-50 py-8">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <button
-          onClick={() => navigate('/competencias?vista=organizaciones')}
-          className="mb-4 text-sm text-slate-500 hover:text-slate-700 flex items-center gap-1"
-        >
-          ← Volver a organizaciones
-        </button>
-
-        <div
-          className={`relative mb-8 overflow-hidden rounded-2xl shadow-card ${
-            tieneVideo ? 'bg-slate-900' : 'border border-slate-200 bg-white'
-          }`}
-        >
-          {tieneVideo && (
-            <>
-              <VideoFondoYoutube url={organizacion.videoFondoUrl} />
-              {/* Velo oscuro: sin esto el texto queda ilegible apenas el video tenga un plano claro. */}
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/75 to-slate-950/30" />
-            </>
+    <div className={MARCO}>
+      <header className="relative shrink-0 overflow-hidden rounded-xl bg-gradient-to-r from-slate-950 to-brand-900 text-white shadow-card">
+        {/* No dibuja nada si la URL no es reconocible: queda el degradé. */}
+        <VideoFondoYoutube url={organizacion.videoFondoUrl} />
+        {/* Velo: sin esto el texto queda ilegible apenas el video tenga un plano claro. */}
+        <div className="pointer-events-none absolute inset-0 bg-slate-950/60" />
+        <div className="relative flex items-center gap-2 p-2.5 sm:gap-3 sm:p-4">
+          <BackButton
+            fallback="/competencias?vista=organizaciones"
+            label=""
+            aria-label="Volver"
+            className="h-11 w-8 shrink-0 justify-center text-lg !text-white"
+          />
+          {organizacion.logoUrl && (
+            <img src={organizacion.logoUrl} alt="" className="h-12 w-12 shrink-0 rounded-full bg-white object-contain p-0.5 sm:h-16 sm:w-16" />
           )}
-          <div
-            className={`relative flex gap-4 p-6 ${
-              tieneVideo ? 'min-h-[240px] items-end sm:min-h-[300px]' : 'items-start'
-            }`}
+          <div className="min-w-0 flex-1">
+            <h1 className="line-clamp-2 text-base font-black leading-tight sm:text-2xl">{organizacion.nombre}</h1>
+            {(redes.length > 0 || tieneInfo) && (
+              <div className="-mb-2.5 -mt-2 flex h-11 gap-3 overflow-x-auto overflow-y-hidden">
+                {tieneInfo && (
+                  <button ref={botonInfo} type="button" onClick={() => setVerInfo(true)} className={enlace}>Info</button>
+                )}
+                {redes.map((r) => (
+                  <a key={r.nombre} href={r.url} target="_blank" rel="noopener noreferrer" className={enlace}>{r.nombre}</a>
+                ))}
+              </div>
+            )}
+          </div>
+          <Link
+            to={isAuthenticated ? '/perfil' : `/login?redirect=${encodeURIComponent(`/organizaciones/${id}`)}`}
+            className="inline-flex min-h-[44px] shrink-0 items-center rounded-lg bg-white px-3 text-sm font-semibold text-slate-900 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300 sm:px-4"
           >
-            {organizacion.logoUrl && (
-              <img
-                src={organizacion.logoUrl}
-                alt={`Logo de ${organizacion.nombre}`}
-                className={`h-16 w-16 shrink-0 rounded-full object-cover ${
-                  tieneVideo ? 'ring-2 ring-white/70' : ''
-                }`}
-              />
-            )}
-            <div>
-              <h1 className={`text-3xl font-bold ${tieneVideo ? 'text-white' : 'text-slate-900'}`}>
-                {organizacion.nombre}
-              </h1>
-              {organizacion.descripcion && (
-                <p className={`mt-1 ${tieneVideo ? 'text-slate-200' : 'text-slate-600'}`}>
-                  {organizacion.descripcion}
-                </p>
-              )}
-              {(organizacion.sitioWeb || (organizacion.redesSociales && Object.values(organizacion.redesSociales).some(Boolean))) && (
-                <div className="mt-2">
-                  <p className={`mb-1.5 text-xs ${tieneVideo ? 'text-slate-300' : 'text-slate-500'}`}>
-                    <span className={`font-semibold ${tieneVideo ? 'text-white' : 'text-slate-600'}`}>¿Querés participar?</span> Contactalos por acá:
-                  </p>
-                  <div className="flex flex-wrap items-center gap-3">
-                    {organizacion.sitioWeb && (
-                      <a
-                        href={organizacion.sitioWeb.startsWith('http') ? organizacion.sitioWeb : `https://${organizacion.sitioWeb}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className={`text-sm hover:underline ${tieneVideo ? 'text-brand-200' : 'text-brand-600'}`}
-                      >
-                        Sitio web
-                      </a>
-                    )}
-                    {([
-                      ['instagram', 'Instagram'],
-                      ['facebook', 'Facebook'],
-                      ['twitter', 'X / Twitter'],
-                      ['tiktok', 'TikTok'],
-                      ['youtube', 'YouTube'],
-                    ] as const).map(([key, label]) => {
-                      const url = organizacion.redesSociales?.[key];
-                      if (!url) return null;
-                      return (
-                        <a
-                          key={key}
-                          href={url.startsWith('http') ? url : `https://${url}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className={`text-sm hover:underline ${tieneVideo ? 'text-brand-200' : 'text-brand-600'}`}
-                        >
-                          {label}
-                        </a>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
+            {isAuthenticated ? 'Mi cuenta' : 'Ingresar'}
+          </Link>
         </div>
+      </header>
 
-        {/* Sedes */}
-        {sedes.length > 0 && (
-          <div className="mb-10">
-            <h2 className="mb-3 text-lg font-semibold text-slate-900">Sedes</h2>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {sedes.map((sede) => (
-                <button
-                  key={sede.id}
-                  onClick={() => navigate(`/sedes/${sede.id}`)}
-                  className="rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-card hover:border-brand-300 transition-colors"
-                >
-                  <p className="font-semibold text-slate-900">{sede.nombre}</p>
-                  {sede.direccion && <p className="mt-0.5 text-sm text-slate-500">{sede.direccion}</p>}
-                  {sede.canchas && sede.canchas.length > 0 && (
-                    <p className="mt-2 text-xs text-muted">{sede.canchas.join(' · ')}</p>
-                  )}
-                </button>
-              ))}
-            </div>
-          </div>
+      <Tabs
+        items={PESTANAS}
+        value={pestana}
+        onChange={irA}
+        variante="segmentado"
+        fullWidth
+        idBase="org"
+        aria-label="Secciones de la organización"
+        className="shrink-0 [&>button]:px-1"
+      />
+
+      <TabPanel idBase="org" id={pestana} className="min-h-0 flex-1 focus:outline-none">
+        {pestana === 'inicio' && (
+          <InicioOrganizacion
+            organizacion={organizacion.nombre}
+            ligas={vigentes}
+            partidos={(sinProximos ? ultimos.data : proximos.data) ?? []}
+            sonResultados={sinProximos && (ultimos.data?.length ?? 0) > 0}
+            cargando={proximos.isLoading || ultimos.isLoading}
+            error={errorComps || proximos.isError || ultimos.isError}
+            onVerLigas={() => irA('ligas')}
+          />
         )}
 
-        {/* Novedades */}
-        {!loadingPartidos && (resultadosRecientes.length > 0 || proximosPartidos.length > 0) && (
-          <div className="mb-10 grid gap-6 lg:grid-cols-2">
-            {proximosPartidos.length > 0 && (
-              <div>
-                <h2 className="mb-3 text-lg font-semibold text-slate-900">Próximos partidos</h2>
-                <div className="grid gap-4">
-                  {proximosPartidos.map((partido) => (
-                    <PartidoCard
-                      key={partido.id}
-                      partido={partido}
-                      onClick={() => navigate(`/partidos/${partido.id}`)}
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
-            {resultadosRecientes.length > 0 && (
-              <div>
-                <h2 className="mb-3 text-lg font-semibold text-slate-900">Resultados recientes</h2>
-                <div className="grid gap-4">
-                  {resultadosRecientes.map((partido) => (
-                    <PartidoCard
-                      key={partido.id}
-                      partido={partido}
-                      onClick={() => navigate(`/partidos/${partido.id}`)}
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
+        {pestana === 'calendario' && (
+          historial.isLoading ? <Aviso>Cargando calendario…</Aviso>
+            : errorComps || historial.isError ? <Aviso>No se pudo cargar el calendario.</Aviso>
+              : partidos.length === 0 ? <Aviso>Todavía no hay partidos con fecha.</Aviso>
+                : <PartidoCalendar partidos={partidos} ajustado fechaInicial={fechaParaAbrir(partidos)} />
         )}
 
-        {/* Competencias agrupadas por estado */}
-        {competenciasOrg.length === 0 ? (
-          <div className="text-center py-12">
-            <p className="text-slate-500">Esta organización todavía no tiene competencias.</p>
-          </div>
-        ) : (
-          gruposCompetencias
-            .filter(g => g.competencias.length > 0)
-            .map(({ titulo, competencias: comps }) => (
-              <div key={titulo} className="mb-10">
-                <h2 className="mb-3 text-lg font-semibold text-slate-900">{titulo}</h2>
-                <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                  {comps.map((competencia) => (
-                    <CompetenciaCard
-                      key={competencia.id}
-                      competencia={competencia}
-                      variante={mapEstadoVariante(competencia.estado)}
-                      onClick={() => navigate(`/competencias/${competencia.id}`)}
-                    />
+        {pestana === 'ligas' && (
+          errorComps ? <Aviso>No se pudieron cargar las competencias.</Aviso>
+            : grupos.length === 0 ? <Aviso>Esta organización todavía no tiene competencias.</Aviso>
+              : (
+                <div className="h-full space-y-4 overflow-y-auto overscroll-contain pb-14 lg:pb-2">
+                  {grupos.map((g) => (
+                    <section key={g.estado} aria-label={g.titulo}>
+                      <h2 className="mb-1.5 text-sm font-bold text-slate-900">{g.titulo}</h2>
+                      <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                        {g.competencias.map((c) => (
+                          <CompetenciaCard key={c.id} competencia={{ ...c, nombre: nombreCorto(c.nombre || 'Competencia', organizacion.nombre), organizacion: undefined }} variante={g.estado} onClick={() => navigate(`/competencias/${c.id}`)} />
+                        ))}
+                      </div>
+                    </section>
                   ))}
                 </div>
-              </div>
-            ))
+              )
         )}
-      </div>
+
+        {pestana === 'sedes' && (
+          sedes.isLoading || historial.isLoading ? <Aviso>Cargando sedes…</Aviso>
+            : sedes.isError ? <Aviso>No se pudieron cargar las sedes.</Aviso>
+              : susSedes.length === 0 ? <Aviso>Esta organización todavía no tiene sedes.</Aviso>
+                : <SedesOrganizacion sedes={susSedes} partidosPorSede={partidosPorSede} />
+        )}
+      </TabPanel>
+
+      <Overlay isOpen={verInfo} onClose={cerrarInfo} presentacion="sheet" title={organizacion.nombre}>
+        <div className="space-y-3 p-4 text-sm text-slate-700">
+          {organizacion.descripcion && <p className="whitespace-pre-line">{organizacion.descripcion}</p>}
+          {organizacion.sitioWeb && (
+            <a href={conProtocolo(organizacion.sitioWeb)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] items-center font-semibold text-brand-700 hover:underline">
+              Ir al sitio web
+            </a>
+          )}
+        </div>
+      </Overlay>
     </div>
   );
 };

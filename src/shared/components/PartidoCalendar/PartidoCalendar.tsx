@@ -74,6 +74,10 @@ export interface PartidoCalendarProps {
   escalaInicial?: Escala;
   labelFn?: (p: Partido) => string;
   onPartidoClick?: (p: Partido) => void;
+  /** Mes con el que abre. Por defecto, el actual. */
+  fechaInicial?: Date;
+  /** Sólo el mes, repartido en el alto del contenedor: para pantallas sin scroll. */
+  ajustado?: boolean;
 }
 
 export const PartidoCalendar: React.FC<PartidoCalendarProps> = ({
@@ -81,10 +85,12 @@ export const PartidoCalendar: React.FC<PartidoCalendarProps> = ({
   escalaInicial = 'mensual',
   labelFn = defaultLabel,
   onPartidoClick,
+  fechaInicial,
+  ajustado = false,
 }) => {
   const navigate = useNavigate();
-  const [escala, setEscala] = useState<Escala>(escalaInicial);
-  const [cursor, setCursor] = useState<Date>(todayUTC());
+  const [escala, setEscala] = useState<Escala>(ajustado ? 'mensual' : escalaInicial);
+  const [cursor, setCursor] = useState<Date>(fechaInicial ?? todayUTC());
   const [diaSeleccionado, setDiaSeleccionado] = useState<string | null>(null);
   const [partidoStats, setPartidoStats] = useState<Partido | null>(null);
 
@@ -154,7 +160,7 @@ export const PartidoCalendar: React.FC<PartidoCalendarProps> = ({
         disabled={items.length === 0}
         onClick={() => setDiaSeleccionado(key)}
         className={`flex flex-col items-stretch rounded-lg border p-1 sm:p-1.5 text-left transition-colors ${
-          opts.compact ? 'min-h-[40px] sm:min-h-[52px]' : 'min-h-[52px] sm:min-h-[88px]'
+          ajustado ? 'min-h-0 min-w-0' : opts.compact ? 'min-h-[40px] sm:min-h-[52px]' : 'min-h-[52px] sm:min-h-[88px]'
         } ${
           opts.fueraDeMes ? 'border-transparent bg-slate-50/50 opacity-40' : 'border-slate-100 bg-white'
         } ${items.length > 0 ? 'hover:border-brand-300 hover:shadow-sm cursor-pointer' : 'cursor-default'} ${
@@ -203,26 +209,32 @@ export const PartidoCalendar: React.FC<PartidoCalendarProps> = ({
   };
 
   return (
-    <div>
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
-        <SegmentedToggle
-          className="w-full justify-between sm:w-auto sm:justify-start"
-          options={[
-            { value: 'semanal', label: 'Semanal' },
-            { value: 'mensual', label: 'Mensual' },
-            { value: 'anual', label: 'Anual' },
-          ]}
-          value={escala}
-          onChange={(v) => setEscala(v as Escala)}
-        />
+    <div className={ajustado ? 'flex h-full flex-col' : undefined}>
+      <div className={ajustado ? 'mb-1 flex shrink-0 items-center justify-between gap-3' : 'flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4'}>
+        {ajustado ? (
+          <h2 className="text-sm font-bold text-slate-900" aria-live="polite">
+            {MONTHS[cursor.getUTCMonth()]} {cursor.getUTCFullYear()}
+          </h2>
+        ) : (
+          <SegmentedToggle
+            className="w-full justify-between sm:w-auto sm:justify-start"
+            options={[
+              { value: 'semanal', label: 'Semanal' },
+              { value: 'mensual', label: 'Mensual' },
+              { value: 'anual', label: 'Anual' },
+            ]}
+            value={escala}
+            onChange={(v) => setEscala(v as Escala)}
+          />
+        )}
         <div className="flex items-center justify-center gap-1">
-          <button onClick={() => navegar(-1)} className="h-8 w-8 flex items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50">
+          <button onClick={() => navegar(-1)} aria-label="Anterior" className={`${ajustado ? 'h-11 w-11' : 'h-8 w-8'} flex items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50`}>
             ‹
           </button>
-          <button onClick={irAHoy} className="px-3 h-8 rounded-lg border border-slate-200 text-xs font-medium text-slate-600 hover:bg-slate-50">
+          <button onClick={irAHoy} className={`px-3 ${ajustado ? 'h-11' : 'h-8'} rounded-lg border border-slate-200 text-xs font-medium text-slate-600 hover:bg-slate-50`}>
             Hoy
           </button>
-          <button onClick={() => navegar(1)} className="h-8 w-8 flex items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50">
+          <button onClick={() => navegar(1)} aria-label="Siguiente" className={`${ajustado ? 'h-11 w-11' : 'h-8 w-8'} flex items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50`}>
             ›
           </button>
         </div>
@@ -245,18 +257,20 @@ export const PartidoCalendar: React.FC<PartidoCalendarProps> = ({
       )}
 
       {escala === 'mensual' && (
-        <div>
-          <h3 className="mb-3 text-sm font-semibold text-slate-600">
-            {MONTHS[cursor.getUTCMonth()]} {cursor.getUTCFullYear()}
-          </h3>
+        <div className={ajustado ? 'flex min-h-0 flex-1 flex-col' : undefined}>
+          {!ajustado && (
+            <h3 className="mb-3 text-sm font-semibold text-slate-600">
+              {MONTHS[cursor.getUTCMonth()]} {cursor.getUTCFullYear()}
+            </h3>
+          )}
           <div className="grid grid-cols-7 gap-1 text-center mb-1">
             {WEEKDAYS.map((w) => (
               <div key={w} className="text-2xs font-bold uppercase text-muted">{w}</div>
             ))}
           </div>
-          <div className="grid grid-cols-7 gap-0.5 sm:gap-1.5">
+          <div className={`grid grid-cols-7 gap-0.5 ${ajustado ? 'min-h-0 flex-1 grid-rows-6 sm:gap-1' : 'sm:gap-1.5'}`}>
             {getMonthGridDays(cursor).map((date) =>
-              renderDayCell(date, { fueraDeMes: date.getUTCMonth() !== cursor.getUTCMonth(), maxChips: MAX_CHIPS_MENSUAL })
+              renderDayCell(date, { fueraDeMes: date.getUTCMonth() !== cursor.getUTCMonth(), maxChips: ajustado ? 1 : MAX_CHIPS_MENSUAL })
             )}
           </div>
         </div>
