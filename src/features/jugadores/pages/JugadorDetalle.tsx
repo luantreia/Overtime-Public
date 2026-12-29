@@ -1,6 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { useParams, useSearchParams, Link } from 'react-router-dom';
 import { usePageTitle } from '../../../shared/hooks/usePageTitle';
+import { esEntrenador, esSoloCuerpoTecnico } from '../../../shared/utils/cuerpoTecnico';
 import { useQuery } from '@tanstack/react-query';
 import { JugadorService } from '../services/jugadorService';
 import { CompetenciaService } from '../../competencias/services/competenciaService';
@@ -164,8 +165,11 @@ const JugadorDetalle: React.FC = () => {
 
   const equiposActivosAgrupados = useMemo(() => groupByEquipo(equiposActivos), [equiposActivos]);
 
+  const equiposQueEntrena = equiposActivosAgrupados.filter((g) => g.contratos.some(esEntrenador));
+  const soloEntrena = esSoloCuerpoTecnico(equiposActivos);
+
   usePageTitle(jugador?.nombre, jugador ? {
-    description: `${jugador.nombre}${jugador.alias ? ` (${jugador.alias})` : ''}: jugador de dodgeball${jugador.nacionalidad ? ` de ${jugador.nacionalidad}` : ''}. Equipos, partidos y estadísticas individuales.`,
+    description: `${jugador.nombre}${jugador.alias ? ` (${jugador.alias})` : ''}: ${soloEntrena ? 'entrenador' : 'jugador'} de dodgeball${jugador.nacionalidad ? ` de ${jugador.nacionalidad}` : ''}. Equipos, partidos y estadísticas individuales.`,
     image: jugador.foto,
     jsonLd: {
       '@type': 'Person',
@@ -312,6 +316,11 @@ const JugadorDetalle: React.FC = () => {
               <h1 className="text-2xl sm:text-4xl font-black text-slate-900 leading-tight">{jugador.nombre}</h1>
               {jugador.alias && (
                 <p className="text-lg sm:text-xl text-brand-600 font-bold italic">@{jugador.alias}</p>
+              )}
+              {equiposQueEntrena.length > 0 && (
+                <p className="mt-1 text-sm font-semibold text-slate-600">
+                  Entrenador de {equiposQueEntrena.map((g) => g.equipo?.nombre).filter(Boolean).join(', ')}
+                </p>
               )}
             </div>
 

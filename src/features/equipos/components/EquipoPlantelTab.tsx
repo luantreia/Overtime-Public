@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { formatDate } from '../../../shared/utils/formatDate';
 import { EquipoService, type Equipo } from '../services/equipoService';
+import { esSoloCuerpoTecnico } from '../../../shared/utils/cuerpoTecnico';
 import { Tabs } from 'overtime-kit';
 
 interface EquipoPlantelTabProps {
@@ -22,6 +23,45 @@ const groupByJugador = (list: any[]) => {
     contratos: g.contratos.sort((a, b) => new Date(b.desde || 0).getTime() - new Date(a.desde || 0).getTime()),
   }));
 };
+
+const TarjetaIntegrante: React.FC<{ jugador: any; contratos: any[] }> = ({ jugador, contratos }) => (
+  <Link
+    to={`/jugadores/${jugador?._id || jugador?.id}`}
+    className="flex items-center gap-4 p-4 bg-white border border-slate-200 rounded-xl shadow-sm hover:border-brand-200 transition-colors"
+  >
+    <div className="h-12 w-12 rounded-xl bg-slate-50 flex items-center justify-center overflow-hidden border border-slate-100 flex-shrink-0">
+      {jugador?.foto ? (
+        <img src={jugador.foto} alt={jugador.nombre} className="h-full w-full object-cover" />
+      ) : (
+        <span className="text-xl font-bold text-muted">{jugador?.nombre?.charAt(0) || '?'}</span>
+      )}
+    </div>
+    <div className="flex-1 min-w-0">
+      <div className="font-bold text-slate-900 truncate flex items-center gap-1.5">
+        {jugador?.nombre}
+      </div>
+      {contratos.length === 1 ? (
+        <div className="text-xs text-slate-500 flex items-center gap-2">
+          {contratos[0].numeroCamiseta && (
+            <span className="bg-slate-100 px-1.5 py-0.5 rounded font-mono text-slate-700">#{contratos[0].numeroCamiseta}</span>
+          )}
+          <span className="capitalize">{contratos[0].rol || 'Jugador'}</span>
+        </div>
+      ) : (
+        <div className="mt-1 space-y-0.5">
+          <span className="text-2xs font-bold text-brand-600 uppercase tracking-wider">{contratos.length} contratos</span>
+          {contratos.map((c: any) => (
+            <div key={c._id} className="text-[11px] text-muted flex items-center gap-1.5">
+              <span className="capitalize">{c.rol || 'jugador'}</span>
+              <span>·</span>
+              <span>{c.desde ? formatDate(c.desde) : '—'} – {c.hasta ? formatDate(c.hasta) : 'presente'}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  </Link>
+);
 
 export const EquipoPlantelTab: React.FC<EquipoPlantelTabProps> = ({ equipo }) => {
   const [activeTab, setActiveTab] = useState<'actual' | 'historial'>('actual');
@@ -74,6 +114,11 @@ export const EquipoPlantelTab: React.FC<EquipoPlantelTabProps> = ({ equipo }) =>
     return jugadoresHistorialAgrupados.filter(({ jugador }) => idsPermitidos.has(jugador?._id || jugador?.id));
   }, [jugadoresHistorialAgrupados, filtroCategoria, grupoSeleccionado]);
 
+  const gruposActivos = [
+    { titulo: 'Jugadores', integrantes: jugadoresActivosFiltrados.filter((g) => !esSoloCuerpoTecnico(g.contratos)) },
+    { titulo: 'Cuerpo técnico', integrantes: jugadoresActivosFiltrados.filter((g) => esSoloCuerpoTecnico(g.contratos)) },
+  ].filter((g) => g.integrantes.length > 0);
+
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
@@ -108,45 +153,18 @@ export const EquipoPlantelTab: React.FC<EquipoPlantelTabProps> = ({ equipo }) =>
 
       {activeTab === 'actual' ? (
         jugadoresActivosFiltrados.length > 0 ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {jugadoresActivosFiltrados.map(({ jugador, contratos }) => (
-              <Link
-                key={jugador?._id || jugador?.id}
-                to={`/jugadores/${jugador?._id || jugador?.id}`}
-                className="flex items-center gap-4 p-4 bg-white border border-slate-200 rounded-xl shadow-sm hover:border-brand-200 transition-colors"
-              >
-                <div className="h-12 w-12 rounded-xl bg-slate-50 flex items-center justify-center overflow-hidden border border-slate-100 flex-shrink-0">
-                  {jugador?.foto ? (
-                    <img src={jugador.foto} alt={jugador.nombre} className="h-full w-full object-cover" />
-                  ) : (
-                    <span className="text-xl font-bold text-muted">{jugador?.nombre?.charAt(0) || '?'}</span>
-                  )}
+          <div className="space-y-8">
+            {gruposActivos.map(({ titulo, integrantes }) => (
+              <section key={titulo} aria-label={titulo}>
+                <h3 className="mb-3 text-sm font-semibold text-slate-700">
+                  {titulo} <span className="font-normal text-muted">({integrantes.length})</span>
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {integrantes.map(({ jugador, contratos }) => (
+                    <TarjetaIntegrante key={jugador?._id || jugador?.id} jugador={jugador} contratos={contratos} />
+                  ))}
                 </div>
-                <div className="flex-1 min-w-0">
-                  <div className="font-bold text-slate-900 truncate flex items-center gap-1.5">
-                    {jugador?.nombre}
-                  </div>
-                  {contratos.length === 1 ? (
-                    <div className="text-xs text-slate-500 flex items-center gap-2">
-                      {contratos[0].numeroCamiseta && (
-                        <span className="bg-slate-100 px-1.5 py-0.5 rounded font-mono text-slate-700">#{contratos[0].numeroCamiseta}</span>
-                      )}
-                      <span className="capitalize">{contratos[0].rol || 'Jugador'}</span>
-                    </div>
-                  ) : (
-                    <div className="mt-1 space-y-0.5">
-                      <span className="text-2xs font-bold text-brand-600 uppercase tracking-wider">{contratos.length} contratos</span>
-                      {contratos.map((c: any) => (
-                        <div key={c._id} className="text-[11px] text-muted flex items-center gap-1.5">
-                          <span className="capitalize">{c.rol || 'jugador'}</span>
-                          <span>·</span>
-                          <span>{c.desde ? formatDate(c.desde) : '—'} – {c.hasta ? formatDate(c.hasta) : 'presente'}</span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </Link>
+              </section>
             ))}
           </div>
         ) : (

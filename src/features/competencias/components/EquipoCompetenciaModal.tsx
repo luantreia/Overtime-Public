@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { esEntrenador } from '../../../shared/utils/cuerpoTecnico';
 import { Link, useNavigate } from 'react-router-dom';
 import ModalBase from '../../../shared/components/ModalBase/ModalBase';
 import Spinner from '../../../shared/components/ui/Spinner/Spinner';
@@ -133,6 +134,11 @@ export const EquipoCompetenciaModal: React.FC<EquipoCompetenciaModalProps> = ({
     [equipo._id]
   );
 
+  const gruposRoster = [
+    { titulo: 'Jugadores', integrantes: roster.filter((r) => !esEntrenador(r)) },
+    { titulo: 'Cuerpo técnico', integrantes: roster.filter(esEntrenador) },
+  ].filter((g) => g.integrantes.length > 0);
+
   if (!isOpen) return null;
 
   return (
@@ -170,26 +176,35 @@ export const EquipoCompetenciaModal: React.FC<EquipoCompetenciaModalProps> = ({
           ) : roster.length === 0 ? (
             <EmptyState message="Todavía no hay plantel cargado para esta temporada." icon="👤" />
           ) : (
-            <div className="grid gap-3 sm:grid-cols-2">
-              {roster.map((r) => {
-                const jugador = r.jugadorEquipo?.jugador;
-                if (!jugador) return null;
-                return (
-                  <div key={r._id} className="flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
-                    {jugador.foto ? (
-                      <img src={jugador.foto} alt={jugador.nombre} className="h-9 w-9 rounded-full object-cover flex-shrink-0" />
-                    ) : (
-                      <div className="h-9 w-9 rounded-full bg-brand-100 flex items-center justify-center text-xs font-bold text-brand-700 flex-shrink-0">
-                        {getInitials(jugador.nombre)}
-                      </div>
-                    )}
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-slate-900 truncate">{jugador.nombre}</p>
-                      {jugador.alias && <p className="text-xs text-slate-500 truncate">{jugador.alias}</p>}
-                    </div>
+            <div className="space-y-6">
+              {gruposRoster.map(({ titulo, integrantes }) => (
+                <section key={titulo} aria-label={titulo}>
+                  <h3 className="mb-2 text-sm font-semibold text-slate-700">
+                    {titulo} <span className="font-normal text-muted">({integrantes.length})</span>
+                  </h3>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {integrantes.map((r) => {
+                      const jugador = r.jugadorEquipo?.jugador;
+                      if (!jugador) return null;
+                      return (
+                        <div key={r._id} className="flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+                          {jugador.foto ? (
+                            <img src={jugador.foto} alt={jugador.nombre} className="h-9 w-9 rounded-full object-cover flex-shrink-0" />
+                          ) : (
+                            <div className="h-9 w-9 rounded-full bg-brand-100 flex items-center justify-center text-xs font-bold text-brand-700 flex-shrink-0">
+                              {getInitials(jugador.nombre)}
+                            </div>
+                          )}
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold text-slate-900 truncate">{jugador.nombre}</p>
+                            {jugador.alias && <p className="text-xs text-slate-500 truncate">{jugador.alias}</p>}
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
-                );
-              })}
+                </section>
+              ))}
             </div>
           )
         )}
