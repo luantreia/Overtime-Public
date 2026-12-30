@@ -77,6 +77,8 @@ export interface PartidoDestacado extends Partido {
   };
 }
 
+export type PuestoArbitral = { rol: string; puesto: string; nombre: string };
+
 export class PartidoService {
   private static readonly API_ENDPOINT = '/partidos';
 
@@ -193,6 +195,12 @@ export class PartidoService {
 
   static async getJugadorPartido(id: string): Promise<any[]> {
     const response = await fetchWithAuth<any[]>(`/jugador-partido?partido=${id}`);
+    return Array.isArray(response) ? response : [];
+  }
+
+  /** Árbitros, cronometrista y planillero: puesto y nombre. */
+  static async getCuerpoArbitral(partidoId: string): Promise<PuestoArbitral[]> {
+    const response = await fetchWithAuth<PuestoArbitral[]>(`/asignaciones-partido/publico/${partidoId}`);
     return Array.isArray(response) ? response : [];
   }
 
