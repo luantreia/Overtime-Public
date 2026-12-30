@@ -245,7 +245,13 @@ const CompetenciaDetalle: React.FC = () => {
     }
   }, [isRanked, activeTab, updateParams]);
 
-  const edicionId = (certamen && certamen.categorias.length > 1 ? certamen.ediciones : []).find((e) => e.categorias.some((c) => c.temporada === selectedTemporada))?._id;
+  const edicion = certamen?.ediciones.find((e) => e.categorias.some((c) => c.temporada === selectedTemporada));
+  const edicionId = certamen && certamen.categorias.length > 1 ? edicion?._id : undefined;
+  const { data: anfitrionasSueltas } = useQuery({
+    queryKey: ['anfitrionas', selectedTemporada],
+    queryFn: () => CertamenService.anfitrionas(selectedTemporada),
+    enabled: !!competencia && !isRanked && !certamenId && !!selectedTemporada && selectedTemporada !== 'global',
+  });
 
   if (loading) {
     return <LoadingSpinner fullScreen message="Cargando competencia..." />;
@@ -273,6 +279,7 @@ const CompetenciaDetalle: React.FC = () => {
           isRanked={isRanked}
           onBack={goBack}
           enlaceCertamen={edicionId ? `/certamenes/${certamenId}?edicion=${edicionId}` : undefined}
+          anfitrionas={edicion?.anfitrionas ?? anfitrionasSueltas}
         />
         {certamen && <CategoriasCertamen certamen={certamen} competenciaId={id!} temporadaId={selectedTemporada} tab={activeTab} />}
 

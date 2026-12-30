@@ -6,6 +6,7 @@ import { FilterBar } from '../../../shared/components';
 import { EmptyState } from '../../../shared/components';
 import { CompetenciaService, type Competencia } from '../services/competenciaService';
 import { mapEstadoVariante, type CompetenciaEstadoVariante } from '../../../shared/utils/competenciaEstado';
+import { EtiquetaNueva } from '../components/organizacion/OrganizacionNueva';
 import { agruparCompetencias, porEstado, type ItemCompetencia } from '../utils/agruparCompetencias';
 
 const ESTADO_FILTROS: { value: CompetenciaEstadoVariante | ''; label: string }[] = [
@@ -16,7 +17,7 @@ const ESTADO_FILTROS: { value: CompetenciaEstadoVariante | ''; label: string }[]
   { value: 'cancelada', label: 'Canceladas' },
 ];
 
-type Grupo = { id: string; nombre: string; logo?: string; competencias: ItemCompetencia[] };
+type Grupo = { id: string; nombre: string; logo?: string; nueva: boolean; competencias: ItemCompetencia[] };
 
 const FilaCompetencia = ({ c }: { c: ItemCompetencia }) => {
   const { foto: img, variante, detalle } = c;
@@ -73,14 +74,14 @@ const Competencias: React.FC = () => {
       const org = c.categorias[0].organizacion;
       if (q && ![c.nombre, org?.nombre || '', ...c.categorias.map((x) => x.nombre)].some((n) => n.toLowerCase().includes(q))) continue;
       const id = org?._id || org?.id || 'sin-org';
-      if (!map.has(id)) map.set(id, { id, nombre: org?.nombre || 'Sin organización', logo: org?.logo, competencias: [] });
+      if (!map.has(id)) map.set(id, { id, nombre: org?.nombre || 'Sin organización', logo: org?.logo, nueva: !!org?.nueva, competencias: [] });
       map.get(id)!.competencias.push(c);
     }
     const lista = [...map.values()];
     for (const g of lista) {
       g.competencias.sort(porEstado);
     }
-    return lista.sort((a, b) => b.competencias.length - a.competencias.length);
+    return lista.sort((a, b) => Number(a.nueva) - Number(b.nueva) || b.competencias.length - a.competencias.length);
   }, [competencias, estadoFiltro, busqueda]);
 
   if (isLoading) {
@@ -149,6 +150,7 @@ const Competencias: React.FC = () => {
                       <Link to={`/organizaciones/${g.id}`} className="hover:text-brand-600">{g.nombre}</Link>
                     ) : g.nombre}
                   </h2>
+                  {g.nueva && <EtiquetaNueva />}
                   <span className="flex-shrink-0 text-2xs font-semibold text-muted">{g.competencias.length}</span>
                 </header>
                 <ul className="divide-y divide-slate-100">

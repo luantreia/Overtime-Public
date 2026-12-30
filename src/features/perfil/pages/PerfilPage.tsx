@@ -113,9 +113,7 @@ const PerfilPage = () => {
 
   const handleSolicitudSuccess = () => {
     addToast(
-      prefillTipo === 'usuario-crear-organizacion'
-        ? { type: 'success', title: 'Pedido enviado', message: 'Cuando la aprobemos te avisamos acá en tu perfil, con el link al panel donde vas a armar tus torneos.' }
-        : { type: 'success', title: 'Solicitud enviada', message: 'Será revisada por un administrador.' },
+      { type: 'success', title: 'Solicitud enviada', message: 'Será revisada por un administrador.' },
     );
     handleCloseSolicitud();
   };
@@ -484,12 +482,11 @@ const PerfilPage = () => {
         {/* Crear entidades */}
         <div className="rounded-2xl bg-white p-6 shadow-sm border border-slate-100">
           <h2 className="text-sm font-black text-muted uppercase tracking-widest mb-1">Crear entidades</h2>
-          <p className="text-xs text-slate-500 mb-5">Las solicitudes son revisadas por administradores antes de publicarse.</p>
+          <p className="text-xs text-slate-500 mb-5">Los jugadores y equipos se revisan antes de publicarse. La organización queda lista en el momento.</p>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             {[
               { tipo: 'usuario-crear-jugador' as SolicitudEdicionTipo, label: 'Jugador', icon: '👤', color: 'bg-blue-50 text-blue-600' },
               { tipo: 'usuario-crear-equipo' as SolicitudEdicionTipo, label: 'Equipo', icon: '👥', color: 'bg-green-50 text-green-600' },
-              { tipo: 'usuario-crear-organizacion' as SolicitudEdicionTipo, label: 'Organización', icon: '🏢', color: 'bg-purple-50 text-purple-600' },
             ].map(({ tipo, label, icon, color }) => (
               <button
                 key={tipo}
@@ -500,6 +497,13 @@ const PerfilPage = () => {
                 <span className="text-xs font-semibold text-slate-700">{label}</span>
               </button>
             ))}
+            <a
+              href={`${ORGANIZACIONES_URL}/organizacion/nueva`}
+              className="flex flex-col items-center gap-2 rounded-xl border border-slate-200 p-4 text-center hover:border-brand-300 hover:bg-brand-50 transition-all"
+            >
+              <span aria-hidden="true" className="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-50 text-xl text-purple-600">🏢</span>
+              <span className="text-xs font-semibold text-slate-700">Organización</span>
+            </a>
           </div>
         </div>
 

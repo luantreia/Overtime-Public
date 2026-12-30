@@ -12,6 +12,7 @@ import { agruparCompetencias } from '../utils/agruparCompetencias';
 import { OrganizacionService, type RedesSociales } from '../services/organizacionService';
 import { AfiliacionService } from '../services/afiliacionService';
 import AfiliacionesOrganizacion from '../components/organizacion/AfiliacionesOrganizacion';
+import OrganizacionNueva, { EtiquetaNueva } from '../components/organizacion/OrganizacionNueva';
 import InicioOrganizacion from '../components/organizacion/InicioOrganizacion';
 import SedesOrganizacion, { sedesDeOrganizacion } from '../components/organizacion/SedesOrganizacion';
 import { fechaParaAbrir, nombreCorto, traerHistorial, traerProximos, traerUltimos } from '../components/organizacion/partidosOrganizacion';
@@ -59,11 +60,12 @@ const OrganizacionDetalle: React.FC = () => {
   // `replace`: la flecha de volver sale de la organización, no recorre las pestañas.
   const irA = (tab: Pestana) => setParams(tab === 'inicio' ? {} : { tab }, { replace: true });
 
-  const [panel, setPanel] = useState<'info' | 'afiliaciones' | null>(null);
+  const [panel, setPanel] = useState<'info' | 'afiliaciones' | 'nueva' | null>(null);
+  const botonNueva = useRef<HTMLButtonElement>(null);
   const botonInfo = useRef<HTMLButtonElement>(null);
   const botonAfiliaciones = useRef<HTMLButtonElement>(null);
   const cerrarPanel = () => {
-    const boton = panel === 'info' ? botonInfo : botonAfiliaciones;
+    const boton = panel === 'info' ? botonInfo : panel === 'nueva' ? botonNueva : botonAfiliaciones;
     setPanel(null);
     // Overlay no devuelve el foco al cerrarse.
     setTimeout(() => boton.current?.focus(), 0);
@@ -187,8 +189,11 @@ const OrganizacionDetalle: React.FC = () => {
           )}
           <div className="min-w-0 flex-1">
             <h1 className="line-clamp-2 text-base font-black leading-tight sm:text-2xl">{organizacion.nombre}</h1>
-            {(redes.length > 0 || tieneInfo || tieneAfiliaciones) && (
+            {(redes.length > 0 || tieneInfo || tieneAfiliaciones || organizacion.nueva) && (
               <div className="-mb-2.5 -mt-2 flex h-11 gap-3 overflow-x-auto overflow-y-hidden">
+                {organizacion.nueva && (
+                  <button ref={botonNueva} type="button" onClick={() => setPanel('nueva')} aria-label="Nueva: qué quiere decir" className={enlace}><EtiquetaNueva /></button>
+                )}
                 {tieneInfo && (
                   <button ref={botonInfo} type="button" onClick={() => setPanel('info')} className={enlace}>Info</button>
                 )}
@@ -268,6 +273,10 @@ const OrganizacionDetalle: React.FC = () => {
           <AfiliacionesOrganizacion datos={afiliaciones} onIr={() => setPanel(null)} />
         </Overlay>
       )}
+
+      <Overlay isOpen={panel === 'nueva'} onClose={cerrarPanel} presentacion="sheet" title="Organización nueva">
+        <OrganizacionNueva organizacion={organizacion} />
+      </Overlay>
 
       <Overlay isOpen={panel === 'info'} onClose={cerrarPanel} presentacion="sheet" title={organizacion.nombre}>
         <div className="space-y-3 p-4 text-sm text-slate-700">

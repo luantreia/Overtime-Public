@@ -63,8 +63,7 @@ const ROLES: Rol[] = [
     icono: '🏆',
     frase: 'Querés armar un torneo o una liga para tu club o tu comunidad.',
     pasos: [
-      { titulo: 'Pedí tu organización', detalle: 'Desde tu perfil, pedí que tu organización quede habilitada.', enlace: { texto: 'Ir a mi perfil', href: '/perfil' } },
-      { titulo: 'Esperá la aprobación', detalle: 'Te avisamos cuando el equipo de Overtime revise tu pedido.', enlace: { texto: 'Ver solicitudes', href: '/solicitudes' } },
+      { titulo: 'Creá tu organización', detalle: 'Un club, una liga o una asociación. Queda lista en el momento.', enlace: { texto: 'Crear mi organización', href: `${ORGANIZACIONES_URL}/organizacion/nueva`, externo: true } },
       { titulo: 'Armá el torneo', detalle: 'Fases, fixture y tablas, desde el panel de organizaciones.', enlace: { texto: 'Ir al panel de organizaciones', href: ORGANIZACIONES_URL, externo: true } },
     ],
   },

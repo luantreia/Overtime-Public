@@ -9,6 +9,7 @@ export interface CategoriaDeEdicion {
   ganador: { _id: string; nombre: string; escudo?: string } | null;
   equipos: number;
 }
+export interface Anfitriona { _id: string; nombre: string; logo?: string | null }
 export interface EdicionCertamen {
   _id: string;
   nombre: string;
@@ -16,6 +17,8 @@ export interface EdicionCertamen {
   fechaFin: string | null;
   estado: 'proxima' | 'en_curso' | 'finalizada';
   categorias: CategoriaDeEdicion[];
+  /** Organizaciones que reciben esta edición. */
+  anfitrionas?: Anfitriona[];
 }
 export interface Certamen {
   _id: string;
@@ -29,5 +32,7 @@ export interface Certamen {
 }
 
 export const CertamenService = {
+  /** Para una competencia suelta: quién recibe esa temporada. */
+  anfitrionas: (temporadaId: string) => fetchWithAuth<Anfitriona[]>(`/anfitrionas?temporada=${temporadaId}`),
   getById: (id: string) => fetchWithAuth<Certamen>(`/certamenes/${id}`),
 };

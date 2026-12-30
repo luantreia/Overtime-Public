@@ -47,6 +47,17 @@ it('muestra la última edición y, al elegir otra, sus categorías con el campe�
   expect(screen.queryByRole('link', { name: 'Cloth Mixto' })).toBeNull();
 });
 
+it('dice quién fue la anfitriona, sólo en la edición que la tuvo', async () => {
+  const [e27, e25] = nacional.ediciones;
+  (CertamenService.getById as jest.Mock).mockResolvedValue({ ...nacional, ediciones: [e27, { ...e25, anfitrionas: [{ _id: 'cba', nombre: 'Dodgeball Córdoba' }] }] });
+  const { container } = montar('/certamenes/n');
+  await screen.findByRole('link', { name: 'Foam Masculino' });
+  expect(screen.queryByText(/Anfitriona/)).toBeNull();
+  fireEvent.change(screen.getByLabelText('Edición'), { target: { value: 'e25' } });
+  expect(screen.getByRole('link', { name: 'Dodgeball Córdoba' })).toHaveAttribute('href', '/organizaciones/cba');
+  expect((await axe(container)).violations).toEqual([]);
+});
+
 it('en la lista cada certamen es una fila, y se encuentra por cualquiera de sus categorías', async () => {
   const certamen = { _id: 'n', nombre: 'Torneo Nacional' };
   const organizacion = { _id: 'arg', nombre: 'Dodgeball Argentina' };

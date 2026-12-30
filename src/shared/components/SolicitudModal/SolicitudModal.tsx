@@ -81,14 +81,6 @@ export const SolicitudModal: React.FC<SolicitudModalProps> = ({
       return;
     }
 
-    if (
-      tipoSeleccionado === 'usuario-crear-organizacion' &&
-      !Object.values(datosPropuestos.contacto ?? {}).some((v) => typeof v === 'string' && v.trim())
-    ) {
-      addToast({ type: 'error', title: 'Falta un contacto', message: 'Dejá al menos una forma de contactarte.' });
-      return;
-    }
-
     try {
       const payload: SolicitudCrearPayload = {
         tipo: tipoSeleccionado as SolicitudEdicionTipo,
@@ -216,13 +208,6 @@ interface FormularioSolicitudDinamicoProps {
   valores: Record<string, any>;
   onChange: (valores: Record<string, any>) => void;
 }
-
-const CAMPOS_CONTACTO = [
-  { id: 'whatsapp', label: 'WhatsApp', placeholder: '+54 9 11 1234-5678', type: 'tel' },
-  { id: 'email', label: 'Email', placeholder: 'vos@tuorganizacion.com', type: 'email' },
-  { id: 'instagram', label: 'Instagram', placeholder: '@tuorganizacion', type: 'text' },
-  { id: 'otro', label: 'Otro', placeholder: 'Telegram, Facebook, web…', type: 'text' },
-] as const;
 
 const FormularioSolicitudDinamico: React.FC<FormularioSolicitudDinamicoProps> = ({
   tipo,
@@ -387,49 +372,6 @@ const FormularioSolicitudDinamico: React.FC<FormularioSolicitudDinamicoProps> = 
             value={valores.sitioWeb || ''}
             onChange={(v) => handleChange('sitioWeb', v)}
           />
-        </div>
-      );
-
-    // No existía: el formulario salía vacío ('Formulario no disponible') y la solicitud se
-    // mandaba con datosPropuestos {}, que el aprobador veía como 'Sin datos adicionales'.
-    case 'usuario-crear-organizacion':
-      return (
-        <div className="space-y-4">
-          <InputField
-            label="Nombre de la organización"
-            value={valores.nombre || ''}
-            onChange={(v) => handleChange('nombre', v)}
-            required
-          />
-          <TextAreaField
-            label="Descripción (opcional)"
-            value={valores.descripcion || ''}
-            onChange={(v) => handleChange('descripcion', v)}
-          />
-          <InputField
-            label="Sitio web (opcional)"
-            type="url"
-            value={valores.sitioWeb || ''}
-            onChange={(v) => handleChange('sitioWeb', v)}
-          />
-          <fieldset className="space-y-3 rounded-lg border border-slate-200 p-4">
-            <legend className="px-1 text-sm font-medium text-slate-700">
-              ¿Cómo te contactamos? <span className="text-red-500">*</span>
-            </legend>
-            <p className="text-xs text-slate-500">
-              Dejá al menos uno. Te escribimos antes de aprobarla. Sólo lo ve el equipo de Overtime.
-            </p>
-            {CAMPOS_CONTACTO.map((c) => (
-              <InputField
-                key={c.id}
-                label={c.label}
-                type={c.type}
-                placeholder={c.placeholder}
-                value={valores.contacto?.[c.id] || ''}
-                onChange={(v) => handleChange('contacto', { ...(valores.contacto || {}), [c.id]: v })}
-              />
-            ))}
-          </fieldset>
         </div>
       );
 

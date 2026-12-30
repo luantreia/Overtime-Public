@@ -8,7 +8,13 @@ export interface RedesSociales {
   youtube?: string;
 }
 
+export type MotivoReporte = 'se-hace-pasar' | 'no-existe' | 'contenido';
+
 export interface Organizacion {
+  /** Todavía no la avaló ninguna organización reconocida. */
+  nueva?: boolean;
+  /** Salió de los listados por reportes. */
+  oculta?: boolean;
   id: string;
   nombre: string;
   logoUrl?: string;
@@ -39,5 +45,9 @@ export class OrganizacionService {
   static async getById(id: string): Promise<Organizacion> {
     const data = await fetchWithAuth<any>(`${this.API_ENDPOINT}/${id}`);
     return mapOrganizacion(data);
+  }
+
+  static async reportar(id: string, motivo: MotivoReporte): Promise<void> {
+    await fetchWithAuth(`${this.API_ENDPOINT}/${id}/reportes`, { method: 'POST', body: { motivo } });
   }
 }

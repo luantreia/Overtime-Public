@@ -1,5 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import Anfitrionas from './Anfitrionas';
+import type { Anfitriona } from '../services/certamenService';
 import { type Competencia } from '../services/competenciaService';
 
 interface CompetenciaHeaderProps {
@@ -8,13 +10,15 @@ interface CompetenciaHeaderProps {
   onBack: () => void;
   /** La edición a la que pertenece, si es categoría de un certamen con varias. */
   enlaceCertamen?: string;
+  /** Quién recibe la temporada elegida. */
+  anfitrionas?: Anfitriona[];
 }
 
 /**
  * Encabezado compacto (una o dos líneas): volver, nombre, organización y chips de modalidad,
  * categoría, ranked y estado. La descripción larga queda en la pestaña Información.
  */
-export const CompetenciaHeader: React.FC<CompetenciaHeaderProps> = ({ competencia, isRanked, onBack, enlaceCertamen }) => {
+export const CompetenciaHeader: React.FC<CompetenciaHeaderProps> = ({ competencia, isRanked, onBack, enlaceCertamen, anfitrionas }) => {
   const c = competencia as any;
   return (
     <div className="flex items-center gap-3">
@@ -45,6 +49,7 @@ export const CompetenciaHeader: React.FC<CompetenciaHeaderProps> = ({ competenci
           {competencia.estado && (
             <span className="rounded-full bg-slate-100 px-2 py-0.5 font-medium capitalize text-slate-700">{competencia.estado.replace('_', ' ')}</span>
           )}
+          <Anfitrionas lista={anfitrionas} />
         </div>
       </div>
     </div>

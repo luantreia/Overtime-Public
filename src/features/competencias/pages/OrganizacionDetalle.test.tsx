@@ -10,7 +10,9 @@ import { SedeService } from '../../sedes/services/sedeService';
 import { PartidoService } from '../../partidos/services/partidoService';
 
 jest.mock('react-leaflet', () => ({ MapContainer: () => null, TileLayer: () => null, Marker: () => null, Popup: () => null }));
-jest.mock('../services/organizacionService', () => ({ OrganizacionService: { getById: jest.fn() } }));
+jest.mock('../services/organizacionService', () => ({ OrganizacionService: { getById: jest.fn(), reportar: jest.fn() } }));
+let mockUser: object | null = { id: 'u' };
+jest.mock('../../../app/providers/AuthContext', () => ({ useAuth: () => ({ user: mockUser }) }));
 jest.mock('../services/afiliacionService', () => ({ AfiliacionService: { deOrganizacion: jest.fn(), agenda: jest.fn() } }));
 jest.mock('../services/competenciaService', () => ({ CompetenciaService: { getAll: jest.fn() } }));
 jest.mock('../../sedes/services/sedeService', () => ({ SedeService: { getAll: jest.fn() } }));
@@ -25,8 +27,8 @@ const partido = (id: string, estado: string, local: string, extra = {}) => ({
   _id: id, estado, fecha: '2030-03-10T23:00:00.000Z', equipoLocal: { nombre: local }, equipoVisitante: { nombre: 'Rival' }, ...extra,
 });
 
-const montar = (opciones: { ruta?: string; competencias?: unknown[]; afiliaciones?: object; agenda?: object; partidos?: (f: any) => unknown[] } = {}) => {
-  (OrganizacionService.getById as jest.Mock).mockResolvedValue({ id: 'org', nombre: 'Dodgeball BA' });
+const montar = (opciones: { ruta?: string; competencias?: unknown[]; organizacion?: object; afiliaciones?: object; agenda?: object; partidos?: (f: any) => unknown[] } = {}) => {
+  (OrganizacionService.getById as jest.Mock).mockResolvedValue({ id: 'org', nombre: 'Dodgeball BA', ...opciones.organizacion });
   (AfiliacionService.deOrganizacion as jest.Mock).mockResolvedValue({ afiliadoA: [], equipos: [], organizaciones: [], ...opciones.afiliaciones });
   (AfiliacionService.agenda as jest.Mock).mockResolvedValue({ semanales: [], eventos: [], sedes: [], ...opciones.agenda });
   (CompetenciaService.getAll as jest.Mock).mockResolvedValue(opciones.competencias ?? LIGAS);
@@ -124,4 +126,29 @@ it('en Sedes suma las de los afiliados, con su origen', async () => {
   await screen.findByText('Club Moran');
   expect(screen.getByText(/De Club Social Moran/)).toBeTruthy();
   expect(screen.queryByText('Sede ajena')).toBeNull();
+});
+
+it('una nueva lo dice y se puede reportar', async () => {
+  (OrganizacionService.reportar as jest.Mock).mockResolvedValue(undefined);
+  montar({ organizacion: { nueva: true } });
+  fireEvent.click(await screen.findByRole('button', { name: /Nueva/ }));
+  expect(screen.getByRole('button', { name: 'Reportar' })).toBeDisabled();
+  fireEvent.click(screen.getByLabelText('No existe'));
+  fireEvent.click(screen.getByRole('button', { name: 'Reportar' }));
+  await screen.findByText(/recibimos tu reporte/);
+  expect(OrganizacionService.reportar).toHaveBeenCalledWith('org', 'no-existe');
+});
+
+it('sin cuenta, para reportar primero hay que entrar', async () => {
+  mockUser = null;
+  montar({ organizacion: { nueva: true } });
+  fireEvent.click(await screen.findByRole('button', { name: /Nueva/ }));
+  expect(screen.getByRole('link', { name: 'Entrá con tu cuenta' })).toHaveAttribute('href', '/login?redirect=/organizaciones/org');
+  mockUser = { id: 'u' };
+});
+
+it('una reconocida no lleva la marca', async () => {
+  montar();
+  await screen.findByText('Dodgeball BA');
+  expect(screen.queryByRole('button', { name: /Nueva/ })).toBeNull();
 });

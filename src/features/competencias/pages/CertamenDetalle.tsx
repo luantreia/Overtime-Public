@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { usePageTitle } from '../../../shared/hooks/usePageTitle';
 import { formatDate } from '../../../shared/utils/formatDate';
 import { BackButton, LoadingSpinner } from '../../../shared/components';
+import Anfitrionas from '../components/Anfitrionas';
 import { CertamenService, type CategoriaDeEdicion, type EdicionCertamen } from '../services/certamenService';
 
 const ESTADO = { proxima: 'Próxima', en_curso: 'En curso', finalizada: 'Terminó' };
@@ -103,6 +104,7 @@ const CertamenDetalle: React.FC = () => {
               </select>
             </label>
             <p className="text-xs text-slate-600">{[ESTADO[edicion.estado], fechas(edicion)].filter(Boolean).join(' · ')}</p>
+            <Anfitrionas lista={edicion.anfitrionas} />
           </div>
           <div className={`min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain pb-14 lg:space-y-0 lg:pb-0 ${modalidades.length > 1 ? 'lg:grid lg:grid-cols-2 lg:items-start lg:gap-4' : ''}`}>
             {modalidades.map((m) => (
