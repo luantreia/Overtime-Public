@@ -10,6 +10,7 @@ import { CertamenService, type Certamen } from '../services/certamenService';
 import { CompetenciaService } from '../services/competenciaService';
 import { agruparCompetencias } from '../utils/agruparCompetencias';
 
+jest.mock('react-leaflet', () => ({ MapContainer: () => null, TileLayer: () => null, Marker: () => null, Popup: () => null }));
 jest.mock('../services/certamenService', () => ({ CertamenService: { getById: jest.fn() } }));
 jest.mock('../services/competenciaService', () => ({ CompetenciaService: { getAll: jest.fn() } }));
 
