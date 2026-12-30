@@ -29,6 +29,10 @@ module.exports = async (req, res) => {
     }
   });
 
+  // Los certámenes salen de sus categorías: no tienen listado propio.
+  const certamenes = new Set(items(listas[0]).map((c) => c?.certamen?._id).filter(Boolean));
+  for (const id of certamenes) urls.push(`  <url><loc>${base}/certamenes/${id}</loc></url>`);
+
   const completo = listas.every(Boolean);
   res.setHeader('Content-Type', 'application/xml; charset=utf-8');
   // Si Render no respondió, cache corto para reintentar pronto en vez de fijar un sitemap incompleto.

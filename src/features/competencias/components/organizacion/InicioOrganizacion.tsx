@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import type { Partido } from '../../../partidos/services/partidoService';
-import type { Competencia } from '../../services/competenciaService';
+import type { ItemCompetencia } from '../../utils/agruparCompetencias';
 import { diaPartido, formatDate, formatFechaPartido } from '../../../../shared/utils/formatDate';
 import type { AgendaOrganizacion } from '../../services/afiliacionService';
 import ActividadesOrganizacion from './ActividadesOrganizacion';
@@ -54,7 +54,7 @@ const FilaPartido = ({ partido: p, organizacion }: { partido: Partido; organizac
 
 export interface InicioOrganizacionProps {
   organizacion: string;
-  ligas: Competencia[];
+  ligas: ItemCompetencia[];
   /** Próximos o, si no hay ninguno con fecha, los últimos resultados. */
   partidos: Partido[];
   sonResultados: boolean;
@@ -85,10 +85,13 @@ const InicioOrganizacion: React.FC<InicioOrganizacionProps> = ({ organizacion, l
           {ligas.slice(0, MAX_LIGAS).map((c) => (
             <li key={c.id} className="min-w-0">
               <Link
-                to={`/competencias/${c.id}`}
+                to={c.enlace}
                 className="flex min-h-[44px] items-center rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-semibold leading-tight text-slate-800 shadow-sm hover:border-brand-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 lg:min-h-[52px] lg:text-sm"
               >
-                <span className="line-clamp-2">{nombreCorto(c.nombre || 'Competencia', organizacion)}</span>
+                <span className="min-w-0">
+                  <span className="line-clamp-2">{c.esGrupo ? c.nombre : nombreCorto(c.nombre || 'Competencia', organizacion)}</span>
+                  {c.esGrupo && <span className="block text-2xs font-medium text-muted">{c.detalle}</span>}
+                </span>
               </Link>
             </li>
           ))}

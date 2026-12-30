@@ -19,6 +19,8 @@ export interface Competencia {
   imagen?: string;
   equipos?: number;
   organizacion?: { _id?: string; id?: string; nombre: string; logo?: string };
+  /** De qué certamen es categoría. null = va sola. */
+  certamen?: { _id: string; nombre: string; tipo?: string; foto?: string | null } | null;
   [key: string]: any;
 }
 

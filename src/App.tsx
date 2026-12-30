@@ -49,6 +49,7 @@ const Equipos = lazy(() => import('./features/equipos/pages/Equipos'));
 const EquipoDetalle = lazy(() => import('./features/equipos/pages/EquipoDetalle'));
 const Competencias = lazy(() => import('./features/competencias/pages/Competencias'));
 const CompetenciaDetalle = lazy(() => import('./features/competencias/pages/CompetenciaDetalle'));
+const CertamenDetalle = lazy(() => import('./features/competencias/pages/CertamenDetalle'));
 const OrganizacionDetalle = lazy(() => import('./features/competencias/pages/OrganizacionDetalle'));
 const SedesMapa = lazy(() => import('./features/sedes/pages/SedesMapa'));
 const SedeDetalle = lazy(() => import('./features/sedes/pages/SedeDetalle'));
@@ -104,6 +105,7 @@ const App: React.FC = () => (
             <Route path="/equipos/:id" element={<EquipoDetalle />} />
             <Route path="/competencias" element={<Competencias />} />
             <Route path="/competencias/:id" element={<CompetenciaDetalle />} />
+            <Route path="/certamenes/:id" element={<CertamenDetalle />} />
             <Route path="/organizaciones/:id" element={<OrganizacionDetalle />} />
             <Route path="/sedes" element={<SedesMapa />} />
             <Route path="/sedes/:id" element={<SedeDetalle />} />

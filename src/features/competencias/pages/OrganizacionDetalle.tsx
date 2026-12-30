@@ -5,9 +5,10 @@ import { Overlay, TabPanel, Tabs } from 'overtime-kit';
 import { usePageTitle } from '../../../shared/hooks/usePageTitle';
 import { BackButton, CompetenciaCard, VideoFondoYoutube } from '../../../shared/components';
 import { PartidoCalendar } from '../../../shared/components/PartidoCalendar';
-import { mapEstadoVariante, type CompetenciaEstadoVariante } from '../../../shared/utils/competenciaEstado';
+import { type CompetenciaEstadoVariante } from '../../../shared/utils/competenciaEstado';
 import { SedeService } from '../../sedes/services/sedeService';
 import { CompetenciaService, type Competencia } from '../services/competenciaService';
+import { agruparCompetencias } from '../utils/agruparCompetencias';
 import { OrganizacionService, type RedesSociales } from '../services/organizacionService';
 import { AfiliacionService } from '../services/afiliacionService';
 import AfiliacionesOrganizacion from '../components/organizacion/AfiliacionesOrganizacion';
@@ -98,7 +99,7 @@ const OrganizacionDetalle: React.FC = () => {
   );
   const grupos = useMemo(
     () => GRUPOS
-      .map((g) => ({ ...g, competencias: propias.filter((c) => mapEstadoVariante(c.estado) === g.estado) }))
+      .map((g) => ({ ...g, competencias: agruparCompetencias(propias).filter((c) => c.variante === g.estado) }))
       .filter((g) => g.competencias.length > 0),
     [propias],
   );
@@ -245,7 +246,7 @@ const OrganizacionDetalle: React.FC = () => {
                       <h2 className="mb-1.5 text-sm font-bold text-slate-900">{g.titulo}</h2>
                       <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
                         {g.competencias.map((c) => (
-                          <CompetenciaCard key={c.id} competencia={{ ...c, nombre: nombreCorto(c.nombre || 'Competencia', organizacion.nombre), organizacion: undefined }} variante={g.estado} onClick={() => navigate(`/competencias/${c.id}`)} />
+                          <CompetenciaCard key={c.id} competencia={c.esGrupo ? { id: c.id, nombre: c.nombre, descripcion: c.detalle } : { ...c.categorias[0], nombre: nombreCorto(c.nombre || 'Competencia', organizacion.nombre), organizacion: undefined }} variante={g.estado} onClick={() => navigate(c.enlace)} />
                         ))}
                       </div>
                     </section>

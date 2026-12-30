@@ -6,13 +6,15 @@ interface CompetenciaHeaderProps {
   competencia: Competencia;
   isRanked: boolean;
   onBack: () => void;
+  /** La edición a la que pertenece, si es categoría de un certamen con varias. */
+  enlaceCertamen?: string;
 }
 
 /**
  * Encabezado compacto (una o dos líneas): volver, nombre, organización y chips de modalidad,
  * categoría, ranked y estado. La descripción larga queda en la pestaña Información.
  */
-export const CompetenciaHeader: React.FC<CompetenciaHeaderProps> = ({ competencia, isRanked, onBack }) => {
+export const CompetenciaHeader: React.FC<CompetenciaHeaderProps> = ({ competencia, isRanked, onBack, enlaceCertamen }) => {
   const c = competencia as any;
   return (
     <div className="flex items-center gap-3">
@@ -28,7 +30,9 @@ export const CompetenciaHeader: React.FC<CompetenciaHeaderProps> = ({ competenci
         <img src={c.foto || c.imagen || c.organizacion?.logo} alt="" className="h-10 w-10 shrink-0 rounded-lg bg-white object-cover ring-1 ring-slate-200" />
       )}
       <div className="min-w-0 flex-1">
-        <h1 className="truncate text-lg font-black tracking-tight text-slate-900 sm:text-xl">{competencia.nombre}</h1>
+        <h1 className="truncate text-lg font-black tracking-tight text-slate-900 sm:text-xl">
+          {enlaceCertamen ? <Link to={enlaceCertamen} className="hover:underline">{c.certamen.nombre}</Link> : competencia.nombre}
+        </h1>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
           {c.organizacion?.nombre && (
             <Link to={`/organizaciones/${c.organizacion._id || c.organizacion.id}`} className="truncate font-medium text-brand-600 hover:underline">

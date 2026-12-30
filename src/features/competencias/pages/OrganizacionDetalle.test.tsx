@@ -108,11 +108,13 @@ it('sin afiliaciones no aparece el botón', async () => {
 });
 
 it('las actividades se abren en un panel y dicen de qué afiliado son', async () => {
-  montar({ agenda: { semanales: [{ _id: 'a', nombre: 'LOD Moran', tipo: 'lod', diaSemana: 'viernes', horaInicio: '23:00', horaFin: '01:00', sede: { _id: 's1', nombre: 'Club Moran' }, de: 'Club Social Moran' }] } });
+  montar({ agenda: { semanales: [{ _id: 'a', nombre: 'LOD Moran', tipo: 'lod', diaSemana: 'viernes', horaInicio: '23:00', horaFin: '01:00', descripcion: 'Traer agua', abiertoA: 'inscriptos', sede: { _id: 's1', nombre: 'Club Moran' }, de: 'Club Social Moran' }] } });
   const boton = await screen.findByRole('button', { name: /Actividades \(1\)/ });
   fireEvent.click(boton);
   expect(screen.getByText('De Club Social Moran')).toBeTruthy();
   expect(screen.getByText('Viernes 23:00 a 01:00')).toBeTruthy();
+  expect(screen.getByText('Traer agua')).toBeTruthy();
+  expect(screen.getByText('Hay que anotarse antes')).toBeTruthy();
   fireEvent.keyDown(document, { key: 'Escape' });
   await waitFor(() => expect(boton).toHaveFocus());
 });

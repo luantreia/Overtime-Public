@@ -6,6 +6,7 @@ import { FilterBar } from '../../../shared/components';
 import { EmptyState } from '../../../shared/components';
 import { CompetenciaService, type Competencia } from '../services/competenciaService';
 import { mapEstadoVariante, type CompetenciaEstadoVariante } from '../../../shared/utils/competenciaEstado';
+import { agruparCompetencias, porEstado, type ItemCompetencia } from '../utils/agruparCompetencias';
 
 const ESTADO_FILTROS: { value: CompetenciaEstadoVariante | ''; label: string }[] = [
   { value: '', label: 'Todos' },
@@ -15,19 +16,14 @@ const ESTADO_FILTROS: { value: CompetenciaEstadoVariante | ''; label: string }[]
   { value: 'cancelada', label: 'Canceladas' },
 ];
 
-// Orden dentro de cada organización: lo que se está jugando primero.
-const ORDEN_ESTADO: Record<string, number> = { en_curso: 0, proximamente: 1, finalizada: 2, cancelada: 3 };
+type Grupo = { id: string; nombre: string; logo?: string; competencias: ItemCompetencia[] };
 
-type Grupo = { id: string; nombre: string; logo?: string; competencias: Competencia[] };
-
-const FilaCompetencia = ({ c }: { c: Competencia }) => {
-  const img: string | undefined = c.foto || c.imagen;
-  const variante = mapEstadoVariante(c.estado);
+const FilaCompetencia = ({ c }: { c: ItemCompetencia }) => {
+  const { foto: img, variante, detalle } = c;
   const estado = ESTADO_FILTROS.find((e) => e.value === variante)?.label;
-  const detalle = [c.modalidad, c.categoria].filter(Boolean).join(' · ');
   return (
     <li className="min-w-0">
-      <Link to={`/competencias/${c.id}`} className="flex min-w-0 items-center gap-2.5 px-3 py-2 transition hover:bg-slate-50">
+      <Link to={c.enlace} className="flex min-w-0 items-center gap-2.5 px-3 py-2 transition hover:bg-slate-50">
         {img ? (
           <img src={img} alt="" className="h-8 w-8 flex-shrink-0 rounded-lg object-cover" loading="lazy" />
         ) : (
@@ -37,7 +33,7 @@ const FilaCompetencia = ({ c }: { c: Competencia }) => {
         )}
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold text-slate-900">{c.nombre}</span>
-          {detalle && <span className="block truncate text-2xs capitalize text-muted">{detalle}</span>}
+          {detalle && <span className="block truncate text-2xs text-muted">{detalle}</span>}
         </span>
         {estado && (
           <span className={`flex-shrink-0 rounded-full px-2 py-0.5 text-2xs font-bold ${variante === 'en_curso' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700'}`}>
@@ -71,17 +67,18 @@ const Competencias: React.FC = () => {
   const grupos = useMemo<Grupo[]>(() => {
     const q = busqueda.trim().toLowerCase();
     const map = new Map<string, Grupo>();
-    for (const c of competencias as Competencia[]) {
-      if (estadoFiltro && mapEstadoVariante(c.estado) !== estadoFiltro) continue;
-      const org = c.organizacion;
-      if (q && !c.nombre.toLowerCase().includes(q) && !(org?.nombre || '').toLowerCase().includes(q)) continue;
+    // Primero se agrupa y después se filtra: el certamen aparece entero si alguna categoría coincide.
+    for (const c of agruparCompetencias(competencias as Competencia[])) {
+      if (estadoFiltro && !c.categorias.some((x) => mapEstadoVariante(x.estado) === estadoFiltro)) continue;
+      const org = c.categorias[0].organizacion;
+      if (q && ![c.nombre, org?.nombre || '', ...c.categorias.map((x) => x.nombre)].some((n) => n.toLowerCase().includes(q))) continue;
       const id = org?._id || org?.id || 'sin-org';
       if (!map.has(id)) map.set(id, { id, nombre: org?.nombre || 'Sin organización', logo: org?.logo, competencias: [] });
       map.get(id)!.competencias.push(c);
     }
     const lista = [...map.values()];
     for (const g of lista) {
-      g.competencias.sort((a, b) => (ORDEN_ESTADO[mapEstadoVariante(a.estado)] ?? 9) - (ORDEN_ESTADO[mapEstadoVariante(b.estado)] ?? 9));
+      g.competencias.sort(porEstado);
     }
     return lista.sort((a, b) => b.competencias.length - a.competencias.length);
   }, [competencias, estadoFiltro, busqueda]);

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { usePageTitle } from '../../../shared/hooks/usePageTitle';
 import { CompetenciaService, type Competencia } from '../../competencias/services/competenciaService';
+import { agruparCompetencias, porEstado } from '../../competencias/utils/agruparCompetencias';
 import { RankedService } from '../../competencias/services/rankedService';
 import { EquipoService, type Equipo } from '../../equipos/services/equipoService';
 import { fetchWithAuth } from '../../../utils/apiClient';
@@ -666,17 +667,14 @@ const FondoMosaico = ({ competencias, equipos }: { competencias: Competencia[]; 
 };
 
 // ── 2. Competencias recomendadas ────────────────────────────────────────────
-const ORDEN_ESTADO: Record<string, number> = { en_curso: 0, proximamente: 1, programada: 1, finalizada: 2 };
 const FILA_COMP = 64;
 
 const CompetenciasGrid = ({ competencias, isLoading }: { competencias: Competencia[]; isLoading: boolean }) => {
   const { ref, n } = useCaben(FILA_COMP, 8);
   // Las ranked se muestran en el carrusel de League of Dodgeball, no acá.
-  const recomendadas = [...competencias]
-    .filter((c) => c.estado !== 'cancelada' && !c.rankedEnabled)
-    .sort((a, b) => (ORDEN_ESTADO[a.estado || ''] ?? 9) - (ORDEN_ESTADO[b.estado || ''] ?? 9))
-    .slice(0, n * 2);
-  const enCurso = competencias.filter((c) => c.estado === 'en_curso' && !c.rankedEnabled).length;
+  const items = agruparCompetencias(competencias.filter((c) => c.estado !== 'cancelada' && !c.rankedEnabled)).sort(porEstado);
+  const recomendadas = items.slice(0, n * 2);
+  const enCurso = items.filter((c) => c.variante === 'en_curso').length;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <p className="mb-2 text-xs font-bold uppercase tracking-wider text-white/90">
@@ -686,10 +684,10 @@ const CompetenciasGrid = ({ competencias, isLoading }: { competencias: Competenc
         {isLoading ? <Cargando /> : recomendadas.length === 0 ? <Vacio texto="No hay competencias cargadas todavía." /> : (
           <ul className="grid grid-cols-2 gap-2">
             {recomendadas.map((c) => {
-              const img: string | undefined = c.foto || c.imagen || c.organizacion?.logo;
+              const img: string | undefined = c.foto || c.categorias[0].organizacion?.logo;
               return (
                 <li key={c.id} className="relative z-10 min-w-0">
-                  <Link to={`/competencias/${c.id}`} className="flex h-16 items-center gap-2 rounded-xl bg-white/10 p-2 transition hover:bg-white/20">
+                  <Link to={c.enlace} className="flex h-16 items-center gap-2 rounded-xl bg-white/10 p-2 transition hover:bg-white/20">
                     {img ? (
                       <img src={img} alt="" className="h-10 w-10 flex-shrink-0 rounded-lg bg-white object-cover" loading="lazy" />
                     ) : (
@@ -699,7 +697,7 @@ const CompetenciasGrid = ({ competencias, isLoading }: { competencias: Competenc
                     )}
                     <span className="min-w-0">
                       <span className="line-clamp-2 text-xs font-bold leading-tight">{c.nombre}</span>
-                      {c.estado === 'en_curso' && <span className="mt-0.5 block text-2xs font-semibold text-emerald-200">En curso</span>}
+                      {c.variante === 'en_curso' && <span className="mt-0.5 block text-2xs font-semibold text-emerald-200">En curso</span>}
                     </span>
                   </Link>
                 </li>

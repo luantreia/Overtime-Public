@@ -12,6 +12,8 @@ interface ActividadDeAgenda {
   tipo: string;
   sede?: { _id: string; nombre: string } | null;
   ubicacion?: string;
+  descripcion?: string;
+  abiertoA?: string;
   de: string | null;
 }
 export type ActividadSemanal = ActividadDeAgenda & { diaSemana: string; horaInicio: string; horaFin: string };

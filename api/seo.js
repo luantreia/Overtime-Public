@@ -40,6 +40,13 @@ const TIPOS = {
       organizer: c.organizacion?.nombre ? { '@type': 'Organization', name: c.organizacion.nombre } : undefined,
     },
   }),
+  certamenes: (c) => ({
+    titulo: c.nombre,
+    descripcion: c.descripcion ||
+      `${c.nombre}: dodgeball${c.organizacion?.nombre ? ` organizado por ${c.organizacion.nombre}` : ''}. Todas las categorías, ediciones y campeones.`,
+    imagen: c.foto || c.organizacion?.logo,
+    jsonLd: { '@type': 'EventSeries', name: c.nombre, organizer: c.organizacion?.nombre ? { '@type': 'Organization', name: c.organizacion.nombre } : undefined },
+  }),
   partidos: (p) => {
     const local = p.equipoLocal?.nombre;
     const visitante = p.equipoVisitante?.nombre;
@@ -159,7 +166,7 @@ module.exports = async (req, res) => {
     html = html.replace(
       /<main([^>]*)>[\s\S]*?<\/main>/,
       `<main$1><h1>${esc(m.titulo)}</h1><p>${esc(m.descripcion)}</p>` +
-        `<p><a href="/${tipo}">Ver más ${esc(tipo)}</a> · <a href="/">Overtime Dodgeball</a></p></main>`,
+        `<p><a href="/${tipo === 'certamenes' ? 'competencias' : tipo}">Ver más ${esc(tipo === 'certamenes' ? 'competencias' : tipo)}</a> · <a href="/">Overtime Dodgeball</a></p></main>`,
     );
   }
 

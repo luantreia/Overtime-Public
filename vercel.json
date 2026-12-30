@@ -50,7 +50,7 @@
       "destination": "/api/sitemap"
     },
     {
-      "source": "/:tipo(equipos|jugadores|competencias|partidos|organizaciones|sedes)/:id",
+      "source": "/:tipo(equipos|jugadores|competencias|certamenes|partidos|organizaciones|sedes)/:id",
       "has": [
         {
           "type": "header",

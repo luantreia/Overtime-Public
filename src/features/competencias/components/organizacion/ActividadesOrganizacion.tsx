@@ -15,6 +15,8 @@ const falta = (a: ActividadSemanal, ahora: Date) => {
 export const ordenarSemanales = (lista: ActividadSemanal[], ahora = new Date()) =>
   [...lista].sort((a, b) => falta(a, ahora) - falta(b, ahora));
 
+const QUIENES: Record<string, string> = { inscriptos: 'Hay que anotarse antes', solo_competencia: 'Sólo equipos de la competencia' };
+
 const cuandoSemanal = (a: ActividadSemanal) => `${NOMBRE_DIA[DIAS.indexOf(a.diaSemana)]} ${a.horaInicio} a ${a.horaFin}`;
 const cuandoEvento = (a: EventoAgenda) =>
   new Date(a.fechaInicio).toLocaleString('es-AR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
@@ -29,6 +31,8 @@ const Grupo = <T extends ActividadSemanal | EventoAgenda>({ titulo, items, cuand
           <li key={a._id} className="py-2.5">
             <p className="text-sm font-semibold text-slate-900">{a.nombre}</p>
             <p className="text-xs text-slate-700 first-letter:uppercase">{cuando(a)}</p>
+            {a.abiertoA && QUIENES[a.abiertoA] && <p className="text-xs text-slate-600">{QUIENES[a.abiertoA]}</p>}
+            {a.descripcion && <p className="mt-0.5 whitespace-pre-line break-words text-xs text-slate-700">{a.descripcion}</p>}
             {a.de && <p className="text-xs text-slate-600">De {a.de}</p>}
             {a.sede
               ? <Link to={`/sedes/${a.sede._id}`} className="inline-flex min-h-[44px] items-center text-xs font-semibold text-brand-700 hover:underline">{a.sede.nombre}</Link>

@@ -4,6 +4,8 @@ import { useQuery } from '@tanstack/react-query';
 import { CompetenciaService, type Competencia } from '../services/competenciaService';
 import { usePageTitle } from '../../../shared/hooks/usePageTitle';
 import { etiquetaTemporada, RankedService } from '../services/rankedService';
+import { CertamenService } from '../services/certamenService';
+import CategoriasCertamen from '../components/CategoriasCertamen';
 import { PartidoService } from '../../partidos/services/partidoService';
 import { TemporadaService } from '../services/temporadaService';
 import { FaseService } from '../services/faseService';
@@ -66,6 +68,14 @@ const CompetenciaDetalle: React.FC = () => {
       organizer: comp.organizacion?.nombre ? { '@type': 'Organization', name: comp.organizacion.nombre } : undefined,
     },
   } : {});
+
+  // Si falla, la página sigue como una competencia suelta.
+  const certamenId = competencia?.certamen?._id;
+  const { data: certamen } = useQuery({
+    queryKey: ['certamen', certamenId],
+    queryFn: () => CertamenService.getById(certamenId!),
+    enabled: !!certamenId,
+  });
 
   const isRanked = competencia ? (competencia as any).rankedEnabled === true : false;
 
@@ -235,6 +245,8 @@ const CompetenciaDetalle: React.FC = () => {
     }
   }, [isRanked, activeTab, updateParams]);
 
+  const edicionId = certamen?.ediciones.find((e) => e.categorias.some((c) => c.temporada === selectedTemporada))?._id;
+
   if (loading) {
     return <LoadingSpinner fullScreen message="Cargando competencia..." />;
   }
@@ -260,7 +272,9 @@ const CompetenciaDetalle: React.FC = () => {
           competencia={competencia}
           isRanked={isRanked}
           onBack={goBack}
+          enlaceCertamen={edicionId ? `/certamenes/${certamenId}?edicion=${edicionId}` : undefined}
         />
+        {certamen && <CategoriasCertamen certamen={certamen} competenciaId={id!} temporadaId={selectedTemporada} tab={activeTab} />}
 
         {/* Tabs */}
         <div className="shrink-0 overflow-x-auto border-b border-slate-200">
