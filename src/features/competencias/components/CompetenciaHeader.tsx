@@ -2,7 +2,10 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import Anfitrionas from './Anfitrionas';
 import type { Anfitriona } from '../services/certamenService';
+import { mapEstadoVariante } from '../../../shared/utils/competenciaEstado';
 import { type Competencia } from '../services/competenciaService';
+
+const ESTADO = { proximamente: 'Próxima', en_curso: 'En curso', finalizada: 'Finalizada', cancelada: 'Cancelada' };
 
 interface CompetenciaHeaderProps {
   competencia: Competencia;
@@ -47,7 +50,7 @@ export const CompetenciaHeader: React.FC<CompetenciaHeaderProps> = ({ competenci
           <span className="rounded-full bg-purple-50 px-2 py-0.5 font-medium text-purple-700">{c.categoria || 'General'}</span>
           {isRanked && <span className="rounded-full bg-yellow-50 px-2 py-0.5 font-medium text-yellow-800">🏆 Ranked</span>}
           {competencia.estado && (
-            <span className="rounded-full bg-slate-100 px-2 py-0.5 font-medium capitalize text-slate-700">{competencia.estado.replace('_', ' ')}</span>
+            <span className="rounded-full bg-slate-100 px-2 py-0.5 font-medium text-slate-700">{ESTADO[mapEstadoVariante(competencia.estado)]}</span>
           )}
           <Anfitrionas lista={anfitrionas} />
         </div>
