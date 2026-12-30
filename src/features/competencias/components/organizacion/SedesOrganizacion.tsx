@@ -22,15 +22,19 @@ const conUbicacion = (s: Sede): s is SedeUbicada =>
 const idDe = (ref: unknown): string | undefined =>
   typeof ref === 'string' ? ref : (ref as { _id?: string } | null | undefined)?._id;
 
+/** De qué afiliado es cada sede (id → nombre); null si es propia. */
+export type Origen = Map<string, string | null>;
+
 /**
- * Las sedes de una organización: las propias, las que le comparten y aquellas donde se jugaron sus
- * partidos. Lo último importa porque una liga casi nunca es dueña de las canchas que usa.
+ * Las sedes de una organización: las propias, las que le comparten, las de sus afiliados (`origen`) y
+ * aquellas donde se jugaron sus partidos. Lo último importa porque una liga casi nunca es dueña de las canchas que usa.
  */
-export const sedesDeOrganizacion = (sedes: Sede[], organizacionId: string, partidosPorSede: Map<string, number>): Sede[] =>
+export const sedesDeOrganizacion = (sedes: Sede[], organizacionId: string, partidosPorSede: Map<string, number>, origen: Origen = new Map()): Sede[] =>
   sedes
     .filter((s) =>
       idDe(s.organizacion) === organizacionId ||
       s.compartidaCon?.some((c) => idDe(c.organizacion) === organizacionId) ||
+      origen.has(s.id) ||
       partidosPorSede.has(s.id))
     .sort((a, b) =>
       Number(conUbicacion(b)) - Number(conUbicacion(a)) ||
@@ -40,9 +44,10 @@ export const sedesDeOrganizacion = (sedes: Sede[], organizacionId: string, parti
 export interface SedesOrganizacionProps {
   sedes: Sede[];
   partidosPorSede: Map<string, number>;
+  origen?: Origen;
 }
 
-const SedesOrganizacion: React.FC<SedesOrganizacionProps> = ({ sedes, partidosPorSede }) => {
+const SedesOrganizacion: React.FC<SedesOrganizacionProps> = ({ sedes, partidosPorSede, origen }) => {
   const enMapa = useMemo(() => sedes.filter(conUbicacion), [sedes]);
   const pines = useMemo(() => new Map(enMapa.map((s) => [s.id, pinDeSede(s)])), [enMapa]);
 
@@ -92,7 +97,7 @@ const SedesOrganizacion: React.FC<SedesOrganizacionProps> = ({ sedes, partidosPo
                 <span className="block text-sm font-semibold text-slate-900">{s.nombre}</span>
                 {s.direccion && <span className="block text-xs text-slate-600">{s.direccion}</span>}
                 <span className="block text-2xs text-muted">
-                  {[jugados > 0 && `${jugados} ${jugados === 1 ? 'partido' : 'partidos'}`, !conUbicacion(s) && 'Ubicación sin cargar']
+                  {[origen?.get(s.id) && `De ${origen.get(s.id)}`, jugados > 0 && `${jugados} ${jugados === 1 ? 'partido' : 'partidos'}`, !conUbicacion(s) && 'Ubicación sin cargar']
                     .filter(Boolean)
                     .join(' · ')}
                 </span>

@@ -11,7 +11,7 @@ import { PartidoService } from '../../partidos/services/partidoService';
 
 jest.mock('react-leaflet', () => ({ MapContainer: () => null, TileLayer: () => null, Marker: () => null, Popup: () => null }));
 jest.mock('../services/organizacionService', () => ({ OrganizacionService: { getById: jest.fn() } }));
-jest.mock('../services/afiliacionService', () => ({ AfiliacionService: { deOrganizacion: jest.fn() } }));
+jest.mock('../services/afiliacionService', () => ({ AfiliacionService: { deOrganizacion: jest.fn(), agenda: jest.fn() } }));
 jest.mock('../services/competenciaService', () => ({ CompetenciaService: { getAll: jest.fn() } }));
 jest.mock('../../sedes/services/sedeService', () => ({ SedeService: { getAll: jest.fn() } }));
 jest.mock('../../partidos/services/partidoService', () => ({ PartidoService: { getAll: jest.fn() } }));
@@ -25,9 +25,10 @@ const partido = (id: string, estado: string, local: string, extra = {}) => ({
   _id: id, estado, fecha: '2030-03-10T23:00:00.000Z', equipoLocal: { nombre: local }, equipoVisitante: { nombre: 'Rival' }, ...extra,
 });
 
-const montar = (opciones: { ruta?: string; competencias?: unknown[]; afiliaciones?: object; partidos?: (f: any) => unknown[] } = {}) => {
+const montar = (opciones: { ruta?: string; competencias?: unknown[]; afiliaciones?: object; agenda?: object; partidos?: (f: any) => unknown[] } = {}) => {
   (OrganizacionService.getById as jest.Mock).mockResolvedValue({ id: 'org', nombre: 'Dodgeball BA' });
   (AfiliacionService.deOrganizacion as jest.Mock).mockResolvedValue({ afiliadoA: [], equipos: [], organizaciones: [], ...opciones.afiliaciones });
+  (AfiliacionService.agenda as jest.Mock).mockResolvedValue({ semanales: [], eventos: [], sedes: [], ...opciones.agenda });
   (CompetenciaService.getAll as jest.Mock).mockResolvedValue(opciones.competencias ?? LIGAS);
   (SedeService.getAll as jest.Mock).mockResolvedValue([
     { id: 's1', nombre: 'Club Moran' }, { id: 's2', nombre: 'Sede ajena' }, { id: 's3', nombre: 'Sede propia', organizacion: { _id: 'org' } },
@@ -104,4 +105,21 @@ it('sin afiliaciones no aparece el botón', async () => {
   montar();
   await screen.findByRole('heading', { name: 'Dodgeball BA' });
   expect(screen.queryByRole('button', { name: 'Afiliaciones' })).toBeNull();
+});
+
+it('las actividades se abren en un panel y dicen de qué afiliado son', async () => {
+  montar({ agenda: { semanales: [{ _id: 'a', nombre: 'LOD Moran', tipo: 'lod', diaSemana: 'viernes', horaInicio: '23:00', horaFin: '01:00', sede: { _id: 's1', nombre: 'Club Moran' }, de: 'Club Social Moran' }] } });
+  const boton = await screen.findByRole('button', { name: /Actividades \(1\)/ });
+  fireEvent.click(boton);
+  expect(screen.getByText('De Club Social Moran')).toBeTruthy();
+  expect(screen.getByText('Viernes 23:00 a 01:00')).toBeTruthy();
+  fireEvent.keyDown(document, { key: 'Escape' });
+  await waitFor(() => expect(boton).toHaveFocus());
+});
+
+it('en Sedes suma las de los afiliados, con su origen', async () => {
+  montar({ ruta: '/organizaciones/org?tab=sedes', agenda: { sedes: [{ _id: 's1', de: 'Club Social Moran' }] } });
+  await screen.findByText('Club Moran');
+  expect(screen.getByText(/De Club Social Moran/)).toBeTruthy();
+  expect(screen.queryByText('Sede ajena')).toBeNull();
 });

@@ -131,12 +131,19 @@ const OrganizacionDetalle: React.FC = () => {
     queryFn: () => SedeService.getAll(),
     enabled: pestana === 'sedes',
   });
+  // Actividades y sedes propias y de los afiliados. Si falla, queda lo de siempre.
+  const agenda = useQuery({
+    queryKey: ['organizacion-agenda', id],
+    queryFn: () => AfiliacionService.agenda(id),
+    enabled: !!id && (pestana === 'inicio' || pestana === 'sedes'),
+  });
+  const origen = useMemo(() => new Map((agenda.data?.sedes ?? []).map((s) => [s._id, s.de])), [agenda.data]);
   const partidosPorSede = useMemo(() => {
     const m = new Map<string, number>();
     partidos.forEach((p) => { if (p.sede?._id) m.set(p.sede._id, (m.get(p.sede._id) ?? 0) + 1); });
     return m;
   }, [partidos]);
-  const susSedes = useMemo(() => sedesDeOrganizacion(sedes.data ?? [], id, partidosPorSede), [sedes.data, id, partidosPorSede]);
+  const susSedes = useMemo(() => sedesDeOrganizacion(sedes.data ?? [], id, partidosPorSede, origen), [sedes.data, id, partidosPorSede, origen]);
 
   if (cargandoOrg || cargandoComps) {
     return <div className={MARCO}><Aviso>Cargando organización…</Aviso></div>;
@@ -217,6 +224,7 @@ const OrganizacionDetalle: React.FC = () => {
             cargando={proximos.isLoading || ultimos.isLoading}
             error={errorComps || proximos.isError || ultimos.isError}
             onVerLigas={() => irA('ligas')}
+            agenda={agenda.data}
           />
         )}
 
@@ -247,10 +255,10 @@ const OrganizacionDetalle: React.FC = () => {
         )}
 
         {pestana === 'sedes' && (
-          sedes.isLoading || historial.isLoading ? <Aviso>Cargando sedes…</Aviso>
+          sedes.isLoading || historial.isLoading || agenda.isLoading ? <Aviso>Cargando sedes…</Aviso>
             : sedes.isError ? <Aviso>No se pudieron cargar las sedes.</Aviso>
               : susSedes.length === 0 ? <Aviso>Esta organización todavía no tiene sedes.</Aviso>
-                : <SedesOrganizacion sedes={susSedes} partidosPorSede={partidosPorSede} />
+                : <SedesOrganizacion sedes={susSedes} partidosPorSede={partidosPorSede} origen={origen} />
         )}
       </TabPanel>
 

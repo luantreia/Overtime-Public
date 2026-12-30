@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import type { Partido } from '../../../partidos/services/partidoService';
 import type { Competencia } from '../../services/competenciaService';
 import { diaPartido, formatDate, formatFechaPartido } from '../../../../shared/utils/formatDate';
+import type { AgendaOrganizacion } from '../../services/afiliacionService';
+import ActividadesOrganizacion from './ActividadesOrganizacion';
 import { nombreCorto } from './partidosOrganizacion';
 
 const MAX_LIGAS = 6;
@@ -59,12 +61,18 @@ export interface InicioOrganizacionProps {
   cargando: boolean;
   error: boolean;
   onVerLigas: () => void;
+  /** Propias y de sus afiliados. */
+  agenda?: AgendaOrganizacion;
 }
 
-const InicioOrganizacion: React.FC<InicioOrganizacionProps> = ({ organizacion, ligas, partidos, sonResultados, cargando, error, onVerLigas }) => (
+const InicioOrganizacion: React.FC<InicioOrganizacionProps> = ({ organizacion, ligas, partidos, sonResultados, cargando, error, onVerLigas, agenda }) => {
+  const hayActividades = !!agenda && agenda.semanales.length + agenda.eventos.length > 0;
+  return (
   <div className="flex h-full flex-col gap-3 lg:grid lg:grid-cols-[20rem_1fr]">
+    {(ligas.length > 0 || hayActividades) && (
+    <div className="shrink-0 space-y-3">
     {ligas.length > 0 && (
-      <section aria-labelledby="org-ligas" className="shrink-0">
+      <section aria-labelledby="org-ligas">
         <div className="mb-1.5 flex items-center justify-between">
           <h2 id="org-ligas" className="text-sm font-bold text-slate-900">En curso y próximas</h2>
           {ligas.length > MAX_LIGAS && (
@@ -87,7 +95,10 @@ const InicioOrganizacion: React.FC<InicioOrganizacionProps> = ({ organizacion, l
         </ul>
       </section>
     )}
-    <section aria-labelledby="org-partidos" className={`flex min-h-0 flex-1 flex-col ${ligas.length === 0 ? 'lg:col-span-2' : ''}`}>
+    {agenda && <ActividadesOrganizacion agenda={agenda} />}
+    </div>
+    )}
+    <section aria-labelledby="org-partidos" className={`flex min-h-0 flex-1 flex-col ${ligas.length === 0 && !hayActividades ? 'lg:col-span-2' : ''}`}>
       <h2 id="org-partidos" className="mb-1.5 shrink-0 text-sm font-bold text-slate-900">
         {sonResultados ? 'Últimos resultados' : 'Próximos partidos'}
       </h2>
@@ -102,6 +113,7 @@ const InicioOrganizacion: React.FC<InicioOrganizacionProps> = ({ organizacion, l
       )}
     </section>
   </div>
-);
+  );
+};
 
 export default InicioOrganizacion;
