@@ -77,7 +77,8 @@ export interface PartidoDestacado extends Partido {
   };
 }
 
-export type PuestoArbitral = { rol: string; puesto: string; nombre: string };
+/** `jugador`: su ficha, si la reclamó. */
+export type PuestoArbitral = { rol: string; puesto: string; nombre: string; jugador?: string | null };
 
 export class PartidoService {
   private static readonly API_ENDPOINT = '/partidos';

@@ -104,12 +104,15 @@ const DetallePartido: React.FC<DetallePartidoProps> = ({ partidoId }) => {
         const puntosPorSet = p.modalidad === 'Cloth' ? 2 : 1;
         p.sets = rawSets.map((s: any) => {
           const empate = s.ganadorSet === 'empate';
+          // Los 3:00 del set más lo que se estiró en muerte súbita.
+          const segundos = (s.duracionSetTimer || 0) + (s.duracionSuddenDeath || 0);
           return {
             numeroSet: s.numeroSet,
             marcadorLocal: s.ganadorSet === 'local' ? puntosPorSet : empate ? 1 : 0,
             marcadorVisitante: s.ganadorSet === 'visitante' ? puntosPorSet : empate ? 1 : 0,
             ganador: s.ganadorSet === 'local' ? 'local' : s.ganadorSet === 'visitante' ? 'visitante' : empate ? 'empate' : undefined,
-            tiempo: s.duracionSetTimer ? `${Math.floor(s.duracionSetTimer / 60)}:${(s.duracionSetTimer % 60).toString().padStart(2, '0')}` : undefined
+            tiempo: segundos ? `${Math.floor(segundos / 60)}:${(segundos % 60).toString().padStart(2, '0')}` : undefined,
+            tiempoEstimado: !!s.meta?.duracionEstimada
           };
         });
       }

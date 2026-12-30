@@ -5,6 +5,8 @@ export interface SetData {
   marcadorLocal: number;
   marcadorVisitante: number;
   tiempo?: string;
+  /** La duración se calculó a partir de la fuente, no la midió la consola. */
+  tiempoEstimado?: boolean;
   ganador?: 'local' | 'visitante' | 'empate';
 }
 
@@ -86,7 +88,7 @@ const SetsPartido: React.FC<{ sets: SetData[]; local: string; visitante: string 
           ))}
         </dl>
         {actual.tiempo && (
-          <p className="text-center text-xs text-slate-600">Duración <span className="font-bold tabular-nums text-slate-900">{actual.tiempo}</span></p>
+          <p className="text-center text-xs text-slate-600">{actual.tiempoEstimado ? 'Duración aprox.' : 'Duración'} <span className="font-bold tabular-nums text-slate-900">{actual.tiempo}</span></p>
         )}
       </div>
     </div>

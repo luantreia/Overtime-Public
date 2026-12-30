@@ -1,5 +1,6 @@
 import { fetchWithAuth } from '../../../utils/apiClient';
 import type { JugadorGenero } from '../../../shared/types/modelos.generado';
+import type { Partido } from '../../partidos/services/partidoService';
 
 export interface Jugador {
   _id?: string;
@@ -29,6 +30,14 @@ export interface HistoryPage {
 export type MiReclamo = {
   ficha: { _id: string; nombre: string } | null;
   pendiente: { jugadorId: string; nombre: string; faltaConfirmarEmail: boolean } | null;
+};
+
+/** Lo que hizo como árbitro o en la mesa, sólo en partidos terminados. */
+export type ArbitrajeJugador = {
+  /** Partidos con un puesto de árbitro; planillero y cronometrista no cuentan acá. */
+  dirigidos: number;
+  puestos: { rol: string; puesto: string; cantidad: number }[];
+  partidos: { partido: Partido; puestos: string[] }[];
 };
 
 export class JugadorService {
@@ -109,6 +118,10 @@ export class JugadorService {
     if (params.categoria) qs.append('categoria', params.categoria);
 
     return fetchWithAuth<HistoryPage>(`${this.API_ENDPOINT}/${id}/history?${qs}`);
+  }
+
+  static async getArbitraje(id: string): Promise<ArbitrajeJugador> {
+    return fetchWithAuth<ArbitrajeJugador>(`${this.API_ENDPOINT}/${id}/arbitraje`);
   }
 
   static async getCompetencias(id: string): Promise<any[]> {

@@ -12,10 +12,11 @@ import { type RankingScope } from '../../competencias/components/RankingCardHead
 import ReclamarFicha from '../components/ReclamarFicha';
 import { DashboardMaestro } from '../components/DashboardMaestro';
 import { PartidosHistorial } from '../components/PartidosHistorial';
+import ArbitrajeJugador from '../components/ArbitrajeJugador';
 import { BackButton, LoadingSpinner } from '../../../shared/components';
 import { Tabs } from 'overtime-kit';
 
-type Tab = 'partidos' | 'torneos' | 'lod';
+type Tab = 'partidos' | 'torneos' | 'lod' | 'arbitraje';
 
 interface TemporadaBadge {
   _id: string;
@@ -140,6 +141,13 @@ const JugadorDetalle: React.FC = () => {
     enabled: !!id,
   });
 
+  const { data: arbitraje, isLoading: cargandoArbitraje } = useQuery({
+    queryKey: ['jugador-arbitraje', id],
+    queryFn: () => JugadorService.getArbitraje(id!),
+    enabled: !!id,
+  });
+  const tieneArbitraje = !!arbitraje?.partidos.length;
+
   const equiposActivos = useMemo(() => {
     const hoy = new Date();
     return equiposData.filter((je: any) => {
@@ -180,7 +188,9 @@ const JugadorDetalle: React.FC = () => {
     },
   } : {});
   const [showAllComps, setShowAllComps] = useState(false);
-  const activeTab = (searchParams.get('tab') as Tab) || 'partidos';
+  const tabPedida = (searchParams.get('tab') as Tab) || 'partidos';
+  // Quien nunca dirigió no tiene esa pestaña: un enlace viejo cae en Partidos.
+  const activeTab = tabPedida === 'arbitraje' && !tieneArbitraje && !cargandoArbitraje ? 'partidos' : tabPedida;
   const setActiveTab = useCallback((tab: Tab) => {
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
@@ -322,6 +332,11 @@ const JugadorDetalle: React.FC = () => {
                   Entrenador de {equiposQueEntrena.map((g) => g.equipo?.nombre).filter(Boolean).join(', ')}
                 </p>
               )}
+              {!!arbitraje?.dirigidos && (
+                <p className="mt-1 text-sm font-semibold text-slate-600">
+                  Árbitro · {arbitraje.dirigidos} {arbitraje.dirigidos === 1 ? 'partido dirigido' : 'partidos dirigidos'}
+                </p>
+              )}
             </div>
 
             {equiposActivosAgrupados.length > 0 && (
@@ -349,11 +364,12 @@ const JugadorDetalle: React.FC = () => {
               aria-label="Secciones del jugador"
               variante="segmentado"
               fullWidth
-              className="mt-8 mb-8"
+              className="mt-8 mb-8 [&_[role=tab]]:px-1 sm:[&_[role=tab]]:px-4"
               items={[
                 { id: 'partidos', label: 'Partidos' },
                 { id: 'torneos', label: 'Torneos' },
                 { id: 'lod', label: 'LoD' },
+                ...(tieneArbitraje ? [{ id: 'arbitraje' as const, label: 'Arbitraje' }] : []),
               ]}
               value={activeTab}
               onChange={setActiveTab}
@@ -479,6 +495,9 @@ const JugadorDetalle: React.FC = () => {
               )}
               </div>
             )}
+
+            {/* TAB CONTENT: ARBITRAJE */}
+            {activeTab === 'arbitraje' && (arbitraje ? <ArbitrajeJugador arbitraje={arbitraje} /> : <LoadingSpinner />)}
 
             {/* TAB CONTENT: LOD */}
             {activeTab === 'lod' && (
