@@ -667,6 +667,7 @@ const FondoMosaico = ({ competencias, equipos }: { competencias: Competencia[]; 
 };
 
 // ── 2. Competencias recomendadas ────────────────────────────────────────────
+const ORDEN_ESTADO: Record<string, number> = { en_curso: 0, proximamente: 1, programada: 1, finalizada: 2 };
 const FILA_COMP = 64;
 
 const CompetenciasGrid = ({ competencias, isLoading }: { competencias: Competencia[]; isLoading: boolean }) => {

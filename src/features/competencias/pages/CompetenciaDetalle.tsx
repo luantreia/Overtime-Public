@@ -245,7 +245,7 @@ const CompetenciaDetalle: React.FC = () => {
     }
   }, [isRanked, activeTab, updateParams]);
 
-  const edicionId = certamen?.ediciones.find((e) => e.categorias.some((c) => c.temporada === selectedTemporada))?._id;
+  const edicionId = (certamen && certamen.categorias.length > 1 ? certamen.ediciones : []).find((e) => e.categorias.some((c) => c.temporada === selectedTemporada))?._id;
 
   if (loading) {
     return <LoadingSpinner fullScreen message="Cargando competencia..." />;
