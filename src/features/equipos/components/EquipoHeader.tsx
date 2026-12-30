@@ -1,11 +1,13 @@
 import React, { useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { Overlay } from 'overtime-kit';
 import { BackButton } from '../../../shared/components';
 import { useAuth } from '../../../app/providers/AuthContext';
 import { useToast } from '../../../shared/components/Toast/ToastProvider';
 import { crearSolicitudEdicion } from '../../solicitudes/services/solicitudesEdicionService';
 import { useEquiposSeguidos } from '../../../shared/hooks/useEquiposSeguidos';
+import { AfiliacionService } from '../../competencias/services/afiliacionService';
 import type { Equipo, RedesSociales } from '../services/equipoService';
 
 interface EquipoHeaderProps {
@@ -67,6 +69,11 @@ export const EquipoHeader: React.FC<EquipoHeaderProps> = ({ equipo }) => {
 
   const escudo = equipo.escudo || equipo.imagen;
   const equipoId = equipo._id || equipo.id;
+  const { data: afiliadoA = [] } = useQuery({
+    queryKey: ['afiliaciones-equipo', equipoId],
+    queryFn: () => AfiliacionService.deEquipo(equipoId!),
+    enabled: !!equipoId,
+  });
   const { sigue, alternar } = useEquiposSeguidos();
   const siguiendo = !!equipoId && sigue(equipoId);
   const esAdmin = user && (
@@ -176,6 +183,19 @@ export const EquipoHeader: React.FC<EquipoHeaderProps> = ({ equipo }) => {
           </svg>
           {siguiendo ? 'Siguiendo' : 'Seguir'}
         </button>
+      )}
+
+      {/* Renglón propio: al lado del nombre, en el celular no entra. */}
+      {afiliadoA.length > 0 && (
+        <p className="order-last w-full truncate px-2 text-xs leading-8 text-slate-600 sm:text-sm">
+          Afiliado a{' '}
+          {afiliadoA.map((o, i) => (
+            <React.Fragment key={o._id}>
+              {i > 0 && ', '}
+              <Link to={`/organizaciones/${o._id}`} className="font-semibold text-brand-700 hover:underline">{o.nombre}</Link>
+            </React.Fragment>
+          ))}
+        </p>
       )}
 
       <Overlay isOpen={verInfo} onClose={cerrarInfo} presentacion="sheet" title={equipo.nombre}>

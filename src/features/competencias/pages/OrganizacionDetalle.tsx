@@ -9,6 +9,8 @@ import { mapEstadoVariante, type CompetenciaEstadoVariante } from '../../../shar
 import { SedeService } from '../../sedes/services/sedeService';
 import { CompetenciaService, type Competencia } from '../services/competenciaService';
 import { OrganizacionService, type RedesSociales } from '../services/organizacionService';
+import { AfiliacionService } from '../services/afiliacionService';
+import AfiliacionesOrganizacion from '../components/organizacion/AfiliacionesOrganizacion';
 import InicioOrganizacion from '../components/organizacion/InicioOrganizacion';
 import SedesOrganizacion, { sedesDeOrganizacion } from '../components/organizacion/SedesOrganizacion';
 import { fechaParaAbrir, nombreCorto, traerHistorial, traerProximos, traerUltimos } from '../components/organizacion/partidosOrganizacion';
@@ -56,12 +58,14 @@ const OrganizacionDetalle: React.FC = () => {
   // `replace`: la flecha de volver sale de la organización, no recorre las pestañas.
   const irA = (tab: Pestana) => setParams(tab === 'inicio' ? {} : { tab }, { replace: true });
 
-  const [verInfo, setVerInfo] = useState(false);
+  const [panel, setPanel] = useState<'info' | 'afiliaciones' | null>(null);
   const botonInfo = useRef<HTMLButtonElement>(null);
-  const cerrarInfo = () => {
-    setVerInfo(false);
+  const botonAfiliaciones = useRef<HTMLButtonElement>(null);
+  const cerrarPanel = () => {
+    const boton = panel === 'info' ? botonInfo : botonAfiliaciones;
+    setPanel(null);
     // Overlay no devuelve el foco al cerrarse.
-    setTimeout(() => botonInfo.current?.focus(), 0);
+    setTimeout(() => boton.current?.focus(), 0);
   };
 
   const { data: organizacion, isLoading: cargandoOrg, error: errorOrg } = useQuery({
@@ -75,6 +79,13 @@ const OrganizacionDetalle: React.FC = () => {
     image: organizacion.logoUrl,
     jsonLd: { '@type': 'SportsOrganization', name: organizacion.nombre, sport: 'Dodgeball', logo: organizacion.logoUrl, url: organizacion.sitioWeb || undefined },
   } : {});
+
+  // Si falla, la página sigue sin mostrarlas.
+  const { data: afiliaciones } = useQuery({
+    queryKey: ['afiliaciones-organizacion', id],
+    queryFn: () => AfiliacionService.deOrganizacion(id),
+    enabled: !!id,
+  });
 
   const { data: competencias = [], isLoading: cargandoComps, isError: errorComps } = useQuery({
     queryKey: ['competencias'],
@@ -146,6 +157,7 @@ const OrganizacionDetalle: React.FC = () => {
     return url ? [{ nombre, url: conProtocolo(url) }] : [];
   });
   const tieneInfo = !!(organizacion.descripcion || organizacion.sitioWeb);
+  const tieneAfiliaciones = !!afiliaciones && [afiliaciones.afiliadoA, afiliaciones.equipos, afiliaciones.organizaciones].some((l) => l.length > 0);
   const enlace = 'inline-flex h-11 shrink-0 items-center text-xs font-medium text-slate-200 hover:text-white hover:underline';
 
   return (
@@ -167,10 +179,13 @@ const OrganizacionDetalle: React.FC = () => {
           )}
           <div className="min-w-0 flex-1">
             <h1 className="line-clamp-2 text-base font-black leading-tight sm:text-2xl">{organizacion.nombre}</h1>
-            {(redes.length > 0 || tieneInfo) && (
+            {(redes.length > 0 || tieneInfo || tieneAfiliaciones) && (
               <div className="-mb-2.5 -mt-2 flex h-11 gap-3 overflow-x-auto overflow-y-hidden">
                 {tieneInfo && (
-                  <button ref={botonInfo} type="button" onClick={() => setVerInfo(true)} className={enlace}>Info</button>
+                  <button ref={botonInfo} type="button" onClick={() => setPanel('info')} className={enlace}>Info</button>
+                )}
+                {tieneAfiliaciones && (
+                  <button ref={botonAfiliaciones} type="button" onClick={() => setPanel('afiliaciones')} className={enlace}>Afiliaciones</button>
                 )}
                 {redes.map((r) => (
                   <a key={r.nombre} href={r.url} target="_blank" rel="noopener noreferrer" className={enlace}>{r.nombre}</a>
@@ -239,7 +254,13 @@ const OrganizacionDetalle: React.FC = () => {
         )}
       </TabPanel>
 
-      <Overlay isOpen={verInfo} onClose={cerrarInfo} presentacion="sheet" title={organizacion.nombre}>
+      {afiliaciones && (
+        <Overlay isOpen={panel === 'afiliaciones'} onClose={cerrarPanel} presentacion="sheet" title="Afiliaciones">
+          <AfiliacionesOrganizacion datos={afiliaciones} onIr={() => setPanel(null)} />
+        </Overlay>
+      )}
+
+      <Overlay isOpen={panel === 'info'} onClose={cerrarPanel} presentacion="sheet" title={organizacion.nombre}>
         <div className="space-y-3 p-4 text-sm text-slate-700">
           {organizacion.descripcion && <p className="whitespace-pre-line">{organizacion.descripcion}</p>}
           {organizacion.sitioWeb && (

@@ -4,10 +4,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import EquipoDetalle from './EquipoDetalle';
 import { EquipoService } from '../services/equipoService';
+import { AfiliacionService } from '../../competencias/services/afiliacionService';
 import { PartidoService } from '../../partidos/services/partidoService';
 
 jest.mock('react-leaflet', () => ({ MapContainer: () => null, TileLayer: () => null, Marker: () => null, Popup: () => null }));
 jest.mock('../services/equipoService', () => ({ EquipoService: { getById: jest.fn(), getCategorias: jest.fn() } }));
+jest.mock('../../competencias/services/afiliacionService', () => ({ AfiliacionService: { deEquipo: jest.fn() } }));
 jest.mock('../../partidos/services/partidoService', () => ({ PartidoService: { getAll: jest.fn() } }));
 jest.mock('../../../app/providers/AuthContext', () => ({ useAuth: () => ({ user: null }) }));
 jest.mock('../../../shared/components/Toast/ToastProvider', () => ({ useToast: () => ({ addToast: jest.fn() }) }));
@@ -20,6 +22,7 @@ const montar = (ruta = '/equipos/eq', partidos: unknown[] = [], equipo = {}) => 
   (EquipoService.getById as jest.Mock).mockResolvedValue({
     _id: 'eq', nombre: 'Halcones', pais: 'ARG', redesSociales: { instagram: 'instagram.com/halcones' }, jugadoresEquipos: [], ...equipo,
   });
+  (AfiliacionService.deEquipo as jest.Mock).mockResolvedValue([{ _id: 'org', nombre: 'Asociación BA', imagen: null }]);
   (EquipoService.getCategorias as jest.Mock).mockResolvedValue([]);
   (PartidoService.getAll as jest.Mock).mockResolvedValue(partidos);
   render(
@@ -40,6 +43,11 @@ it('las redes quedan a la vista y el pedido de administración en Info, que devu
   expect(screen.getByText('¿Sos responsable de este equipo?')).toBeTruthy();
   fireEvent.keyDown(document, { key: 'Escape' });
   await waitFor(() => expect(info).toHaveFocus());
+});
+
+it('dice a qué organización está afiliado', async () => {
+  montar();
+  expect((await screen.findByRole('link', { name: 'Asociación BA' })).getAttribute('href')).toBe('/organizaciones/org');
 });
 
 it('avisa si el equipo está disuelto', async () => {

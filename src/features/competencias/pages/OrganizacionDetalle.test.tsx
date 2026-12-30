@@ -1,14 +1,17 @@
+import '@testing-library/jest-dom';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import OrganizacionDetalle from './OrganizacionDetalle';
 import { OrganizacionService } from '../services/organizacionService';
 import { CompetenciaService } from '../services/competenciaService';
+import { AfiliacionService } from '../services/afiliacionService';
 import { SedeService } from '../../sedes/services/sedeService';
 import { PartidoService } from '../../partidos/services/partidoService';
 
 jest.mock('react-leaflet', () => ({ MapContainer: () => null, TileLayer: () => null, Marker: () => null, Popup: () => null }));
 jest.mock('../services/organizacionService', () => ({ OrganizacionService: { getById: jest.fn() } }));
+jest.mock('../services/afiliacionService', () => ({ AfiliacionService: { deOrganizacion: jest.fn() } }));
 jest.mock('../services/competenciaService', () => ({ CompetenciaService: { getAll: jest.fn() } }));
 jest.mock('../../sedes/services/sedeService', () => ({ SedeService: { getAll: jest.fn() } }));
 jest.mock('../../partidos/services/partidoService', () => ({ PartidoService: { getAll: jest.fn() } }));
@@ -22,8 +25,9 @@ const partido = (id: string, estado: string, local: string, extra = {}) => ({
   _id: id, estado, fecha: '2030-03-10T23:00:00.000Z', equipoLocal: { nombre: local }, equipoVisitante: { nombre: 'Rival' }, ...extra,
 });
 
-const montar = (opciones: { ruta?: string; competencias?: unknown[]; partidos?: (f: any) => unknown[] } = {}) => {
+const montar = (opciones: { ruta?: string; competencias?: unknown[]; afiliaciones?: object; partidos?: (f: any) => unknown[] } = {}) => {
   (OrganizacionService.getById as jest.Mock).mockResolvedValue({ id: 'org', nombre: 'Dodgeball BA' });
+  (AfiliacionService.deOrganizacion as jest.Mock).mockResolvedValue({ afiliadoA: [], equipos: [], organizaciones: [], ...opciones.afiliaciones });
   (CompetenciaService.getAll as jest.Mock).mockResolvedValue(opciones.competencias ?? LIGAS);
   (SedeService.getAll as jest.Mock).mockResolvedValue([
     { id: 's1', nombre: 'Club Moran' }, { id: 's2', nombre: 'Sede ajena' }, { id: 's3', nombre: 'Sede propia', organizacion: { _id: 'org' } },
@@ -80,4 +84,24 @@ it('en Sedes van las propias y aquellas donde se jugó, no las ajenas', async ()
 it('el calendario abre en el mes del próximo partido', async () => {
   montar({ ruta: '/organizaciones/org?tab=calendario', partidos: () => [partido('p', 'programado', 'A')] });
   await screen.findByRole('heading', { name: 'Marzo 2030' });
+});
+
+it('las afiliaciones dicen de dónde viene cada una', async () => {
+  montar({ afiliaciones: {
+    afiliadoA: [{ _id: 'arg', nombre: 'Dodgeball Argentina', imagen: null }],
+    equipos: [{ _id: 'e1', nombre: 'Osos', imagen: null, via: 'Club Moran' }, { _id: 'e2', nombre: 'Directos', imagen: null, via: null }],
+  } });
+  const boton = await screen.findByRole('button', { name: 'Afiliaciones' });
+  fireEvent.click(boton);
+  expect(screen.getByRole('link', { name: /Dodgeball Argentina/ }).getAttribute('href')).toBe('/organizaciones/arg');
+  expect(screen.getByRole('link', { name: /Osos/ }).textContent).toContain('Por Club Moran');
+  expect(screen.queryByText(/Organizaciones afiliadas/)).toBeNull();
+  fireEvent.keyDown(document, { key: 'Escape' });
+  await waitFor(() => expect(boton).toHaveFocus());
+});
+
+it('sin afiliaciones no aparece el botón', async () => {
+  montar();
+  await screen.findByRole('heading', { name: 'Dodgeball BA' });
+  expect(screen.queryByRole('button', { name: 'Afiliaciones' })).toBeNull();
 });
