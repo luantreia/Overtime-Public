@@ -52,7 +52,7 @@ const InfoPartido: React.FC<{ partido: Partido }> = ({ partido }) => {
             {personas.map((c, i) => (
               <React.Fragment key={i}>
                 {i > 0 && ', '}
-                {c.jugador ? <Link to={`/jugadores/${c.jugador}?tab=arbitraje`} className={enlace}>{c.nombre}</Link> : c.nombre}
+                {c.jugador ? <Link to={`/jugadores/${c.jugador}?tab=staff`} className={enlace}>{c.nombre}</Link> : c.nombre}
               </React.Fragment>
             ))}
           </Dato>

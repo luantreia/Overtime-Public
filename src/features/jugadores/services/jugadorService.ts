@@ -40,6 +40,20 @@ export type ArbitrajeJugador = {
   partidos: { partido: Partido; puestos: string[] }[];
 };
 
+/** Un período en el cuerpo técnico de un equipo. Los partidos son los del equipo en ese período. */
+export type EtapaStaffJugador = {
+  equipo: { _id: string; nombre: string; escudo?: string };
+  rol: string;
+  cargo: string;
+  desde: string;
+  /** null: sigue en el cargo. */
+  hasta: string | null;
+  partidos: number;
+  ganados: number;
+  empatados: number;
+  perdidos: number;
+};
+
 export class JugadorService {
   private static readonly API_ENDPOINT = '/jugadores';
 
@@ -122,6 +136,10 @@ export class JugadorService {
 
   static async getArbitraje(id: string): Promise<ArbitrajeJugador> {
     return fetchWithAuth<ArbitrajeJugador>(`${this.API_ENDPOINT}/${id}/arbitraje`);
+  }
+
+  static async getTrayectoriaStaff(id: string): Promise<EtapaStaffJugador[]> {
+    return fetchWithAuth<EtapaStaffJugador[]>(`${this.API_ENDPOINT}/${id}/trayectoria-staff`);
   }
 
   static async getCompetencias(id: string): Promise<any[]> {

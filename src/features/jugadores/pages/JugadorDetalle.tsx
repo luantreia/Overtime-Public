@@ -1,7 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { useParams, useSearchParams, Link } from 'react-router-dom';
 import { usePageTitle } from '../../../shared/hooks/usePageTitle';
-import { esEntrenador, esSoloCuerpoTecnico } from '../../../shared/utils/cuerpoTecnico';
+import { esSoloCuerpoTecnico } from '../../../shared/utils/cuerpoTecnico';
 import { useQuery } from '@tanstack/react-query';
 import { JugadorService } from '../services/jugadorService';
 import { CompetenciaService } from '../../competencias/services/competenciaService';
@@ -13,10 +13,11 @@ import ReclamarFicha from '../components/ReclamarFicha';
 import { DashboardMaestro } from '../components/DashboardMaestro';
 import { PartidosHistorial } from '../components/PartidosHistorial';
 import ArbitrajeJugador from '../components/ArbitrajeJugador';
+import TrayectoriaStaff from '../components/TrayectoriaStaff';
 import { BackButton, LoadingSpinner } from '../../../shared/components';
 import { Tabs } from 'overtime-kit';
 
-type Tab = 'partidos' | 'torneos' | 'lod' | 'arbitraje';
+type Tab = 'partidos' | 'torneos' | 'lod' | 'staff';
 
 interface TemporadaBadge {
   _id: string;
@@ -146,7 +147,15 @@ const JugadorDetalle: React.FC = () => {
     queryFn: () => JugadorService.getArbitraje(id!),
     enabled: !!id,
   });
+  const { data: trayectoria = [], isLoading: cargandoTrayectoria } = useQuery({
+    queryKey: ['jugador-trayectoria-staff', id],
+    queryFn: () => JugadorService.getTrayectoriaStaff(id!),
+    enabled: !!id,
+  });
   const tieneArbitraje = !!arbitraje?.partidos.length;
+  const tieneStaff = tieneArbitraje || trayectoria.length > 0;
+  const cargandoStaff = cargandoArbitraje || cargandoTrayectoria;
+  const cargosActuales = trayectoria.filter((e) => !e.hasta).map((e) => `${e.cargo} de ${e.equipo.nombre}`);
 
   const equiposActivos = useMemo(() => {
     const hoy = new Date();
@@ -173,7 +182,6 @@ const JugadorDetalle: React.FC = () => {
 
   const equiposActivosAgrupados = useMemo(() => groupByEquipo(equiposActivos), [equiposActivos]);
 
-  const equiposQueEntrena = equiposActivosAgrupados.filter((g) => g.contratos.some(esEntrenador));
   const soloEntrena = esSoloCuerpoTecnico(equiposActivos);
 
   usePageTitle(jugador?.nombre, jugador ? {
@@ -189,8 +197,8 @@ const JugadorDetalle: React.FC = () => {
   } : {});
   const [showAllComps, setShowAllComps] = useState(false);
   const tabPedida = (searchParams.get('tab') as Tab) || 'partidos';
-  // Quien nunca dirigió no tiene esa pestaña: un enlace viejo cae en Partidos.
-  const activeTab = tabPedida === 'arbitraje' && !tieneArbitraje && !cargandoArbitraje ? 'partidos' : tabPedida;
+  // Quien nunca fue staff no tiene esa pestaña: un enlace viejo cae en Partidos.
+  const activeTab = tabPedida === 'staff' && !tieneStaff && !cargandoStaff ? 'partidos' : tabPedida;
   const setActiveTab = useCallback((tab: Tab) => {
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
@@ -327,9 +335,9 @@ const JugadorDetalle: React.FC = () => {
               {jugador.alias && (
                 <p className="text-lg sm:text-xl text-brand-600 font-bold italic">@{jugador.alias}</p>
               )}
-              {equiposQueEntrena.length > 0 && (
+              {cargosActuales.length > 0 && (
                 <p className="mt-1 text-sm font-semibold text-slate-600">
-                  Entrenador de {equiposQueEntrena.map((g) => g.equipo?.nombre).filter(Boolean).join(', ')}
+                  {cargosActuales.join(' · ')}
                 </p>
               )}
               {!!arbitraje?.dirigidos && (
@@ -369,7 +377,7 @@ const JugadorDetalle: React.FC = () => {
                 { id: 'partidos', label: 'Partidos' },
                 { id: 'torneos', label: 'Torneos' },
                 { id: 'lod', label: 'LoD' },
-                ...(tieneArbitraje ? [{ id: 'arbitraje' as const, label: 'Arbitraje' }] : []),
+                ...(tieneStaff ? [{ id: 'staff' as const, label: 'Staff' }] : []),
               ]}
               value={activeTab}
               onChange={setActiveTab}
@@ -496,8 +504,23 @@ const JugadorDetalle: React.FC = () => {
               </div>
             )}
 
-            {/* TAB CONTENT: ARBITRAJE */}
-            {activeTab === 'arbitraje' && (arbitraje ? <ArbitrajeJugador arbitraje={arbitraje} /> : <LoadingSpinner />)}
+            {/* TAB CONTENT: STAFF */}
+            {activeTab === 'staff' && (tieneStaff ? (
+              <div className="space-y-8">
+                {trayectoria.length > 0 && (
+                  <section className="space-y-3">
+                    <h2 className="text-lg font-bold text-slate-900">Cuerpo técnico</h2>
+                    <TrayectoriaStaff etapas={trayectoria} />
+                  </section>
+                )}
+                {tieneArbitraje && (
+                  <section className="space-y-3">
+                    <h2 className="text-lg font-bold text-slate-900">Arbitraje</h2>
+                    <ArbitrajeJugador arbitraje={arbitraje!} />
+                  </section>
+                )}
+              </div>
+            ) : <LoadingSpinner />)}
 
             {/* TAB CONTENT: LOD */}
             {activeTab === 'lod' && (
