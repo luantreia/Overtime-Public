@@ -1042,6 +1042,8 @@ const TvPage: React.FC = () => {
     filas.push({ titulo: 'Seguí viendo', videos: seguir, conProgreso: true });
     const porId = new Map(items.map((v) => [v._id, v]));
     filas.push({ titulo: 'Videos que te gustaron', videos: meGustan.map((id) => porId.get(id)).filter((v): v is VideoTv => Boolean(v)) });
+    const destacados = canalesAdmin.find((c) => c.slug === canal)?.destacados ?? [];
+    filas.push({ titulo: 'Destacados del canal', videos: destacados.map((id) => porId.get(id)).filter((v): v is VideoTv => Boolean(v)) });
     filas.push({ titulo: canal ? 'Lo último del canal' : 'Agregados recientemente', videos: catalogoCanal });
     filas.push({
       titulo: 'Finales',

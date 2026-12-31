@@ -45,13 +45,15 @@ export const expandirPartes = (videos: VideoTv[]): VideoTv[] =>
       : [v],
   );
 
-/** Canal armado en Overtime-Admin: qué items (por `_id`) programa. */
+/** Canal armado en Overtime-Admin o por una organización: qué items (por `_id`) programa. */
 export interface CanalTv {
   _id: string;
   slug: string;
   nombre: string;
   descripcion?: string;
   ids: string[];
+  /** Los que eligió destacar, en orden. */
+  destacados?: string[];
   /** Tiene canales de YouTube asociados: puede tener transmisiones en vivo. */
   conVivo?: boolean;
   /** El canal fijo "En vivo": no programa grabados, sólo muestra lo que está al aire. */
