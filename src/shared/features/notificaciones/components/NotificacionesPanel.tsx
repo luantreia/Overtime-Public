@@ -12,6 +12,8 @@ import { NotificacionesTable } from './NotificacionesTable';
 import { getSeleccion, setSeleccion } from './SeleccionAprobacion';
 import { confirmarSiCambiaDuenio } from './ResumenSolicitud';
 
+const TANDA = 100;
+
 export const NotificacionesPanel: React.FC<NotificacionesPanelProps> = ({
   title,
   description,
@@ -37,6 +39,10 @@ export const NotificacionesPanel: React.FC<NotificacionesPanelProps> = ({
   const [autoRefresh, setAutoRefresh] = useState<boolean>(true);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [aprobandoSeleccion, setAprobandoSeleccion] = useState(false);
+
+  // Se pide de a tandas: con «Ver más» se agranda, y la recarga automática trae las mismas.
+  const [cuantas, setCuantas] = useState(TANDA);
+  const [faltan, setFaltan] = useState(0);
 
   // Filtros de UI
   const [fEstado, setFEstado] = useState<SolicitudEdicionEstado | 'todos'>(
@@ -103,7 +109,8 @@ export const NotificacionesPanel: React.FC<NotificacionesPanelProps> = ({
       if (fEstado !== 'todos') params.estado = fEstado;
       params.scope = fMostrarSoloMias ? 'mine' : scope;
 
-      const data = await getSolicitudesEdicion(params);
+      const data = await getSolicitudesEdicion({ ...params, limit: cuantas });
+      setFaltan(Math.max(0, data.total - data.solicitudes.length));
 
       // Filtrar por tipos permitidos (si se especificaron)
       const allowedSet = allowedTipos ? new Set(allowedTipos) : null;
@@ -116,7 +123,7 @@ export const NotificacionesPanel: React.FC<NotificacionesPanelProps> = ({
     } finally {
       setLoading(false);
     }
-  }, [fEstado, fMostrarSoloMias, scope, allowedTipos]);
+  }, [fEstado, fMostrarSoloMias, scope, allowedTipos, cuantas]);
 
   useEffect(() => { void cargar(); }, [cargar]);
 
@@ -349,6 +356,16 @@ export const NotificacionesPanel: React.FC<NotificacionesPanelProps> = ({
             onToggleSelectAll={handleToggleSelectAll}
           />
         ))
+      )}
+
+      {!loading && !error && faltan > 0 && (
+        <button
+          type="button"
+          onClick={() => setCuantas((n) => n + TANDA)}
+          className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+        >
+          Ver más ({faltan} sin mostrar)
+        </button>
       )}
 
       {/* Empty state */}
