@@ -31,7 +31,7 @@ const FilaPartido = ({ p }: { p: Partido }) => {
   const id = p._id || p.id;
   const conMarcador = p.estado === 'en_juego' || p.estado === 'finalizado';
   const gana = (a?: number, b?: number) => p.estado === 'finalizado' && (a ?? 0) > (b ?? 0);
-  const fecha = p.fecha ? new Date(p.fecha) : null;
+  const fecha = p.fecha && p.fechaConfirmada !== false ? new Date(p.fecha) : null;
   const filas = [
     { eq: p.equipoLocal, pts: p.marcadorLocal, gano: gana(p.marcadorLocal, p.marcadorVisitante) },
     { eq: p.equipoVisitante, pts: p.marcadorVisitante, gano: gana(p.marcadorVisitante, p.marcadorLocal) },
@@ -51,7 +51,7 @@ const FilaPartido = ({ p }: { p: Partido }) => {
             <>
               <span className="text-2xs font-semibold uppercase text-muted">{fecha.toLocaleDateString('es-AR', { day: 'numeric', month: 'short' })}</span>
               {p.estado !== 'finalizado' && (
-                <span className="text-2xs font-bold tabular-nums text-slate-700">· {p.hora || fecha.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}</span>
+                <span className="text-2xs font-bold tabular-nums text-slate-700">· {p.hora || fecha.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}</span>
               )}
             </>
           ) : (

@@ -1,5 +1,5 @@
 import React, { lazy, Suspense } from 'react';
-import { Routes, Route } from 'react-router-dom';
+import { Routes, Route, Navigate } from 'react-router-dom';
 import { QueryClient } from '@tanstack/react-query';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister';
@@ -67,7 +67,6 @@ const VerificarEmailPage = lazy(() => import('./features/auth/pages/VerificarEma
 const RegisterPage = lazy(() => import('./features/auth/pages/RegisterPage'));
 // El canje se mudó a Overtime-Manager. Esto sólo redirige las invitaciones ya enviadas.
 const ClaimRedirect = lazy(() => import('./features/auth/pages/ClaimRedirect'));
-const NotificacionesPage = lazy(() => import('./features/notificaciones/pages/NotificacionesPage'));
 const NotFoundPage = lazy(() => import('./features/error/pages/NotFoundPage'));
 const ComoSeJuegaPage = lazy(() => import('./features/reglas/pages/ComoSeJuegaPage'));
 const ReglamentoPage = lazy(() => import('./features/reglas/pages/ReglamentoPage'));
@@ -134,11 +133,7 @@ const App: React.FC = () => (
                 <Perfil />
               </ProtectedRoute>
             } />
-            <Route path="/notificaciones" element={
-              <ProtectedRoute>
-                <NotificacionesPage />
-              </ProtectedRoute>
-            } />
+            <Route path="/notificaciones" element={<Navigate to="/solicitudes" replace />} />
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </Suspense>

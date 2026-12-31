@@ -20,7 +20,7 @@ const codigoDe = (e: unknown) => (e as ErrorApi).details?.codigo;
 /** La hora sola si es de hoy; si no, también el día. */
 const cuando = (f: string) => {
   const d = new Date(f);
-  const hora = d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+  const hora = d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   return d.toDateString() === new Date().toDateString() ? hora : `${d.toLocaleDateString('es-AR', { day: 'numeric', month: 'short' })} ${hora}`;
 };
 const esEscritorio = () => typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 1024px)').matches;

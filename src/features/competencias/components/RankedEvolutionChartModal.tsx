@@ -364,7 +364,7 @@ export const RankedEvolutionChartModal: React.FC<RankedEvolutionChartModalProps>
     // PASO A: Determinar estado INICIAL (Punto de partida)
     const startEntry: any = {
         matchLabel: "Inicio",
-        fullDate: cutoffDate.toLocaleDateString(),
+        fullDate: cutoffDate.toLocaleDateString('es-AR'),
         isStartNode: true
     };
 

@@ -40,7 +40,7 @@ const InfoPartido: React.FC<{ partido: Partido }> = ({ partido }) => {
           )}
         </Dato>
         <Dato nombre="Fase">{partido.fase?.nombre || 'N/A'}</Dato>
-        <Dato nombre="Escenario">{partido.escenario || 'N/A'}</Dato>
+        <Dato nombre="Escenario">{partido.escenario || 'A confirmar'}</Dato>
         {sede && (
           <Dato nombre="Sede" ancho>
             <Link to={`/sedes/${sede._id}`} className={enlace}>{sede.nombre}</Link>

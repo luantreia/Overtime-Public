@@ -57,7 +57,7 @@ const fechaHoraValue = (p: Partido): number => {
 };
 const fechaCorta = (iso?: string) =>
   iso ? new Date(iso).toLocaleDateString('es-AR', { weekday: 'short', day: 'numeric', month: 'short' }) : '';
-const horaDe = (iso?: string) => (iso ? new Date(iso).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }) : '');
+const horaDe = (iso?: string) => (iso ? new Date(iso).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) : '');
 
 // ── Piezas ──────────────────────────────────────────────────────────────────
 const Panel = ({ titulo, extra, children, className = '' }: { titulo: string; extra?: React.ReactNode; children: React.ReactNode; className?: string }) => (

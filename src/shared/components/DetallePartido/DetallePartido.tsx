@@ -196,7 +196,9 @@ const DetallePartido: React.FC<DetallePartidoProps> = ({ partidoId }) => {
     return <Aviso><p className="text-slate-500">No se encontró la información del partido.</p></Aviso>;
   }
 
-  const fechaTexto = partido.fecha && partido.hora
+  const fechaTexto = partido.fechaConfirmada === false
+    ? 'Fecha a confirmar'
+    : partido.fecha && partido.hora
     ? formatDateTime(`${partido.fecha}T${partido.hora}`)
     : partido.fecha
     ? formatFechaPartido(partido.fecha)
@@ -253,7 +255,9 @@ const DetallePartido: React.FC<DetallePartidoProps> = ({ partidoId }) => {
         <LadoMarcador equipo={partido.equipoLocal} nombre={nombreLocal} />
         <div className="text-center">
           <p className="whitespace-nowrap text-3xl font-black leading-none tabular-nums text-slate-900 sm:text-4xl">
-            {partido.marcadorLocal ?? 0} <span className="text-muted" aria-hidden="true">–</span> {partido.marcadorVisitante ?? 0}
+            {(partido.estado ?? 'programado') === 'programado'
+              ? <span className="text-xl text-muted">vs</span>
+              : <>{partido.marcadorLocal ?? 0} <span className="text-muted" aria-hidden="true">–</span> {partido.marcadorVisitante ?? 0}</>}
           </p>
           <span className="mt-1.5 inline-flex items-center rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700">
             {ESTADOS[partido.estado ?? 'programado'] ?? partido.estado}

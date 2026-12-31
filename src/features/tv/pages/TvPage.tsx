@@ -44,7 +44,7 @@ interface CatalogoTv {
   desfase: number;
 }
 
-const hora = (ms: number) => new Date(ms).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+const hora = (ms: number) => new Date(ms).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 const fechaCorta = (f?: string) =>
   f ? new Date(f).toLocaleDateString('es-AR', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
 const esPartido = (v: VideoTv) => v.partidoId !== null;

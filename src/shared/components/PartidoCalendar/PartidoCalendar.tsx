@@ -97,6 +97,7 @@ export const PartidoCalendar: React.FC<PartidoCalendarProps> = ({
   const partidosPorDia = useMemo(() => {
     const map = new Map<string, Partido[]>();
     partidos.forEach((p) => {
+      if (p.fechaConfirmada === false) return; // cae en un día de relleno
       const key = dayKeyFromFecha(p.fecha);
       if (!key) return;
       if (!map.has(key)) map.set(key, []);

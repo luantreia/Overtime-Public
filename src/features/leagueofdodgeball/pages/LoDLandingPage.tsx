@@ -40,7 +40,7 @@ export default function LoDLandingPage() {
             El deporte en<br />
             <span className="text-brand-300">modo competitivo.</span>
           </h1>
-          <p className="text-xl text-muted max-w-xl mx-auto leading-relaxed">
+          <p className="text-xl text-brand-100 max-w-xl mx-auto leading-relaxed">
             Jugá, ganá y subí en el ranking.
           </p>
 
@@ -336,7 +336,7 @@ export default function LoDLandingPage() {
               <MapPinIcon className="h-4 w-4" /> Explorar La Plaza
             </a>
           </div>
-          <div className="flex items-center justify-center gap-6 text-sm text-brand-300 pt-2">
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 sm:gap-x-6 text-sm text-brand-300 pt-2">
             <Link to="/jugadores" className="hover:text-white transition-colors">Jugadores</Link>
             <span className="text-brand-700">·</span>
             <Link to="/equipos" className="hover:text-white transition-colors">Equipos</Link>

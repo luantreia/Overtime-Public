@@ -129,7 +129,7 @@ const TarjetaCruce = React.forwardRef<HTMLDivElement, { match: PartidoConIds; on
         <LineaEquipo nombre={match.equipoVisitante?.nombre || POR_DEFINIR} marcador={conMarcador ? match.marcadorVisitante : undefined} gano={visitaGana} perdio={terminado && localGana} epica={epica} />
       </div>
       <div className={epica ? 'border-t border-white/10 px-2.5 py-1 text-center text-2xs text-white/70' : 'border-t border-slate-100 bg-slate-50/60 px-2.5 py-1 text-center text-2xs text-muted'}>
-        {enVivo ? <span className="font-black uppercase tracking-wider text-red-400">● En vivo</span> : match.fecha ? formatFechaPartido(match.fecha) : 'Fecha por definir'}
+        {enVivo ? <span className="font-black uppercase tracking-wider text-red-400">● En vivo</span> : match.fecha && match.fechaConfirmada !== false ? formatFechaPartido(match.fecha) : 'Fecha por definir'}
       </div>
     </div>
   );
@@ -462,7 +462,7 @@ export const ArbolLlave: React.FC<BracketProps> = ({ matches, onMatchClick }) =>
                 key={`nodo-${m.id}`}
                 type="button"
                 onClick={onMatchClick ? () => onMatchClick(m.id) : undefined}
-                title={`${m.equipoLocal?.nombre ?? POR_DEFINIR} vs ${m.equipoVisitante?.nombre ?? POR_DEFINIR}${m.fecha ? ` · ${formatFechaPartido(m.fecha)}` : ''}`}
+                title={`${m.equipoLocal?.nombre ?? POR_DEFINIR} vs ${m.equipoVisitante?.nombre ?? POR_DEFINIR}${m.fecha && m.fechaConfirmada !== false ? ` · ${formatFechaPartido(m.fecha)}` : ''}`}
                 aria-label={`Ver partido ${m.equipoLocal?.nombre ?? 'equipo por definir'} contra ${m.equipoVisitante?.nombre ?? 'equipo por definir'}`}
                 className={`absolute z-10 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full px-1.5 text-2xs font-black tabular-nums transition hover:scale-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${
                   vivo
