@@ -17,6 +17,7 @@ import { grilla, nombreCompetencia, videosDelCanal, type CanalTv, type Emision, 
 import EnVivo from '../components/EnVivo';
 import ChatTv from '../components/ChatTv';
 import BotonMeGusta from '../components/BotonMeGusta';
+import MiniaturaVideo, { resultadoDe } from '../components/MiniaturaVideo';
 import { usePresenciaTv } from '../usePresenciaTv';
 import { useContarReproduccion, useInteraccionTv } from '../useInteraccionTv';
 import { codigoSoporteDe } from '../../../shared/utils/codigoSoporte';
@@ -53,6 +54,8 @@ const titulo = (v: VideoTv) =>
   (v.parte ? ` · Parte ${v.parte.n}/${v.parte.de}` : '');
 const subtitulo = (v: VideoTv) =>
   (esPartido(v) ? [nombreCompetencia(v), v.fase?.nombre, fechaCorta(v.fecha)] : [v.competencia?.nombre]).filter(Boolean).join(' · ');
+/** El nombre accesible de la tarjeta: la miniatura es decorativa, así que el resultado va acá. */
+const tituloConResultado = (v: VideoTv) => [titulo(v), resultadoDe(v)?.join(' a ')].filter(Boolean).join(', ');
 const claveVod = (id: string) => `tv-vod-${id}`;
 /** On demand: por dónde iba, guardado como "<parte>:<segundo>" (o sólo el segundo, de antes de las partes). */
 const leerVod = (id: string): { parte: number; segundo: number } => {
@@ -119,7 +122,6 @@ const BotonIcono: React.FC<React.ButtonHTMLAttributes<HTMLButtonElement>> = ({ c
 // --- Catálogo estilo streaming (paso 1 del rediseño: Netflix/Prime/Spotify) ----------------
 const mirandoTexto = (n: number) => `${n.toLocaleString('es-AR')} mirando`;
 const reproduccionesTexto = (n: number) => (n === 1 ? '1 reproducción' : `${n.toLocaleString('es-AR')} reproducciones`);
-const miniatura = (v: VideoTv) => `https://i.ytimg.com/vi/${v.partes?.[0]?.videoId ?? v.videoId}/mqdefault.jpg`;
 const minutos = (s: number) => `${Math.max(1, Math.round(s / 60))} min`;
 
 /** Tarjeta de video: miniatura 16:9, título, competencia y duración; barra de progreso si se empezó a ver. */
@@ -159,10 +161,10 @@ const TarjetaVideo: React.FC<{
       onClick={onVer}
       tabIndex={copia ? -1 : undefined}
       className="group block w-full text-left focus:outline-none"
-      aria-label={`Ver ${titulo(video)}`}
+      aria-label={`Ver ${tituloConResultado(video)}`}
     >
       <span className="relative block overflow-hidden rounded-lg bg-slate-800 ring-1 ring-white/10 transition duration-200 group-hover:scale-[1.04] group-hover:ring-2 group-hover:ring-white/60 group-focus-visible:ring-2 group-focus-visible:ring-brand-400">
-        <img src={miniatura(video)} alt="" loading="lazy" draggable={false} className="aspect-video w-full object-cover" />
+        <MiniaturaVideo video={video} />
         <span className="absolute bottom-1.5 right-1.5 rounded bg-black/80 px-1.5 py-0.5 text-2xs font-semibold tabular-nums text-white">
           {minutos(video.duracion)}
         </span>
@@ -180,7 +182,7 @@ const TarjetaVideo: React.FC<{
 
 /**
  * Tarjeta ancha de "Seguí viendo": miniatura a la izquierda y, a la derecha, los equipos con sus
- * escudos, competencia y fase, fecha, cuánto falta y "Continuar". Sin resultado (no spoilear).
+ * escudos, competencia y fase, fecha, cuánto falta y "Continuar". El resultado va en la miniatura.
  */
 const TarjetaDetallada: React.FC<{ video: VideoTv; progreso?: number; onVer: () => void; copia?: boolean; onQuitar?: () => void }> = ({
   video,
@@ -202,11 +204,11 @@ const TarjetaDetallada: React.FC<{ video: VideoTv; progreso?: number; onVer: () 
         type="button"
         onClick={onVer}
         tabIndex={copia ? -1 : undefined}
-        aria-label={`Seguir viendo ${titulo(video)}`}
+        aria-label={`Seguir viendo ${tituloConResultado(video)}`}
         className="group flex w-full gap-3 rounded-xl bg-white/5 p-2 text-left ring-1 ring-white/10 transition hover:bg-white/10 hover:ring-white/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
       >
         <span className="relative w-28 shrink-0 self-start overflow-hidden rounded-lg bg-slate-800 sm:w-44">
-          <img src={miniatura(video)} alt="" loading="lazy" draggable={false} className="aspect-video w-full object-cover" />
+          <MiniaturaVideo video={video} />
           <span className="absolute inset-0 flex items-center justify-center bg-black/30 opacity-0 transition group-hover:opacity-100" aria-hidden="true">
             <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-slate-950">▶</span>
           </span>

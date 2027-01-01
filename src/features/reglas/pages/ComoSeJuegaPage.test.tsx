@@ -39,6 +39,7 @@ describe('Cómo se juega', () => {
     expect(mockEscena.corriendo).toBe(false);
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(mockEscena.corriendo).toBe(true);
-    expect(boton).toHaveFocus();
+    // eslint-disable-next-line testing-library/no-node-access -- el repo no carga jest-dom
+    expect(document.activeElement).toBe(boton);
   });
 });

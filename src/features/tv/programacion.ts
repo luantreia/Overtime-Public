@@ -19,6 +19,8 @@ export interface VideoTv {
   /** Segundos emitibles: desde `inicio` hasta el final. */
   duracion: number;
   fecha?: string;
+  modalidad?: string;
+  categoria?: string;
   marcadorLocal?: number;
   marcadorVisitante?: number;
   equipoLocal?: { _id: string; nombre: string; escudo?: string };

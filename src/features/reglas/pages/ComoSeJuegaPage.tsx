@@ -82,7 +82,7 @@ const ComoSeJuegaPage: React.FC = () => {
 
   return (
     <div className="mx-auto h-[calc(100dvh-var(--alto-header,3.5rem)-var(--alto-barra-inferior,4rem)-1.5rem)] min-h-[28rem] max-w-6xl pb-2 lg:h-[calc(100dvh-var(--alto-header,4rem)-3rem)] lg:pb-0">
-      <div className="flex h-full flex-col gap-2 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_minmax(0,1fr)_auto] lg:gap-x-5 lg:gap-y-3">
+      <div className="flex h-full flex-col gap-2 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_minmax(0,1fr)_auto_auto] lg:gap-x-5 lg:gap-y-3">
         <header className="flex shrink-0 items-center justify-between gap-2 lg:col-span-2">
           <h1 className="text-lg font-black leading-tight tracking-tight text-slate-900 sm:text-2xl">
             Cómo se juega<span className="sr-only sm:not-sr-only"> al dodgeball</span>
@@ -126,22 +126,7 @@ const ComoSeJuegaPage: React.FC = () => {
           {terminado && <CierreReglas onRepetir={verDeNuevo} />}
         </div>
 
-        <section className="relative shrink-0 lg:col-start-2 lg:row-start-2 lg:flex lg:flex-col lg:justify-center lg:gap-4" aria-label="Explicación">
-          <h2 className="text-sm font-bold text-slate-900 lg:text-2xl lg:font-black" aria-live="polite">
-            <span aria-hidden="true">{escena.emoji}</span> {escena.titulo}
-          </h2>
-          {/* Alto fijo de tres renglones: la cancha no cambia de tamaño con cada nota. */}
-          <p className="h-[3.75rem] pr-14 text-sm font-medium leading-5 text-slate-700 lg:h-28 lg:pr-0 lg:text-lg lg:leading-7">{nota}</p>
-          <button type="button" onClick={abrirPanel('ayuda')} aria-label="Ayuda" className={`${BOTON_SUAVE} absolute right-0 top-0`}>
-            <QuestionMarkCircleIcon className="h-6 w-6" />
-          </button>
-          <div className="hidden space-y-4 border-t border-slate-200 pt-4 lg:block">
-            <p className="text-sm leading-relaxed text-slate-600">{escena.resumen}</p>
-            <Referencias />
-          </div>
-        </section>
-
-        <nav aria-label="Jugadas" className="flex shrink-0 gap-1 lg:col-span-2">
+        <nav aria-label="Jugadas" className="flex shrink-0 gap-1 lg:col-span-2 lg:row-start-3">
           {escenasExplicadas.map((item, i) => (
             <button
               key={item.id}
@@ -166,6 +151,21 @@ const ComoSeJuegaPage: React.FC = () => {
             </button>
           ))}
         </nav>
+
+        <section className="relative shrink-0 lg:col-start-2 lg:row-start-2 lg:flex lg:flex-col lg:justify-center lg:gap-4" aria-label="Explicación">
+          <h2 className="text-sm font-bold text-slate-900 lg:text-2xl lg:font-black" aria-live="polite">
+            <span aria-hidden="true">{escena.emoji}</span> {escena.titulo}
+          </h2>
+          {/* Alto fijo de tres renglones: la cancha no cambia de tamaño con cada nota. */}
+          <p className="h-[3.75rem] pr-14 text-sm font-medium leading-5 text-slate-700 lg:h-28 lg:pr-0 lg:text-lg lg:leading-7">{nota}</p>
+          <button type="button" onClick={abrirPanel('ayuda')} aria-label="Ayuda" className={`${BOTON_SUAVE} absolute right-0 top-0`}>
+            <QuestionMarkCircleIcon className="h-6 w-6" />
+          </button>
+          <div className="hidden space-y-4 border-t border-slate-200 pt-4 lg:block">
+            <p className="text-sm leading-relaxed text-slate-600">{escena.resumen}</p>
+            <Referencias />
+          </div>
+        </section>
 
         {/* A la derecha queda libre el lugar del botón flotante de comentarios. */}
         <div className="flex shrink-0 items-center gap-2 pr-14 lg:col-span-2 xl:pr-0">
