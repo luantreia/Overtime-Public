@@ -212,7 +212,14 @@ const puestoCola = (equipo: Equipo, i: number) => ({
 
 /** Un jugador que quedó out: se lo marca y camina hasta su lugar en la cola. */
 const eliminar = (j: JugadorFrame, t: number, cuando: number, puesto: number, llega = 2.8): JugadorFrame => {
-  const p = camino(tramo(t, cuando + 0.6, cuando + llega), [{ x: j.x, z: j.z }, puestoCola(j.equipo, puesto)]);
+  // Sale por el costado y recién afuera va a la cola: derecho, atravesaba a sus compañeros.
+  const lado = j.equipo === 'rojo' ? -1 : 1;
+  const salida = { x: lado * Math.max(3.8, Math.abs(j.x)), z: 5.1 };
+  const p = camino(tramo(t, cuando + 0.6, cuando + llega), [
+    { x: j.x, z: j.z },
+    salida,
+    puestoCola(j.equipo, puesto),
+  ]);
   return {
     ...j,
     ...p,
@@ -271,22 +278,13 @@ const escenaPosiciones = (t: number, fmt: Formato): Frame => {
         ? 'Afuera, los shaggers: juntan las pelotas que se van.'
         : 'Del otro lado, la cola: ahí esperan los eliminados.';
 
-  // La cámara acompaña lo que nombra la nota: jugadores, shaggers, cola.
-  const foco = camara(t, [
-    [1.9, GENERAL],
-    [2.9, { x: 0, z: -2.6, zoom: 1.2 }],
-    [4.7, { x: 0, z: -2.6, zoom: 1.2 }],
-    [5.7, { x: 0, z: 1.8, zoom: 1.1 }],
-    [7.0, { x: 0, z: 1.8, zoom: 1.1 }],
-    [7.9, GENERAL],
-  ]);
-  const destaca = t < 2.6 ? 'vivo' : t < 5.2 ? 'shagger' : null;
+  // Plano general fijo: es la escena que ubica, tiene que verse todo junto.
+  const nombraShaggers = t >= 2.6 && t < 5.2;
 
   return armar({
-    jugadores: jugadores.map((j) => ({ ...j, destacado: j.estado === destaca })),
+    jugadores: jugadores.map((j) => ({ ...j, destacado: nombraShaggers && j.estado === 'shagger' })),
     pelotas,
     nota,
-    foco,
   });
 };
 
@@ -402,11 +400,9 @@ const escenaApertura = (t: number, fmt: Formato): Frame => {
 
   const foco = camara(t, [
     [0.8, GENERAL],
-    [2.4, { x: 0, z: 0, zoom: 1.3 }],
-    [3.2, { x: 0, z: 0, zoom: 1.3 }],
-    [4.9, { x: 0, z: 0, zoom: 1.12 }],
-    [9.6, { x: 0, z: 0, zoom: 1.12 }],
-    [10.9, GENERAL],
+    [2.4, { x: 0, z: 0, zoom: 1.25 }],
+    [3.2, { x: 0, z: 0, zoom: 1.25 }],
+    [4.9, GENERAL],
   ]);
   const conPelota = (j: JugadorFrame) => (j.equipo === 'rojo' ? asignRojo : asignAzul).has(j.id);
 

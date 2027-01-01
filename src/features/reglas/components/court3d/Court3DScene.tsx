@@ -188,18 +188,19 @@ const Cancha: React.FC<CanchaProps> = React.memo(({ formato, mostrarActivacion, 
 
       {rotularEquipos && (
         <>
-          <Rotulo x={vertical ? -9.9 : -10} z={vertical ? 0 : Z_SHAGGERS} className="text-2xs font-black tracking-wide text-red-700">
+          <Rotulo x={-9.8} z={Z_SHAGGERS} className="text-2xs font-black tracking-wide text-red-700">
             ROJO
           </Rotulo>
-          <Rotulo x={vertical ? 9.9 : 10} z={vertical ? 0 : Z_SHAGGERS} className="text-2xs font-black tracking-wide text-blue-700">
+          <Rotulo x={9.8} z={Z_SHAGGERS} className="text-2xs font-black tracking-wide text-blue-700">
             AZUL
           </Rotulo>
         </>
       )}
-      {[-1, 1].map((lado) => (
+      {/* Del lado del centro; ahí mismo va el nombre de la línea cuando la escena la muestra. */}
+      {!mostrarActivacion && [-1, 1].map((lado) => (
         <Rotulo
           key={lado}
-          x={lado * (vertical ? 9.7 : 4)}
+          x={lado * (vertical ? 4.4 : 4)}
           z={Z_COLA}
           className="text-2xs font-bold text-slate-600"
         >
@@ -468,7 +469,8 @@ const Actores: React.FC<ActoresProps> = React.memo(
         terminada.current = true;
         onFin();
       }
-    });
+      // Antes que los rótulos de drei, que si no quedan un cuadro atrasados respecto de la cámara.
+    }, -1);
 
     return (
       <group>

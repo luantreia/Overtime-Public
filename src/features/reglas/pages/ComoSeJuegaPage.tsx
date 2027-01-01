@@ -126,12 +126,15 @@ const ComoSeJuegaPage: React.FC = () => {
           {terminado && <CierreReglas onRepetir={verDeNuevo} />}
         </div>
 
-        <section className="shrink-0 lg:col-start-2 lg:row-start-2 lg:flex lg:flex-col lg:justify-center lg:gap-4" aria-label="Explicación">
+        <section className="relative shrink-0 lg:col-start-2 lg:row-start-2 lg:flex lg:flex-col lg:justify-center lg:gap-4" aria-label="Explicación">
           <h2 className="text-sm font-bold text-slate-900 lg:text-2xl lg:font-black" aria-live="polite">
             <span aria-hidden="true">{escena.emoji}</span> {escena.titulo}
           </h2>
           {/* Alto fijo de tres renglones: la cancha no cambia de tamaño con cada nota. */}
-          <p className="h-[3.75rem] text-sm font-medium leading-5 text-slate-700 lg:h-28 lg:text-lg lg:leading-7">{nota}</p>
+          <p className="h-[3.75rem] pr-14 text-sm font-medium leading-5 text-slate-700 lg:h-28 lg:pr-0 lg:text-lg lg:leading-7">{nota}</p>
+          <button type="button" onClick={abrirPanel('ayuda')} aria-label="Ayuda" className={`${BOTON_SUAVE} absolute right-0 top-0`}>
+            <QuestionMarkCircleIcon className="h-6 w-6" />
+          </button>
           <div className="hidden space-y-4 border-t border-slate-200 pt-4 lg:block">
             <p className="text-sm leading-relaxed text-slate-600">{escena.resumen}</p>
             <Referencias />
@@ -183,9 +186,6 @@ const ComoSeJuegaPage: React.FC = () => {
           <span className="flex-1" />
           <button type="button" onClick={abrirPanel('diferencias')} className="min-h-11 whitespace-nowrap px-1 text-xs font-bold text-brand-700 sm:text-sm">
             Cloth vs. Foam
-          </button>
-          <button type="button" onClick={abrirPanel('ayuda')} aria-label="Ayuda" className={BOTON_SUAVE}>
-            <QuestionMarkCircleIcon className="h-6 w-6" />
           </button>
         </div>
       </div>
