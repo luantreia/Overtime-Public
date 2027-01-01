@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import SedesMapa from './SedesMapa';
@@ -22,7 +22,7 @@ const montar = async (actividad: () => Promise<unknown>) => {
   );
   await screen.findByText('Moran');
 };
-const nombres = () => screen.getAllByRole('link').map((l) => l.textContent);
+const nombres = () => within(screen.getByRole('list')).getAllByRole('link').map((l) => l.textContent);
 
 it('muestra primero las abiertas con horario, después las cerradas sin horario, y el resto a pedido', async () => {
   await montar(async () => [

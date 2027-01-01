@@ -40,6 +40,7 @@ type ActividadRecurrente = {
   diaSemana: number | string;
   horaInicio: string;
   horaFin: string;
+  abiertoA?: 'cualquiera' | 'inscriptos' | 'solo_competencia';
   visibilidadPublica?: boolean;
   /** `YYYY-MM-DD`. Sólo en los entrenamientos abiertos de un equipo. */
   desde?: string | null;
@@ -476,6 +477,11 @@ const SedeDetalle: React.FC = () => {
               <span key={c} className="rounded-full bg-slate-100 px-2 py-0.5 text-2xs font-semibold text-slate-700">{c}</span>
             ))}
           </div>
+        )}
+        {recurrentes.some((r) => r.abiertoA !== 'solo_competencia') && (
+          <Link to={`/quiero-jugar?sede=${id}`} className="inline-flex min-h-[40px] shrink-0 items-center rounded-lg bg-brand-600 px-3 text-sm font-bold text-white hover:bg-brand-700">
+            Quiero jugar acá
+          </Link>
         )}
       </header>
 

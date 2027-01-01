@@ -112,6 +112,9 @@ const SedesMapa: React.FC = () => {
           <p className="mt-1 text-slate-600">
             Sedes con actividades abiertas todas las semanas: mirá el horario y acercate. Las cerradas son de un equipo.
           </p>
+          <Link to="/quiero-jugar" className="mt-3 inline-flex min-h-[44px] items-center rounded-lg bg-brand-600 px-4 text-sm font-bold text-white hover:bg-brand-700">
+            Quiero jugar
+          </Link>
         </header>
 
         {isLoading ? (

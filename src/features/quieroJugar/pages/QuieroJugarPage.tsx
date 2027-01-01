@@ -1,0 +1,126 @@
+import React, { useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { usePageTitle } from '../../../shared/hooks/usePageTitle';
+import { fetchWithAuth } from '../../../utils/apiClient';
+import { SedeService } from '../../sedes/services/sedeService';
+
+/**
+ * "Quiero jugar": alguien sin cuenta deja sus datos y el equipo de Overtime lo conecta por WhatsApp
+ * con un lugar para jugar. Con `?sede=<id>` el pedido dice desde qué sede salió.
+ */
+const EXPERIENCIAS = [
+  { valor: 'nunca', label: 'Nunca jugué' },
+  { valor: 'alguna_vez', label: 'Alguna vez' },
+  { valor: 'juego', label: 'Ya juego' },
+];
+
+const campo = 'mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500';
+const etiqueta = 'block text-sm font-semibold text-slate-800';
+
+const QuieroJugarPage: React.FC = () => {
+  usePageTitle('Quiero jugar al dodgeball', {
+    description: 'Empezá a jugar al dodgeball aunque nunca hayas jugado: dejá tu WhatsApp y te conectamos con un lugar cerca tuyo. Sin crear cuenta.',
+  });
+  const [params] = useSearchParams();
+  const sedeId = params.get('sede') ?? '';
+  const { data: sede } = useQuery({
+    queryKey: ['sede', sedeId],
+    queryFn: () => SedeService.getById(sedeId),
+    enabled: !!sedeId,
+    retry: false,
+  });
+  const [enviando, setEnviando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [listo, setListo] = useState(false);
+
+  const enviar = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (enviando) return;
+    const datos = Object.fromEntries(new FormData(e.currentTarget).entries()) as Record<string, string>;
+    setEnviando(true);
+    setError(null);
+    try {
+      await fetchWithAuth('/pedidos-jugar', { method: 'POST', useAuth: false, body: { ...datos, ...(sedeId && { sede: sedeId }) } });
+      setListo(true);
+    } catch (err) {
+      const conRespuesta = typeof (err as { status?: number }).status === 'number';
+      setError(conRespuesta ? (err as Error).message : 'No pudimos enviarlo. Revisá tu conexión y probá de nuevo.');
+    } finally {
+      setEnviando(false);
+    }
+  };
+
+  if (listo) {
+    return (
+      <div className="mx-auto max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
+        <div role="status">
+          <h1 className="text-xl font-black text-slate-900">¡Recibimos tu pedido!</h1>
+          <p className="mt-2 text-slate-700">Te vamos a escribir por WhatsApp para contarte dónde y cuándo podés jugar.</p>
+        </div>
+        <Link to="/como-se-juega" className="inline-flex min-h-[44px] items-center rounded-lg bg-brand-600 px-4 font-bold text-white hover:bg-brand-700">
+          Mientras tanto, mirá cómo se juega
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-md space-y-4 pb-6">
+      <header>
+        <h1 className="text-2xl font-black tracking-tight text-slate-900">Quiero jugar</h1>
+        <p className="mt-1 text-slate-700">
+          {sede ? `Dejanos tus datos y te ayudamos a sumarte en ${sede.nombre}.` : 'Dejanos tus datos y te conectamos con un lugar cerca tuyo.'}{' '}
+          No hace falta saber jugar ni tener equipo.
+        </p>
+      </header>
+
+      <form onSubmit={enviar} className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div>
+          <label htmlFor="qj-nombre" className={etiqueta}>Nombre</label>
+          <input id="qj-nombre" name="nombre" required maxLength={80} autoComplete="name" className={campo} />
+        </div>
+        <div>
+          <label htmlFor="qj-telefono" className={etiqueta}>WhatsApp</label>
+          <input id="qj-telefono" name="telefono" type="tel" required maxLength={30} autoComplete="tel" placeholder="11 2345 6789" aria-describedby="qj-telefono-ayuda" className={campo} />
+          <p id="qj-telefono-ayuda" className="mt-1 text-xs text-muted">Con código de área. Si no es de Argentina, empezá con + y el código de país.</p>
+        </div>
+        <div>
+          <label htmlFor="qj-zona" className={etiqueta}>Barrio o ciudad</label>
+          <input id="qj-zona" name="zona" required maxLength={120} className={campo} />
+        </div>
+        <fieldset>
+          <legend className={etiqueta}>¿Ya jugaste?</legend>
+          <div className="mt-1 grid grid-cols-3 gap-2">
+            {EXPERIENCIAS.map((e, i) => (
+              <label key={e.valor} className="flex min-h-[44px] cursor-pointer items-center justify-center rounded-lg border border-slate-300 px-1 text-center text-sm font-semibold text-slate-700 focus-within:ring-2 focus-within:ring-brand-500 has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50 has-[:checked]:text-brand-800">
+                <input type="radio" name="experiencia" value={e.valor} defaultChecked={i === 0} className="sr-only" />
+                {e.label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <div>
+          <label htmlFor="qj-dias" className={etiqueta}>¿Qué días podés? <span className="font-normal text-muted">(opcional)</span></label>
+          <input id="qj-dias" name="dias" maxLength={200} placeholder="Martes y jueves a la noche" className={campo} />
+        </div>
+        {/* Trampa para bots: fuera de la vista, del teclado y de los lectores de pantalla. */}
+        <div className="hidden" aria-hidden="true">
+          <input name="sitio" tabIndex={-1} autoComplete="off" />
+        </div>
+
+        {error && <p role="alert" className="text-sm font-semibold text-red-700">{error}</p>}
+        <button type="submit" disabled={enviando} className="min-h-[48px] w-full rounded-lg bg-brand-600 px-4 font-bold text-white hover:bg-brand-700 disabled:opacity-60">
+          {enviando ? 'Enviando…' : 'Quiero jugar'}
+        </button>
+        <p className="text-xs text-muted">Usamos tu teléfono sólo para conectarte con un lugar para jugar. No se publica.</p>
+      </form>
+
+      <p className="text-center text-sm">
+        <Link to="/sedes" className="font-semibold text-brand-700 underline underline-offset-2">Ver dónde se juega</Link>
+      </p>
+    </div>
+  );
+};
+
+export default QuieroJugarPage;

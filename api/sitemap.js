@@ -1,7 +1,7 @@
 // sitemap.xml dinámico: rutas fijas + cada equipo, jugador, competencia, partido, organización y sede.
 const { getJson, origen } = require('./_comun');
 
-const FIJAS = ['/', '/competencias', '/partidos', '/equipos', '/jugadores', '/ranking', '/como-se-juega', '/reglamento', '/lod', '/lod/competencias', '/plaza'];
+const FIJAS = ['/', '/competencias', '/partidos', '/equipos', '/jugadores', '/ranking', '/como-se-juega', '/reglamento', '/quiero-jugar', '/lod', '/lod/competencias', '/plaza'];
 const ENTIDADES = ['competencias', 'equipos', 'jugadores', 'partidos', 'organizaciones', 'sedes'];
 
 const items = (r) => (Array.isArray(r) ? r : r?.items || r?.data || []);

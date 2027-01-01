@@ -328,7 +328,10 @@ export default function LoDLandingPage() {
         <div className="mx-auto max-w-2xl space-y-6">
           <h2 className="text-4xl font-black leading-tight">¿Listo para jugar?</h2>
           <p className="text-brand-200 text-lg">Unite a una competencia de tu club o encontrá un partido cerca tuyo.</p>
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap items-center justify-center gap-3">
+            <Link to="/quiero-jugar" className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 bg-amber-400 text-slate-900 font-black rounded-xl hover:bg-amber-300 transition-colors shadow-lg text-sm">
+              Nunca jugué, quiero empezar
+            </Link>
             <a href={managerUrl('/lod/competencias')} className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 bg-white text-brand-700 font-black rounded-xl hover:bg-brand-50 transition-colors shadow-lg text-sm">
               <ShieldCheckIcon className="h-4 w-4" /> Ver Competencias LoD
             </a>

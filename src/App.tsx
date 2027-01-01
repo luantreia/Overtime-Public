@@ -70,6 +70,7 @@ const ClaimRedirect = lazy(() => import('./features/auth/pages/ClaimRedirect'));
 const NotFoundPage = lazy(() => import('./features/error/pages/NotFoundPage'));
 const ComoSeJuegaPage = lazy(() => import('./features/reglas/pages/ComoSeJuegaPage'));
 const ReglamentoPage = lazy(() => import('./features/reglas/pages/ReglamentoPage'));
+const QuieroJugarPage = lazy(() => import('./features/quieroJugar/pages/QuieroJugarPage'));
 const EmpezarPage = lazy(() => import('./features/ecosistema/pages/EmpezarPage'));
 
 const App: React.FC = () => (
@@ -114,6 +115,7 @@ const App: React.FC = () => (
             <Route path="/como-se-juega" element={<ComoSeJuegaPage />} />
             <Route path="/reglamento" element={<ReglamentoPage />} />
             <Route path="/empezar" element={<EmpezarPage />} />
+            <Route path="/quiero-jugar" element={<QuieroJugarPage />} />
             
             {minijuegosRoutes.map(({ path, element }) => (
               <Route key={path} path={path} element={element} />

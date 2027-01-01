@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { EquipoCard, FilterBar, JoinCTA, EmptyState } from '../../../shared/components';
 import { EquipoService, type Equipo } from '../services/equipoService';
@@ -127,7 +127,8 @@ const Equipos: React.FC = () => {
           className="mb-4"
           message={
             <>
-              <span className="font-bold">¿Querés jugar?</span> Entrá al perfil de un equipo y contactalo por sus redes sociales para sumarte a su próxima competencia.
+              <span className="font-bold">¿Querés jugar?</span> No hace falta tener equipo.{' '}
+              <Link to="/quiero-jugar" className="font-bold underline underline-offset-2">Dejanos tus datos y te conectamos con un lugar</Link>.
             </>
           }
         />

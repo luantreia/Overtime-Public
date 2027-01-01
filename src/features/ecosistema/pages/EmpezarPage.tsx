@@ -39,6 +39,7 @@ const ROLES: Rol[] = [
     icono: '🏐',
     frase: 'Querés tener tu perfil, ver tus números y sumarte a un equipo.',
     pasos: [
+      { titulo: 'Encontrá dónde jugar', detalle: 'Aunque nunca hayas jugado: dejá tu WhatsApp y te conectamos con un lugar.', enlace: { texto: 'Quiero jugar', href: '/quiero-jugar' } },
       { titulo: 'Buscate o creá tu perfil', detalle: 'Si ya existe un Jugador con tu nombre, reclamalo. Si no, creá el tuyo.', enlace: { texto: 'Buscar jugadores', href: '/jugadores' } },
       { titulo: 'Mirá tus estadísticas', detalle: 'Partidos, rating y evolución, desde tu ficha de jugador.', enlace: { texto: 'Ir a jugadores', href: '/jugadores' } },
       { titulo: 'Sumate a un equipo', detalle: 'Buscá un equipo cerca o pedí que te inviten a su plantel.', enlace: { texto: 'Ver equipos', href: '/equipos' } },

@@ -923,8 +923,14 @@ const LandingPage: React.FC = () => {
         {/* En celular van a la izquierda para no quedar debajo del botón de feedback; Reglamento está en "Más". */}
         <footer className="flex flex-wrap gap-2 sm:justify-center">
           <Link
+            to="/quiero-jugar"
+            className="inline-flex items-center gap-2 rounded-full bg-brand-600 px-3 py-2 sm:px-4 text-sm font-bold text-white shadow-sm transition hover:bg-brand-700"
+          >
+            <span aria-hidden="true" className="hidden sm:inline">🤾</span> Quiero jugar
+          </Link>
+          <Link
             to="/empezar"
-            className="inline-flex items-center gap-2 rounded-full bg-brand-600 px-3 py-2 sm:px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700"
+            className="inline-flex items-center gap-2 rounded-full border border-slate-300 bg-white/70 px-3 py-2 sm:px-4 text-sm font-semibold text-slate-700 shadow-sm backdrop-blur transition hover:border-slate-400 hover:bg-white"
           >
             <span aria-hidden="true" className="hidden sm:inline">🧭</span> Cómo empezar
           </Link>
