@@ -1,5 +1,6 @@
 import type { KeyboardEvent, ReactNode } from 'react';
 import type { Partido } from '../../../types';
+import { motivoPorBaja } from '../../utils/partidoBaja';
 import { formatDateTime, formatFechaPartido } from '../../../utils/formatDate';
 
 export interface PartidoCardProps {
@@ -49,7 +50,10 @@ const PartidoCard = ({ partido, variante = 'proximo', actions, onClick, eloDelta
   const estado = partido.estado || 'programado';
   // Un programado con fecha pasada no es "próximo": se jugó sin cargarse o no se jugó.
   const sinResultado = estado === 'programado' && !!partido.fecha && new Date(partido.fecha).getTime() < Date.now() - 6 * 3600e3;
-  const badge = sinResultado
+  const porBaja = motivoPorBaja(partido as Parameters<typeof motivoPorBaja>[0]);
+  const badge = porBaja
+    ? { label: porBaja.etiqueta, className: 'bg-slate-100 text-slate-600' }
+    : sinResultado
     ? { label: 'Sin resultado', className: 'bg-slate-100 text-slate-500' }
     : badgeStyles[estado as keyof typeof badgeStyles] || badgeStyles.programado;
   const mostrarMarcador = estado === 'finalizado' || estado === 'en_juego' || estado === 'suspendido';
@@ -150,6 +154,8 @@ const PartidoCard = ({ partido, variante = 'proximo', actions, onClick, eloDelta
           </span>
         </div>
       </div>
+
+      {porBaja && <p className="border-t border-slate-100 px-3 py-2 text-center text-xs text-slate-600">{porBaja.detalle}</p>}
 
       {/* Footer: Actions */}
       {actions && (

@@ -9,6 +9,7 @@ import { PlayerRankedHistoryModal } from '../../../features/competencias/compone
 import { SharePartidoModal } from '../SharePartidoModal/SharePartidoModal';
 import VideoPartido from '../VideoPartido/VideoPartido';
 import { BackButton } from '../BackButton/BackButton';
+import { motivoPorBaja } from '../../utils/partidoBaja';
 import { extraerYoutubeId } from '../../utils/youtube';
 import SetsPartido, { type SetData } from './SetsPartido';
 import JugadoresPartido, { type JugadorPartido } from './JugadoresPartido';
@@ -207,6 +208,7 @@ const DetallePartido: React.FC<DetallePartidoProps> = ({ partidoId }) => {
   const nombreVisitante = partido.equipoVisitante?.nombre || 'Por definir';
   const sets = (partido.sets || []) as SetData[];
   const jugadores = (partido.jugadores || []) as JugadorPartido[];
+  const porBaja = motivoPorBaja(partido);
   const hayVideo = Boolean(extraerYoutubeId(partido.videoUrl));
 
   // Las pestañas sin contenido no aparecen; en escritorio el video no es una pestaña.
@@ -255,17 +257,18 @@ const DetallePartido: React.FC<DetallePartidoProps> = ({ partidoId }) => {
         <LadoMarcador equipo={partido.equipoLocal} nombre={nombreLocal} />
         <div className="text-center">
           <p className="whitespace-nowrap text-3xl font-black leading-none tabular-nums text-slate-900 sm:text-4xl">
-            {(partido.estado ?? 'programado') === 'programado'
+            {(partido.estado ?? 'programado') === 'programado' || (porBaja && partido.estado === 'cancelado')
               ? <span className="text-xl text-muted">vs</span>
               : <>{partido.marcadorLocal ?? 0} <span className="text-muted" aria-hidden="true">–</span> {partido.marcadorVisitante ?? 0}</>}
           </p>
           <span className="mt-1.5 inline-flex items-center rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700">
-            {ESTADOS[partido.estado ?? 'programado'] ?? partido.estado}
+            {porBaja?.etiqueta ?? ESTADOS[partido.estado ?? 'programado'] ?? partido.estado}
           </span>
         </div>
         <div className="flex min-w-0 justify-center sm:justify-end sm:[&>*]:flex-row-reverse sm:[&>*]:text-right">
           <LadoMarcador equipo={partido.equipoVisitante} nombre={nombreVisitante} />
         </div>
+        {porBaja && <p className="col-span-3 text-center text-xs text-slate-600">{porBaja.detalle}</p>}
         {/* Anuncia los cambios de marcador a lectores de pantalla mientras el partido está en juego
             (el refetch de arriba lo actualiza cada 30s). Fuera de juego queda vacío para no anunciar nada. */}
         <p className="sr-only" aria-live="polite" aria-atomic="true">

@@ -4,8 +4,18 @@ import {
   ordenarFilas,
   estaCalculada,
   type FilaTabla,
+  type ReglasTabla,
+  type Zona,
 } from '../../../features/competencias/services/tablaFaseService';
 import { Escudo } from './Escudo';
+import { ReglasTorneo } from './ReglasTorneo';
+
+/** Cada zona lleva un símbolo distinto: se entiende sin el color. */
+const ZONAS: Record<Zona, { simbolo: string; texto: string }> = {
+  asciende: { simbolo: '▲', texto: 'Asciende' },
+  promocion: { simbolo: '◆', texto: 'Juega la promoción' },
+  desciende: { simbolo: '▼', texto: 'Desciende' },
+};
 
 /**
  * Forma que aceptaba esta tabla antes de consumir `/fases/:id/tabla`. Se mantiene para las
@@ -80,6 +90,9 @@ const ESTILOS = {
     pie: 'border-t border-slate-100 bg-slate-50 text-slate-500',
     marcaClasif: 'bg-emerald-200',
     marcaElim: 'bg-red-200',
+    reglas: 'border border-slate-200 bg-slate-50 text-slate-700',
+    seBajo: 'text-slate-600',
+    zona: { asciende: 'text-emerald-700', promocion: 'text-amber-700', desciende: 'text-red-700' },
   },
   cancha: {
     bloque: 'border border-white/15 bg-black/15 shadow-lg backdrop-blur-sm',
@@ -105,6 +118,9 @@ const ESTILOS = {
     pie: 'border-t border-white/10 bg-black/20 text-white/70',
     marcaClasif: 'bg-[#f5f1e3]/60',
     marcaElim: 'bg-black/40 ring-1 ring-white/30',
+    reglas: 'border border-white/15 bg-black/20 text-white/80',
+    seBajo: 'text-white/70',
+    zona: { asciende: 'text-emerald-200', promocion: 'text-[#e6c36a]', desciende: 'text-rose-200' },
   },
 } as const;
 
@@ -124,6 +140,8 @@ type Fila = {
   diferenciaPuntos: number;
   clasificado: boolean;
   eliminado: boolean;
+  seBajo: boolean;
+  zona: Zona | null;
 };
 
 const desdeEndpoint = (f: FilaTabla): Fila => ({
@@ -141,6 +159,8 @@ const desdeEndpoint = (f: FilaTabla): Fila => ({
   diferenciaPuntos: f.diferenciaPuntos,
   clasificado: f.clasificado,
   eliminado: f.eliminado,
+  seBajo: f.seBajo ?? false,
+  zona: f.zona ?? null,
 });
 
 const desdeProps = (p: ParticipacionFase): Fila => ({
@@ -158,6 +178,8 @@ const desdeProps = (p: ParticipacionFase): Fila => ({
   diferenciaPuntos: p.diferenciaPuntos,
   clasificado: p.clasificado ?? false,
   eliminado: p.eliminado ?? false,
+  seBajo: false,
+  zona: null,
 });
 
 /**
@@ -176,6 +198,7 @@ export const TablaPosiciones: React.FC<TablaPosicionesProps> = ({ faseId, partic
   const [calculada, setCalculada] = useState(() =>
     participacionesProp ? estaCalculada(participacionesProp.map(desdeProps)) : true,
   );
+  const [reglas, setReglas] = useState<ReglasTabla | null>(null);
   const [loading, setLoading] = useState(!participacionesProp);
   const [error, setError] = useState<string | null>(null);
 
@@ -184,6 +207,7 @@ export const TablaPosiciones: React.FC<TablaPosicionesProps> = ({ faseId, partic
       const normalizadas = participacionesProp.map(desdeProps);
       setFilas(normalizadas);
       setCalculada(estaCalculada(normalizadas));
+      setReglas(null);
       setLoading(false);
       return;
     }
@@ -199,6 +223,7 @@ export const TablaPosiciones: React.FC<TablaPosicionesProps> = ({ faseId, partic
         if (cancelado) return;
         setFilas(data.posiciones.map(desdeEndpoint));
         setCalculada(data.calculada);
+        setReglas(data.reglas ?? null);
       })
       .catch(() => {
         if (!cancelado) setError('Error al cargar la tabla de posiciones');
@@ -263,10 +288,16 @@ export const TablaPosiciones: React.FC<TablaPosicionesProps> = ({ faseId, partic
         </div>
       )}
 
+      {/* Con una sola división no hay a dónde moverse. */}
+      {reglas && new Set(filas.map((f) => f.division).filter(Boolean)).size > 1 && (
+        <ReglasTorneo reglas={reglas} className={e.reglas} />
+      )}
+
       <div className={zonasEnGrilla && bloques.length > 1 ? `grid items-start gap-3 md:grid-cols-2 ${bloques.length > 2 ? 'xl:grid-cols-3' : ''} [&>div]:mb-0` : ''}>
       {bloques.map(([clave, lista]) => {
         const hayClasificados = lista.some((f) => f.clasificado);
         const hayEliminados = lista.some((f) => f.eliminado);
+        const zonas = (Object.keys(ZONAS) as Zona[]).filter((z) => lista.some((f) => f.zona === z));
         // Última fila clasificada consecutiva desde el principio: ahí va la línea de corte.
         let ultimoClasificadoIdx = -1;
         for (let i = 0; i < lista.length; i++) {
@@ -350,6 +381,13 @@ export const TablaPosiciones: React.FC<TablaPosicionesProps> = ({ faseId, partic
                             ) : (
                               <span className="min-w-0 flex-1 truncate">{p.nombre}</span>
                             )}
+                            {p.seBajo && <span className={`shrink-0 text-2xs font-bold ${e.seBajo}`}>Se bajó</span>}
+                            {p.zona && (
+                              <span className={`shrink-0 text-2xs ${e.zona[p.zona]}`} title={ZONAS[p.zona].texto}>
+                                <span aria-hidden="true">{ZONAS[p.zona].simbolo}</span>
+                                <span className="sr-only">({ZONAS[p.zona].texto.toLowerCase()})</span>
+                              </span>
+                            )}
                             {/* El estado se ve sólo por el color de fondo de la fila: lo decimos en texto. */}
                             {p.clasificado && <span className="sr-only">(clasifica)</span>}
                             {!p.clasificado && p.eliminado && <span className="sr-only">(eliminado)</span>}
@@ -368,16 +406,22 @@ export const TablaPosiciones: React.FC<TablaPosicionesProps> = ({ faseId, partic
                 </tbody>
               </table>
             </div>
-            {/* En 'cancha' no hay colores de fila que explicar: la leyenda sobra. */}
-            {variante === 'clara' && (hayClasificados || hayEliminados) && (
+            {/* En 'cancha' no hay colores de fila que explicar: sólo se explican las zonas. */}
+            {(zonas.length > 0 || (variante === 'clara' && (hayClasificados || hayEliminados))) && (
               <div className={`flex flex-wrap gap-3 px-3 py-1.5 text-2xs ${e.pie}`}>
-                {hayClasificados && (
+                {zonas.map((z) => (
+                  <span key={z} className="flex items-center gap-1.5">
+                    <span aria-hidden="true" className={e.zona[z]}>{ZONAS[z].simbolo}</span>
+                    {ZONAS[z].texto}
+                  </span>
+                ))}
+                {variante === 'clara' && hayClasificados && (
                   <span className="flex items-center gap-1.5">
                     <i className={`inline-block h-2 w-2 rounded-sm ${e.marcaClasif}`} />
                     Clasifica
                   </span>
                 )}
-                {hayEliminados && (
+                {variante === 'clara' && hayEliminados && (
                   <span className="flex items-center gap-1.5">
                     <i className={`inline-block h-2 w-2 rounded-sm ${e.marcaElim}`} />
                     Eliminado

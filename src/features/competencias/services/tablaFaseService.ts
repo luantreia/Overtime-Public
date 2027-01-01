@@ -22,7 +22,17 @@ export type FilaTabla = {
   diferenciaPuntos: number;
   clasificado: boolean;
   eliminado: boolean;
+  /** Se bajó con el torneo empezado. */
+  seBajo?: boolean;
+  /** Dónde está hoy respecto de los ascensos. null: en ninguna zona, o el torneo no tiene reglas. */
+  zona?: Zona | null;
 };
+
+export type Zona = 'asciende' | 'promocion' | 'desciende';
+
+type Cantidades = { descienden: number; ascienden: number; promocion: number };
+/** `cambio`: la última vez que se tocaron las reglas con el torneo empezado. */
+export type ReglasTabla = Cantidades & { cambio: { en: string; antes: Cantidades | null } | null };
 
 export type TablaFase = {
   fase: { _id: string; nombre?: string; tipo?: string };
@@ -33,6 +43,7 @@ export type TablaFase = {
    * oficial es peor que no mostrar tabla.
    */
   calculada: boolean;
+  reglas?: ReglasTabla | null;
   posiciones: FilaTabla[];
 };
 

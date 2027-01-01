@@ -13,6 +13,7 @@ import { TemporadaService, Temporada } from '../../competencias/services/tempora
 import { FaseService, Fase } from '../../competencias/services/faseService';
 import { EquipoService, Equipo } from '../../equipos/services/equipoService';
 import { TablaPosiciones } from '../../../shared/components/TablaPosiciones/TablaPosiciones';
+import { motivoPorBaja } from '../../../shared/utils/partidoBaja';
 import { EmptyState } from '../../../shared/components/EmptyState/EmptyState';
 
 type Vista = 'lista' | 'calendario';
@@ -29,6 +30,7 @@ const ETIQUETA_ESTADO: Record<string, string> = { suspendido: 'Susp.', cancelado
 
 const FilaPartido = ({ p }: { p: Partido }) => {
   const id = p._id || p.id;
+  const porBaja = motivoPorBaja(p);
   const conMarcador = p.estado === 'en_juego' || p.estado === 'finalizado';
   const gana = (a?: number, b?: number) => p.estado === 'finalizado' && (a ?? 0) > (b ?? 0);
   const fecha = p.fecha && p.fechaConfirmada !== false ? new Date(p.fecha) : null;
@@ -45,8 +47,8 @@ const FilaPartido = ({ p }: { p: Partido }) => {
         <span className="flex h-5 items-center gap-1 leading-tight">
           {p.estado === 'en_juego' ? (
             <span className="rounded bg-red-600 px-1.5 py-0.5 text-2xs font-black uppercase text-white">Vivo</span>
-          ) : ETIQUETA_ESTADO[p.estado || ''] ? (
-            <span className="text-2xs font-bold uppercase text-muted">{ETIQUETA_ESTADO[p.estado || '']}</span>
+          ) : porBaja || ETIQUETA_ESTADO[p.estado || ''] ? (
+            <span className="text-2xs font-bold uppercase text-muted">{porBaja?.etiqueta ?? ETIQUETA_ESTADO[p.estado || '']}</span>
           ) : fecha ? (
             <>
               <span className="text-2xs font-semibold uppercase text-muted">{fecha.toLocaleDateString('es-AR', { day: 'numeric', month: 'short' })}</span>
@@ -73,7 +75,8 @@ const FilaPartido = ({ p }: { p: Partido }) => {
             </span>
           ))}
         </span>
-        {p.competencia?.nombre && <span className="block truncate border-t border-slate-100 pt-1 text-2xs text-muted">{p.competencia.nombre}</span>}
+        {/* Mismo renglón: la grilla calcula cuántas entran con todas las tarjetas del mismo alto. */}
+        {(porBaja || p.competencia?.nombre) && <span className="block truncate border-t border-slate-100 pt-1 text-2xs text-muted">{porBaja?.detalle ?? p.competencia?.nombre}</span>}
       </Link>
     </li>
   );

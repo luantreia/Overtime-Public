@@ -32,6 +32,8 @@ export interface Partido {
   fecha?: string;
   hora?: string;
   estado?: PartidoEstado;
+  /** Un equipo se bajó con el torneo empezado: por qué no se jugó o no cuenta. Ver `motivoPorBaja`. */
+  baja?: { equipo: string; efecto: 'perdido' | 'anulado' } | null;
   /** El backend devuelve string; el objeto es la forma que usa el perfil del jugador. */
   resultado?: string | { puntosEquipo: number; puntosRival: number };
   competenciaId?: string;
