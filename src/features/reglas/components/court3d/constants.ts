@@ -80,7 +80,7 @@ export const DURACIONES: Record<CourtMode, number> = {
   catch: 10,
   bloqueo: 8,
   linea: 9.5,
-  shaggers: 11,
+  shaggers: 12,
   gana: 17,
 };
 
@@ -89,7 +89,7 @@ export const DURACIONES: Record<CourtMode, number> = {
  * de sacrificio (Rule 28), que en Foam no existe.
  */
 const DURACIONES_POR_FORMATO: Partial<Record<Formato, Partial<Record<CourtMode, number>>>> = {
-  cloth: { linea: 15 },
+  cloth: { linea: 16, lanzamiento: 11 },
 };
 
 export const duracionDe = (mode: CourtMode, fmt: Formato): number =>

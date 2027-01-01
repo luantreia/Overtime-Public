@@ -266,10 +266,10 @@ const escenaPosiciones = (t: number, fmt: Formato): Frame => {
 
   const nota =
     t < 2.6
-      ? '6 jugadores por equipo, con un pie en su línea de fondo.'
+      ? `6 por equipo en su línea de fondo y ${zs.length} pelotas en el centro.`
       : t < 5.2
-        ? 'Arriba, los shaggers: juntan las pelotas que se van afuera.'
-        : `Abajo, la cola: ahí espera el que queda eliminado. Las ${zs.length} pelotas van en el centro.`;
+        ? 'Afuera, los shaggers: juntan las pelotas que se van.'
+        : 'Del otro lado, la cola: ahí esperan los eliminados.';
 
   // La cámara acompaña lo que nombra la nota: jugadores, shaggers, cola.
   const foco = camara(t, [
@@ -386,13 +386,13 @@ const escenaApertura = (t: number, fmt: Formato): Frame => {
 
   const nota =
     t < 1.0
-      ? 'Todos arrancan desde su línea de fondo, al silbato.'
-      : t < 3.0
+      ? 'Al silbato, todos salen a correr.'
+      : t < 3.4
         ? spec.pelotaDisputada
-          ? 'Cada equipo va por sus 2 pelotas; la del medio la pelean los dos.'
-          : 'Las 6 pelotas están repartidas 3 y 3: ninguna se pelea.'
-        : t < 5.2
-          ? `Con la pelota hay que volver y cruzar la ${spec.nombreLinea}.`
+          ? 'Cada equipo busca sus 2 pelotas; la del medio se pelea.'
+          : 'Cada equipo busca sus 3 pelotas: ninguna se pelea.'
+        : t < 5.6
+          ? `Hay que volver con ella y cruzar la ${spec.nombreLinea}.`
           : t < 8.0
             ? `Recién ahí se activa y puede eliminar: está a ${act} m del centro.`
             : fmt === 'cloth'
@@ -483,11 +483,11 @@ const escenaLanzamiento = (t: number, fmt: Formato): Frame => {
     nota =
       nz === null
         ? 'Tirás desde tu mitad, sin pisar la línea del medio.'
-        : 'La zona neutra es de los dos: podés entrar y tirar desde ahí.';
-  else if (t < 3.4) nota = 'Si te pega directo, sin picar antes, quedás eliminado.';
-  else if (t < 5.8) nota = 'Cuenta todo el cuerpo: también la ropa y el pelo.';
-  else if (nz === null || t < 7.4) nota = 'El eliminado se va a la cola de su equipo y espera ahí.';
-  else nota = 'Eso sí: en la zona neutra no puede haber contacto. El que choca queda out.';
+        : 'En la zona neutra pueden entrar los dos equipos.';
+  else if (t < 4.6) nota = 'Si te pega directo, sin picar antes, quedás eliminado.';
+  else if (t < 6.8) nota = 'Cuenta todo el cuerpo: también la ropa y el pelo.';
+  else if (nz === null || t < 8.6) nota = 'El eliminado se va a la cola de su equipo y espera ahí.';
+  else nota = 'En la zona neutra no hay contacto: el que choca queda out.';
 
   return armar({
     jugadores,
@@ -685,7 +685,6 @@ const escenaLinea = (t: number, fmt: Formato): Frame => {
 
   const avanza = tramo(t, 0.8, 2.2);
   const invade = tramo(t, 2.4, 3.3);
-  const castigoCruce = t >= 3.3;
 
   const derrapa = tramo(t, 5.4, 6.6);
   // Queda out al tocar la línea lateral, no cuando termina de salir.
@@ -768,15 +767,15 @@ const escenaLinea = (t: number, fmt: Formato): Frame => {
     nota =
       nz === null
         ? 'La línea del medio es tu límite. La pelota se busca hasta ahí.'
-        : 'La franja del medio es zona neutra: los dos equipos pueden estar ahí.';
-  else if (t < 3.3)
-    nota = nz === null ? 'Pero pisarla o cruzarla te elimina.' : 'Lo que te elimina es tocar la línea de zona neutra del rival.';
+        : 'La franja del medio es zona neutra: podés entrar.';
+  else if (t < 4.3)
+    nota = nz === null ? 'Pisarla o cruzarla te elimina.' : 'Te elimina tocar la línea del lado del rival.';
   else if (t < 5.2) nota = 'Quedó out: se va a la cola.';
-  else if (t < 7.0) nota = 'Irte de la cancha por el costado, también te elimina.';
+  else if (t < 7.6) nota = 'Salirte por el costado también te elimina.';
   else if (!spec.sacrificio) nota = 'Única excepción: en la arrancada sí podés pisar el centro.';
-  else if (t < 10.6) nota = 'Hay una sola forma legal de cruzar: la jugada de sacrificio.';
-  else if (t < 11.9) nota = 'Cruzás por el aire, sin tocar el piso del rival, y tirás.';
-  else if (t < 13.2) nota = 'Si le pegás, volvés a la zona neutra. Si errás, quedás out vos.';
+  else if (t < 10.1) nota = 'Hay una sola forma de cruzar: la jugada de sacrificio.';
+  else if (t < 11.9) nota = 'Cruzás por el aire y tirás antes de caer.';
+  else if (t < 14) nota = 'Si le pegás, podés volver. Si errás, quedás out vos.';
   else nota = 'Sólo un jugador por equipo puede hacerla a la vez.';
 
   const foco = camara(t, [
@@ -916,12 +915,12 @@ const escenaShaggers = (t: number, fmt: Formato): Frame => {
   }
 
   let nota: string;
-  if (t < 1.9) nota = 'Cada equipo puede tener hasta 3 shaggers: los que no arrancan el set.';
-  else if (t < 3.8) nota = 'Van a buscar las pelotas que salen, siempre por fuera de las líneas.';
+  if (t < 1.9) nota = 'Cada equipo tiene hasta 3 shaggers.';
+  else if (t < 3.8) nota = 'Buscan las pelotas que salen, sin entrar.';
   else if (t < 5.8) nota = `La traen hasta detrás de su ${spec.nombreLinea}.`;
-  else if (t < 7.4) nota = 'Y se la pasan a un compañero, o la apoyan ahí mismo en la cancha.';
-  else if (t < 9.4) nota = 'Nunca cruzan la línea del medio: cada uno junta solo de su mitad.';
-  else nota = 'No pueden pisar una línea ni tocar una pelota viva adentro de la cancha.';
+  else if (t < 7.4) nota = 'Y se la pasan a un compañero o la apoyan ahí.';
+  else if (t < 9.4) nota = 'No pasan la línea del medio: juntan de su mitad.';
+  else nota = 'No pisan las líneas ni tocan una pelota viva.';
 
   const foco = camara(t, [
     [0.2, GENERAL],
@@ -1084,7 +1083,7 @@ const escenaGana = (t: number, fmt: Formato): Frame => {
     : t < SUENA
       ? 'En Foam tener más jugadores no alcanza: el set no se gana por tiempo.'
       : t < 13.4
-        ? 'Al cumplirse los 3 minutos, el árbitro canta "No-Blocking" y se sigue.'
+        ? 'A los 3 minutos se canta "No-Blocking" y se sigue.'
         : 'La pelota en la mano ya no te cubre: si le pegan y nadie la ataja, quedás out.';
 
   return armar({
