@@ -162,8 +162,11 @@ export const PartidoCalendar: React.FC<PartidoCalendarProps> = ({
     const actividades = actividadesDe?.(key) ?? [];
     const items = [
       ...delDia.map((p, i) => ({ id: p.id || p._id || String(i), texto: labelFn(p), marca: ESTADO_DOT[p.estado || 'programado'], evento: false })),
-      ...actividades.map((a) => ({ id: a.id, texto: a.hora ? `${a.hora} ${a.nombre}` : a.nombre, marca: '', evento: !a.hora })),
+      ...actividades.filter((a) => !a.hora).map((a) => ({ id: a.id, texto: a.nombre, marca: '', evento: true })),
     ];
+    // Las de todas las semanas se cuentan juntas: mostrar una sola escondería a las demás.
+    const semanales = actividades.filter((a) => a.hora);
+    const hayAlgo = items.length + semanales.length > 0;
     const esHoy = key === hoyKey;
     const tieneOverflow = items.length > opts.maxChips;
     const visibles = items.slice(0, opts.maxChips);
@@ -172,13 +175,13 @@ export const PartidoCalendar: React.FC<PartidoCalendarProps> = ({
       <button
         key={key}
         type="button"
-        disabled={items.length === 0}
+        disabled={!hayAlgo}
         onClick={() => setDiaSeleccionado(key)}
         className={`flex flex-col items-stretch rounded-lg border p-1 sm:p-1.5 text-left transition-colors ${
           ajustado ? 'min-h-0 min-w-0 overflow-hidden' : opts.compact ? 'min-h-[40px] sm:min-h-[52px]' : 'min-h-[52px] sm:min-h-[88px]'
         } ${
           opts.fueraDeMes ? 'border-transparent bg-slate-50/50 opacity-40' : 'border-slate-100 bg-white'
-        } ${items.length > 0 ? 'hover:border-brand-300 hover:shadow-sm cursor-pointer' : 'cursor-default'} ${
+        } ${hayAlgo ? 'hover:border-brand-300 hover:shadow-sm cursor-pointer' : 'cursor-default'} ${
           esHoy ? 'ring-1 ring-inset ring-brand-400' : ''
         }`}
       >
@@ -192,9 +195,9 @@ export const PartidoCalendar: React.FC<PartidoCalendarProps> = ({
           </span>
         )}
         {opts.compact ? (
-          items.length > 0 && (
+          hayAlgo && (
             <span className="mt-1 flex flex-wrap gap-0.5">
-              {items.slice(0, 4).map((x) => (
+              {[...items, ...semanales.map((a) => ({ id: a.id, marca: '' }))].slice(0, 4).map((x) => (
                 <span key={x.id} className={`h-1.5 w-1.5 rounded-full ${x.marca || 'bg-brand-600'}`} />
               ))}
             </span>
@@ -211,8 +214,8 @@ export const PartidoCalendar: React.FC<PartidoCalendarProps> = ({
             )}
             {actividades.length > 0 && (
               <span aria-hidden="true" className="mt-0.5 block text-2xs leading-tight sm:hidden">
-                <span className={`block truncate ${actividades[0].hora ? 'text-slate-700' : 'font-bold text-brand-700'}`}>{actividades[0].hora ?? 'Evento'}</span>
-                {actividades.length > 1 && <span className="block text-slate-600">+{actividades.length - 1}</span>}
+                {actividades.length > semanales.length && <span className="block truncate font-bold text-brand-700">Evento</span>}
+                {semanales.length > 0 && <span className="block truncate text-slate-700">{semanales.length === 1 ? semanales[0].hora : `${semanales.length} act.`}</span>}
               </span>
             )}
             {/* Desktop: nombres de los partidos, hay espacio para mostrarlos */}
@@ -223,9 +226,13 @@ export const PartidoCalendar: React.FC<PartidoCalendarProps> = ({
                   <span className="truncate">{x.texto}</span>
                 </span>
               ))}
-              {tieneOverflow && (
-                <span className="block text-2xs font-semibold text-brand-600">
-                  +{items.length - opts.maxChips} más
+              {(tieneOverflow || semanales.length > 0) && (
+                <span className="block truncate text-2xs font-semibold text-brand-600">
+                  {[
+                    tieneOverflow && `+${items.length - opts.maxChips} más`,
+                    semanales.length === 1 && `${semanales[0].hora} ${semanales[0].nombre}`,
+                    semanales.length > 1 && `${semanales.length} actividades`,
+                  ].filter(Boolean).join(' · ')}
                 </span>
               )}
             </div>
