@@ -11,6 +11,9 @@ export const temporadaEnCurso = () => {
 export const etiquetaTemporada = ({ _id, nombre }: Pick<Temporada, '_id' | 'nombre'>) =>
   `${nombre} (${_id < temporadaEnCurso() ? 'finalizada' : 'en curso'})`;
 
+/** Un cuarto del ranking. `conDatos`: ya tiene tabla; el que recién empieza puede no tenerla. */
+export type TemporadaRanking = Temporada & { conDatos?: boolean };
+
 export interface LeaderboardItem {
   playerId: string;
   playerName?: string; // Assuming the API might return this or we need to fetch it
@@ -92,9 +95,11 @@ export class RankedService {
   /**
    * Temporadas del ranking: los cuartos del año, iguales para todas las competencias ranked. De la
    * más vieja a la más nueva. El _id ('2027-Q1') se usa como `season` y como `temporadaId`.
+   * `deTabla` dice de qué modalidad y categoría se mira si hay datos.
    */
-  static async getTemporadas(competition?: string): Promise<Temporada[]> {
-    const res = await fetchWithAuth<{ items: Temporada[] }>(`${this.BASE}/periods${competition ? `?competition=${competition}` : ''}`);
+  static async getTemporadas(competition?: string, deTabla: { modalidad?: string; categoria?: string } = {}): Promise<TemporadaRanking[]> {
+    const sp = new URLSearchParams({ ...(competition ? { competition } : {}), ...deTabla }).toString();
+    const res = await fetchWithAuth<{ items: TemporadaRanking[] }>(`${this.BASE}/periods${sp ? `?${sp}` : ''}`);
     return res.items;
   }
 

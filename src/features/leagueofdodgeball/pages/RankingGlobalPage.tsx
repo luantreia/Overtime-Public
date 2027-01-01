@@ -15,7 +15,7 @@ import { codigoSoporteDe } from '../../../shared/utils/codigoSoporte';
  * Ranking en una sola vista (sin scroll de página): título + buscador en una línea, ámbitos
  * (Global y cada competencia ranked) como chips, filtros compactos y la lista con scroll propio.
  * Todo el estado vive en la URL para poder compartir un ranking puntual:
- *   /ranking?modalidad=Cloth&categoria=Mixto            → global, temporada en curso
+ *   /ranking?modalidad=Cloth&categoria=Mixto            → global, última temporada con tabla
  *   /ranking?competencia=<id>&temporada=2027-Q1         → una competencia en una temporada
  *   /ranking?temporada=historico                        → todos los partidos, sin reinicio
  */
@@ -167,8 +167,6 @@ export default function RankingGlobalPage() {
   const competenciaId = params.get('competencia') ?? '';
   // La temporada del ranking es un cuarto del año ('2027-Q1'), el mismo para todas las competencias.
   const temporadaUrl = params.get('temporada') ?? '';
-  // Sin temporada en la URL se abre la que está en curso; '' es el histórico.
-  const temporadaId = temporadaUrl === HISTORICO ? '' : /^\d{4}-Q[1-4]$/.test(temporadaUrl) ? temporadaUrl : temporadaEnCurso();
   const modalidadGlobal = leer<Modalidad>(params.get('modalidad'), MODALIDADES, 'Foam');
   const categoriaGlobal = leer<Categoria>(params.get('categoria'), CATEGORIAS, 'Libre');
   const setParam = (cambios: Record<string, string | null>) => {
@@ -197,13 +195,22 @@ export default function RankingGlobalPage() {
   }, [competencias]);
   const compActual = rankeds.find((c) => c.id === competenciaId) ?? null;
 
-  const { data: temporadas = [] } = useQuery({
-    queryKey: ['ranking-temporadas', competenciaId || 'global'],
-    queryFn: () => RankedService.getTemporadas(competenciaId || undefined),
+  // Una competencia tiene una sola tabla; en global hay una por modalidad y categoría.
+  const deTabla = competenciaId ? {} : { modalidad: modalidadGlobal, categoria: categoriaGlobal };
+  const { data: temporadas = [], isPending: buscandoTemporadas } = useQuery({
+    queryKey: ['ranking-temporadas', competenciaId || 'global', deTabla],
+    queryFn: () => RankedService.getTemporadas(competenciaId || undefined, deTabla),
     staleTime: 1000 * 60 * 5,
   });
+  // Sin temporada en la URL se abre la última con tabla: la que recién empieza está vacía. '' es el histórico.
+  const enCurso = temporadaEnCurso();
+  const elegida = temporadaUrl === HISTORICO || /^\d{4}-Q[1-4]$/.test(temporadaUrl);
+  const conDatos = temporadas.filter((t) => t.conDatos !== false).map((t) => t._id).sort();
+  const temporadaId = !elegida ? conDatos[conDatos.length - 1] ?? enCurso : temporadaUrl === HISTORICO ? '' : temporadaUrl;
+  const empezoOtra = !elegida && !buscandoTemporadas && temporadaId < enCurso;
   // La elegida siempre figura, aunque en este ámbito no tenga partidos.
-  const nombreTemporada = temporadaId && `${temporadaId.slice(5)} ${temporadaId.slice(0, 4)}`;
+  const nombrar = (t: string) => t && `${t.slice(5)} ${t.slice(0, 4)}`;
+  const nombreTemporada = nombrar(temporadaId);
   const opciones = temporadas.map(({ _id, nombre }) => ({ _id, nombre }));
   if (temporadaId && !opciones.some((o) => o._id === temporadaId)) opciones.push({ _id: temporadaId, nombre: nombreTemporada });
   opciones.sort((a, b) => b._id.localeCompare(a._id));
@@ -225,7 +232,7 @@ export default function RankingGlobalPage() {
       }),
     placeholderData: keepPreviousData,
     staleTime: 1000 * 60 * 5,
-    enabled: !competenciaId || Boolean(compActual),
+    enabled: (!competenciaId || Boolean(compActual)) && (elegida || !buscandoTemporadas),
   });
   const leaderboard: LeaderboardItem[] = data?.items ?? [];
   const q = busqueda.trim().toLowerCase();
@@ -358,6 +365,12 @@ export default function RankingGlobalPage() {
           <span className="ml-auto text-2xs text-muted">{leaderboard.length} jugadores</span>
         )}
       </div>
+
+      {empezoOtra && (
+        <p role="status" className="text-xs text-slate-600">
+          Empezó {nombrar(enCurso)} y todavía no hay partidos. Ésta es la última tabla, {nombreTemporada}.
+        </p>
+      )}
 
       {/* Lista: ocupa el resto y tiene su propio scroll */}
       <div className={`min-h-0 flex-1 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition-opacity ${isFetching && !isPending ? 'opacity-60' : ''}`} aria-busy={isFetching}>

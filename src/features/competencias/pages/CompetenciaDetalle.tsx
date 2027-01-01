@@ -395,7 +395,7 @@ const CompetenciaDetalle: React.FC = () => {
           {activeTab === 'leaderboard' && (
             <div className="flex h-full flex-col">
               <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-slate-100 p-2">
-                <label className="relative min-w-0 flex-1 sm:max-w-xs">
+                <label className="relative w-full sm:w-auto sm:max-w-xs sm:flex-1">
                   <span className="sr-only">Buscar jugador</span>
                   <input
                     type="search"
