@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { etiquetaTemporada, RankedService, temporadaEnCurso, type LeaderboardItem } from '../../competencias/services/rankedService';
 import { CompetenciaService, type Competencia } from '../../competencias/services/competenciaService';
+import { agruparCompetencias, porEstado } from '../../competencias/utils/agruparCompetencias';
 import { PlayerRankedHistoryModal } from '../../competencias/components/PlayerRankedHistoryModal';
 import { type RankingScope } from '../../competencias/components/RankingCardHeader';
 import { MagnifyingGlassIcon } from '@heroicons/react/24/outline';
@@ -17,6 +18,8 @@ import { codigoSoporteDe } from '../../../shared/utils/codigoSoporte';
  * Todo el estado vive en la URL para poder compartir un ranking puntual:
  *   /ranking?modalidad=Cloth&categoria=Mixto            → global, última temporada con tabla
  *   /ranking?competencia=<id>&temporada=2027-Q1         → una competencia en una temporada
+ * Las LoD con varias categorías (LoD Moran: Foam y Cloth) van en un solo chip; 'competencia' es la
+ * categoría que se mira y se cambia con los mismos botones que en global.
  *   /ranking?temporada=historico                        → todos los partidos, sin reinicio
  */
 
@@ -32,6 +35,14 @@ type Categoria = (typeof CATEGORIAS)[number];
 const leer = <T extends string>(valor: string | null, opciones: readonly T[], porDefecto: T): T =>
   (opciones as readonly string[]).includes(valor ?? '') ? (valor as T) : porDefecto;
 const capitalizar = (s?: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase() : '');
+
+const modalidadDe = (c: Competencia) => capitalizar(c.modalidad) || 'Foam';
+const categoriaDe = (c: Competencia) => capitalizar(c.categoria) || 'Libre';
+/** La categoría de una LoD que más se parece a lo que se está mirando. */
+const masParecida = (categorias: Competencia[], modalidad: string, categoria: string) => {
+  const mismas = categorias.filter((c) => modalidadDe(c) === modalidad);
+  return mismas.find((c) => categoriaDe(c) === categoria) ?? mismas[0] ?? categorias.find((c) => categoriaDe(c) === categoria) ?? categorias[0];
+};
 
 const Segmentado = <T extends string>({ opciones, valor, onCambio, etiqueta }: { opciones: readonly T[]; valor: T; onCambio: (v: T) => void; etiqueta: string }) => (
   <div role="group" aria-label={etiqueta} className="flex shrink-0 rounded-lg bg-slate-100 p-0.5 text-xs font-semibold">
@@ -187,13 +198,12 @@ export default function RankingGlobalPage() {
     queryFn: () => CompetenciaService.getAll(),
     staleTime: 1000 * 60 * 5,
   });
-  const rankeds = useMemo(() => {
-    const orden: Record<string, number> = { en_curso: 0, proximamente: 1, finalizada: 2 };
-    return (competencias as Competencia[])
-      .filter((c) => c.rankedEnabled && c.estado !== 'cancelada')
-      .sort((a, b) => (orden[a.estado || ''] ?? 9) - (orden[b.estado || ''] ?? 9));
-  }, [competencias]);
-  const compActual = rankeds.find((c) => c.id === competenciaId) ?? null;
+  const rankeds = useMemo(
+    () => agruparCompetencias(competencias.filter((c) => c.rankedEnabled && c.estado !== 'cancelada')).sort(porEstado),
+    [competencias],
+  );
+  const lodActual = rankeds.find((r) => r.categorias.some((c) => c.id === competenciaId)) ?? null;
+  const compActual = lodActual?.categorias.find((c) => c.id === competenciaId) ?? null;
 
   // Una competencia tiene una sola tabla; en global hay una por modalidad y categoría.
   const deTabla = competenciaId ? {} : { modalidad: modalidadGlobal, categoria: categoriaGlobal };
@@ -216,8 +226,13 @@ export default function RankingGlobalPage() {
   opciones.sort((a, b) => b._id.localeCompare(a._id));
 
   // En una competencia, modalidad y categoría son las de la competencia.
-  const modalidad = compActual ? capitalizar(compActual.modalidad) || 'Foam' : modalidadGlobal;
-  const categoria = compActual ? capitalizar(compActual.categoria) || 'Libre' : categoriaGlobal;
+  const modalidad = compActual ? modalidadDe(compActual) : modalidadGlobal;
+  const categoria = compActual ? categoriaDe(compActual) : categoriaGlobal;
+  // Sólo las que tiene esta LoD: las categorías, dentro de la modalidad elegida.
+  const categoriasLod = lodActual?.categorias ?? [];
+  const modalidadesLod = MODALIDADES.filter((m) => categoriasLod.some((c) => modalidadDe(c) === m));
+  const ramasLod = CATEGORIAS.filter((r) => categoriasLod.some((c) => modalidadDe(c) === modalidad && categoriaDe(c) === r));
+  const verCategoria = (m: string, r: string) => setParam({ competencia: masParecida(categoriasLod, m, r).id });
 
   const { data, isPending, isFetching, isError, error, refetch } = useQuery({
     queryKey: ['ranking', competenciaId || 'global', temporadaId, modalidad, categoria, MIN_PARTIDOS],
@@ -239,7 +254,7 @@ export default function RankingGlobalPage() {
   // El buscador busca jugadores (en la lista) y competencias ranked (en la cinta), a la vez.
   // La competencia elegida siempre queda visible aunque no coincida.
   const rankedsVisibles = q
-    ? rankeds.filter((c) => c.nombre.toLowerCase().includes(q) || (c.organizacion?.nombre ?? '').toLowerCase().includes(q) || c.id === compActual?.id)
+    ? rankeds.filter((r) => r.id === lodActual?.id || [r.nombre, ...r.categorias.flatMap((c) => [c.nombre, c.organizacion?.nombre ?? ''])].some((n) => n.toLowerCase().includes(q)))
     : rankeds;
   // La posición es la del ranking completo, aunque se filtre por nombre.
 
@@ -278,7 +293,7 @@ export default function RankingGlobalPage() {
       <div role="group" aria-label="Ámbito del ranking" className="flex items-center gap-2">
         <button
           type="button"
-          onClick={() => setParam({ competencia: null })}
+          onClick={() => setParam({ competencia: null, modalidad, categoria })}
           aria-pressed={!compActual}
           className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold transition ${
             !compActual ? 'bg-slate-900 text-white' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
@@ -291,13 +306,13 @@ export default function RankingGlobalPage() {
             n={rankedsVisibles.length}
             render={(i, copia) => {
               const c = rankedsVisibles[i];
-              const activo = compActual?.id === c.id;
-              const img: string | undefined = c.foto || c.imagen || c.organizacion?.logo;
+              const activo = lodActual?.id === c.id;
+              const img = c.foto || c.categorias[0].organizacion?.logo;
               return (
                 <button
                   key={`${c.id}-${copia ? 'b' : 'a'}`}
                   type="button"
-                  onClick={() => setParam({ competencia: c.id })}
+                  onClick={() => !activo && setParam({ competencia: masParecida(c.categorias, modalidad, categoria).id })}
                   aria-pressed={activo}
                   aria-hidden={copia || undefined}
                   tabIndex={copia ? -1 : undefined}
@@ -314,7 +329,7 @@ export default function RankingGlobalPage() {
                     </span>
                   )}
                   <span className="truncate">{c.nombre}</span>
-                  {c.estado === 'en_curso' && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" aria-label="en curso" />}
+                  {c.variante === 'en_curso' && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" aria-label="en curso" />}
                 </button>
               );
             }}
@@ -324,13 +339,21 @@ export default function RankingGlobalPage() {
         )}
       </div>
 
-      {/* Filtros: en global, modalidad y categoría; en una competencia, la temporada. */}
+      {/* Filtros: modalidad, categoría y temporada. En una LoD, lo que tiene una sola opción va como texto. */}
       <div className="flex flex-wrap items-center gap-2">
         {compActual ? (
           <>
-            <span className="text-xs font-semibold text-slate-600">
-              {modalidad} · {categoria}
-            </span>
+            {modalidadesLod.length > 1 && (
+              <Segmentado etiqueta="Modalidad" opciones={modalidadesLod} valor={modalidad as Modalidad} onCambio={(m) => verCategoria(m, categoria)} />
+            )}
+            {ramasLod.length > 1 && (
+              <Segmentado etiqueta="Categoría" opciones={ramasLod} valor={categoria as Categoria} onCambio={(r) => verCategoria(modalidad, r)} />
+            )}
+            {(modalidadesLod.length < 2 || ramasLod.length < 2) && (
+              <span className="text-xs font-semibold text-slate-600">
+                {[modalidadesLod.length < 2 && modalidad, ramasLod.length < 2 && categoria].filter(Boolean).join(' · ')}
+              </span>
+            )}
             <Link
               to={`/competencias/${compActual.id}`}
               className="rounded-full bg-slate-900 px-3 py-1 text-xs font-semibold text-white hover:bg-slate-800"

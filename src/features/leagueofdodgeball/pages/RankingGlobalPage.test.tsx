@@ -68,3 +68,45 @@ describe('temporada con la que abre el ranking', () => {
     ]);
   });
 });
+
+describe('LoD con varias categorías', () => {
+  const moran = { _id: 'moran', nombre: 'LoD Moran' };
+  const lod = (id: string, nombre: string, modalidad: string, categoria: string, certamen: any = null) =>
+    ({ id, nombre, modalidad, categoria, certamen, estado: 'en_curso', rankedEnabled: true });
+  // jsdom no lo trae y la cinta de chips lo usa.
+  beforeAll(() => { (window as any).ResizeObserver = class { observe() {} disconnect() {} }; });
+  const ultimo = (pedido: jest.SpyInstance) => pedido.mock.calls[pedido.mock.calls.length - 1]?.[0];
+
+  beforeEach(() => {
+    jest.spyOn(CompetenciaService, 'getAll').mockResolvedValue([
+      lod('mf', 'LOD FOAM MORAN', 'Foam', 'Libre', moran),
+      lod('vp', 'LoD VP', 'Foam', 'Libre'),
+      lod('mc', 'LOD CLOTH MORAN', 'Cloth', 'Libre', moran),
+      lod('mcm', 'LOD CLOTH MORAN MIXTO', 'Cloth', 'Mixto', moran),
+    ] as any);
+    jest.spyOn(RankedService, 'getTemporadas').mockResolvedValue([]);
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it('va en un solo chip, abre la modalidad que se miraba y se cambia con los botones', async () => {
+    const pedido = abrir('/ranking?modalidad=Cloth&temporada=2026-Q4');
+    fireEvent.click(await screen.findByRole('button', { name: /LoD Moran/ }));
+    expect(screen.queryByText('LOD FOAM MORAN')).toBeNull();
+    await waitFor(() => expect(ultimo(pedido)).toMatchObject({ competition: 'mc', modalidad: 'Cloth', categoria: 'Libre', season: '2026-Q4' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Mixto' }));
+    await waitFor(() => expect(ultimo(pedido)).toMatchObject({ competition: 'mcm', categoria: 'Mixto' }));
+    // Foam no tiene Mixto: cae en la que hay y no ofrece otras.
+    fireEvent.click(screen.getByRole('button', { name: 'Foam' }));
+    await waitFor(() => expect(ultimo(pedido)).toMatchObject({ competition: 'mf', modalidad: 'Foam', categoria: 'Libre', season: '2026-Q4' }));
+    expect(screen.queryByRole('group', { name: 'Categoría' })).toBeNull();
+  });
+
+  it('un enlace viejo a una categoría marca su LoD, y una suelta no ofrece botones', async () => {
+    abrir('/ranking?competencia=mc');
+    expect((await screen.findByRole('button', { name: /LoD Moran/ })).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Cloth' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: /LoD VP/ }));
+    expect(await screen.findByText('Foam · Libre')).toBeTruthy();
+    expect(screen.queryByRole('group', { name: 'Modalidad' })).toBeNull();
+  });
+});
