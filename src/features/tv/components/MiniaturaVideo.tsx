@@ -11,12 +11,13 @@ import type { VideoTv } from '../programacion';
 
 const AZUL = ['#2563eb', '#0b1f5e'];
 const MAGENTA = ['#db2777', '#570f3b'];
+const VERDE = ['#059669', '#053b30'];
 /** Color de cada mitad del fondo (claro, oscuro). Mixto une los de Masculino y Femenino. */
 const COLORES: Record<string, [string[], string[]]> = {
   Masculino: [AZUL, AZUL],
   Femenino: [MAGENTA, MAGENTA],
   Mixto: [AZUL, MAGENTA],
-  Libre: [['#059669', '#053b30'], ['#059669', '#053b30']],
+  Libre: [VERDE, VERDE],
 };
 
 const TEXTURAS: Record<string, string> = {
