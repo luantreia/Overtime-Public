@@ -46,8 +46,8 @@ const CalendarioOrganizacion: React.FC<{ partidos: Partido[]; agenda: Agenda }> 
       actividadesDe={hayActividades ? (dia) => {
         const { eventos, semanales } = actividadesDelDia(agenda, dia);
         return [
-          ...eventos.map((e) => ({ id: e._id, nombre: e.nombre, semanal: false })),
-          ...semanales.map((a) => ({ id: a._id, nombre: a.nombre, semanal: true })),
+          ...eventos.map((e) => ({ id: e._id, nombre: e.nombre })),
+          ...semanales.map((a) => ({ id: a._id, nombre: a.nombre, hora: a.horaInicio })),
         ];
       } : undefined}
       renderActividades={(dia) => {
