@@ -1,13 +1,15 @@
 import React, { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import type { Certamen } from '../services/certamenService';
+import { esLod, type Certamen } from '../services/certamenService';
 
 /** Las otras categorías de la misma edición, para pasar de una a otra sin volver atrás. */
 const CategoriasCertamen: React.FC<{ certamen: Certamen; competenciaId: string; temporadaId: string; tab: string }> = ({ certamen, competenciaId, temporadaId, tab }) => {
   const actual = useRef<HTMLAnchorElement>(null);
   const edicion = certamen.ediciones.find((e) => e.categorias.some((c) => c.temporada === temporadaId));
+  // En LoD la temporada es el cuarto del año, el mismo para todas.
+  const temporada = esLod(certamen) ? temporadaId : '';
   const opciones = edicion?.categorias
-    ?? certamen.categorias.map((c) => ({ competencia: c._id, temporada: '', modalidad: c.modalidad, categoria: c.categoria }));
+    ?? certamen.categorias.map((c) => ({ competencia: c._id, temporada, modalidad: c.modalidad, categoria: c.categoria }));
 
   // Puede quedar fuera de la vista en la tira. A mano: scrollIntoView también movería la página.
   useEffect(() => {

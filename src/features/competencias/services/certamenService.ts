@@ -26,10 +26,13 @@ export interface Certamen {
   descripcion?: string;
   foto?: string | null;
   organizacion?: { _id: string; nombre: string; logo?: string };
-  categorias: { _id: string; nombre: string; modalidad: string; categoria: string; estado?: string }[];
+  categorias: { _id: string; nombre: string; modalidad: string; categoria: string; estado?: string; rankedEnabled?: boolean }[];
   /** De la más nueva a la más vieja. */
   ediciones: EdicionCertamen[];
 }
+
+/** Sólo categorías de LoD: no hay ediciones con equipos y campeón, cada una tiene su ranking por cuartos del año. */
+export const esLod = (c: Pick<Certamen, 'categorias'>) => c.categorias.length > 0 && c.categorias.every((x) => x.rankedEnabled);
 
 export const CertamenService = {
   /** Para una competencia suelta: quién recibe esa temporada. */

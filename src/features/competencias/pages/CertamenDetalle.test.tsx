@@ -11,7 +11,7 @@ import { CompetenciaService } from '../services/competenciaService';
 import { agruparCompetencias } from '../utils/agruparCompetencias';
 
 jest.mock('react-leaflet', () => ({ MapContainer: () => null, TileLayer: () => null, Marker: () => null, Popup: () => null }));
-jest.mock('../services/certamenService', () => ({ CertamenService: { getById: jest.fn() } }));
+jest.mock('../services/certamenService', () => ({ ...jest.requireActual('../services/certamenService'), CertamenService: { getById: jest.fn() } }));
 jest.mock('../services/competenciaService', () => ({ CompetenciaService: { getAll: jest.fn() } }));
 
 const cat = (competencia: string, modalidad: string, categoria: string, temporada: string, extra = {}) => ({ competencia, modalidad, categoria, temporada, ganador: null, equipos: 0, ...extra });
@@ -84,4 +84,37 @@ it('pasa de una categoría a otra en la misma edición y pestaña', () => {
   render(<MemoryRouter><CategoriasCertamen certamen={nacional} competenciaId="fm" temporadaId="t1" tab="partidos" /></MemoryRouter>);
   expect(screen.getByRole('link', { name: 'Foam Masculino' })).toHaveAttribute('aria-current', 'page');
   expect(screen.getByRole('link', { name: 'Cloth Mixto' })).toHaveAttribute('href', '/competencias/cm?tab=partidos&temporada=t2');
+});
+
+describe('una LoD con Foam y Cloth', () => {
+  const lod: Certamen = {
+    _id: 'l', nombre: 'LoD Moran', organizacion: { _id: 'mo', nombre: 'Moran' },
+    categorias: [
+      { _id: 'f', nombre: 'x', modalidad: 'Foam', categoria: 'Libre', estado: 'en_curso', rankedEnabled: true },
+      { _id: 'c', nombre: 'y', modalidad: 'Cloth', categoria: 'Libre', estado: 'en_creacion', rankedEnabled: true },
+    ],
+    // Se llaman igual pero se jugaron con un año de diferencia.
+    ediciones: [{ _id: 'e0', nombre: 'Temporada 0', fechaInicio: '2025-11-28T00:00:00.000Z', fechaFin: null, estado: 'en_curso', categorias: [cat('f', 'Foam', 'Libre', 't1'), cat('c', 'Cloth', 'Libre', 't2')] }],
+  };
+
+  it('muestra un ranking por modalidad, sin ediciones ni equipos', async () => {
+    (CertamenService.getById as jest.Mock).mockResolvedValue(lod);
+    const { container } = montar('/certamenes/l');
+    expect(await screen.findByRole('link', { name: /Foam Libre.*En curso/ })).toHaveAttribute('href', '/competencias/f?tab=leaderboard');
+    expect(screen.getByRole('link', { name: /Cloth Libre/ })).toHaveAttribute('href', '/competencias/c?tab=leaderboard');
+    expect(screen.queryByLabelText('Edición')).toBeNull();
+    expect(screen.queryByText('Equipos a confirmar')).toBeNull();
+    expect((await axe(container)).violations).toEqual([]);
+  });
+
+  it('al pasar de Foam a Cloth conserva la temporada del ranking', () => {
+    render(<MemoryRouter><CategoriasCertamen certamen={lod} competenciaId="f" temporadaId="2027-Q1" tab="leaderboard" /></MemoryRouter>);
+    expect(screen.getByRole('link', { name: 'Cloth Libre' })).toHaveAttribute('href', '/competencias/c?tab=leaderboard&temporada=2027-Q1');
+  });
+
+  it('si no todas son de LoD, sigue mostrando las ediciones', async () => {
+    (CertamenService.getById as jest.Mock).mockResolvedValue({ ...lod, categorias: [lod.categorias[0], { ...lod.categorias[1], rankedEnabled: false }] });
+    montar('/certamenes/l');
+    expect(await screen.findByLabelText('Edición')).toBeInTheDocument();
+  });
 });

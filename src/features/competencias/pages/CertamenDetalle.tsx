@@ -4,8 +4,9 @@ import { useQuery } from '@tanstack/react-query';
 import { usePageTitle } from '../../../shared/hooks/usePageTitle';
 import { formatDate } from '../../../shared/utils/formatDate';
 import { BackButton, LoadingSpinner } from '../../../shared/components';
+import { mapEstadoVariante } from '../../../shared/utils/competenciaEstado';
 import Anfitrionas from '../components/Anfitrionas';
-import { CertamenService, type CategoriaDeEdicion, type EdicionCertamen } from '../services/certamenService';
+import { CertamenService, esLod, type CategoriaDeEdicion, type Certamen, type EdicionCertamen } from '../services/certamenService';
 
 const ESTADO = { proxima: 'Próxima', en_curso: 'En curso', finalizada: 'Terminó' };
 
@@ -44,6 +45,30 @@ const FilaCategoria = ({ c, terminada }: { c: CategoriaDeEdicion; terminada: boo
   </li>
 );
 
+const ESTADO_LOD = { en_curso: 'En curso', proximamente: 'Próxima', finalizada: 'Terminó', cancelada: 'Cancelada' };
+
+/** LoD: cada modalidad con su propio ranking, sin ediciones para elegir. */
+const CategoriasLod = ({ certamen }: { certamen: Certamen }) => (
+  <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-14 lg:pb-0">
+    <ul aria-label="Rankings" className="grid gap-3 sm:grid-cols-2">
+      {certamen.categorias.map((c) => (
+        <li key={c._id}>
+          <Link
+            to={`/competencias/${c._id}?tab=leaderboard`}
+            className="flex min-h-[72px] items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+          >
+            <span className="min-w-0 flex-1">
+              <span className="block text-base font-bold text-slate-900">{c.modalidad} {c.categoria}</span>
+              <span className="block text-xs text-slate-600">{ESTADO_LOD[mapEstadoVariante(c.estado)]}</span>
+            </span>
+            <span className="shrink-0 text-sm font-semibold text-brand-700">Ver ranking</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  </div>
+);
+
 /** "El Nacional": se elige la edición y se ven juntas sus categorías, con el campeón de cada una. */
 const CertamenDetalle: React.FC = () => {
   const { id = '' } = useParams<{ id: string }>();
@@ -55,7 +80,7 @@ const CertamenDetalle: React.FC = () => {
   });
   usePageTitle(certamen?.nombre, certamen ? {
     description: certamen.descripcion ||
-      `${certamen.nombre}: dodgeball${certamen.organizacion ? ` organizado por ${certamen.organizacion.nombre}` : ''}. Todas las categorías, ediciones y campeones.`,
+      `${certamen.nombre}: dodgeball${certamen.organizacion ? ` organizado por ${certamen.organizacion.nombre}` : ''}${esLod(certamen) ? '. Ranking de League of Dodgeball en cada modalidad.' : '. Todas las categorías, ediciones y campeones.'}`,
     image: certamen.foto || certamen.organizacion?.logo,
   } : {});
 
@@ -88,7 +113,7 @@ const CertamenDetalle: React.FC = () => {
         </div>
       </header>
 
-      {!edicion ? (
+      {esLod(certamen) ? <CategoriasLod certamen={certamen} /> : !edicion ? (
         <p className="flex flex-1 items-center justify-center rounded-xl border border-slate-200 bg-white p-4 text-center text-sm text-muted">Todavía no hay ninguna edición cargada.</p>
       ) : (
         <>

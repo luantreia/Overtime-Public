@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { CompetenciaService, type Competencia } from '../services/competenciaService';
 import { usePageTitle } from '../../../shared/hooks/usePageTitle';
 import { etiquetaTemporada, RankedService } from '../services/rankedService';
-import { CertamenService } from '../services/certamenService';
+import { CertamenService, esLod } from '../services/certamenService';
 import CategoriasCertamen from '../components/CategoriasCertamen';
 import { PartidoService } from '../../partidos/services/partidoService';
 import { TemporadaService } from '../services/temporadaService';
@@ -246,7 +246,10 @@ const CompetenciaDetalle: React.FC = () => {
   }, [isRanked, activeTab, updateParams]);
 
   const edicion = certamen?.ediciones.find((e) => e.categorias.some((c) => c.temporada === selectedTemporada));
-  const edicionId = certamen && certamen.categorias.length > 1 ? edicion?._id : undefined;
+  const edicionId = edicion?._id;
+  const enlaceCertamen = !certamen || certamen.categorias.length < 2 ? undefined
+    : esLod(certamen) ? `/certamenes/${certamenId}`
+    : edicionId ? `/certamenes/${certamenId}?edicion=${edicionId}` : undefined;
   const { data: anfitrionasSueltas } = useQuery({
     queryKey: ['anfitrionas', selectedTemporada],
     queryFn: () => CertamenService.anfitrionas(selectedTemporada),
@@ -278,7 +281,7 @@ const CompetenciaDetalle: React.FC = () => {
           competencia={competencia}
           isRanked={isRanked}
           onBack={goBack}
-          enlaceCertamen={edicionId ? `/certamenes/${certamenId}?edicion=${edicionId}` : undefined}
+          enlaceCertamen={enlaceCertamen}
           anfitrionas={edicion?.anfitrionas ?? anfitrionasSueltas}
         />
         {certamen && <CategoriasCertamen certamen={certamen} competenciaId={id!} temporadaId={selectedTemporada} tab={activeTab} />}
