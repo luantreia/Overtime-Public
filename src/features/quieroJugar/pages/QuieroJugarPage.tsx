@@ -104,6 +104,16 @@ const QuieroJugarPage: React.FC = () => {
           <label htmlFor="qj-dias" className={etiqueta}>¿Qué días podés? <span className="font-normal text-muted">(opcional)</span></label>
           <input id="qj-dias" name="dias" maxLength={200} placeholder="Martes y jueves a la noche" className={campo} />
         </div>
+        <div>
+          <label htmlFor="qj-origen" className={etiqueta}>¿Cómo nos encontraste? <span className="font-normal text-muted">(opcional)</span></label>
+          <select id="qj-origen" name="origen" defaultValue="" className={campo}>
+            <option value="">Elegí una opción</option>
+            <option value="amigo">Por un amigo o conocido</option>
+            <option value="redes">Instagram u otra red</option>
+            <option value="buscador">Google u otro buscador</option>
+            <option value="otro">Otro</option>
+          </select>
+        </div>
         {/* Trampa para bots: fuera de la vista, del teclado y de los lectores de pantalla. */}
         <div className="hidden" aria-hidden="true">
           <input name="sitio" tabIndex={-1} autoComplete="off" />

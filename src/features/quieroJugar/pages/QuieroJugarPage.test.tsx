@@ -20,6 +20,7 @@ const completar = () => {
   fireEvent.change(screen.getByLabelText('Nombre'), { target: { value: 'Sofi' } });
   fireEvent.change(screen.getByLabelText('WhatsApp'), { target: { value: '11 2345 6789' } });
   fireEvent.change(screen.getByLabelText('Barrio o ciudad'), { target: { value: 'Palermo' } });
+  fireEvent.change(screen.getByLabelText(/Cómo nos encontraste/), { target: { value: 'amigo' } });
   fireEvent.click(screen.getByRole('button', { name: 'Quiero jugar' }));
 };
 
@@ -32,7 +33,7 @@ it('manda el pedido sin sesión, con la sede desde la que se pidió', async () =
   expect(fetchWithAuth).toHaveBeenCalledWith('/pedidos-jugar', {
     method: 'POST',
     useAuth: false,
-    body: { nombre: 'Sofi', telefono: '11 2345 6789', zona: 'Palermo', experiencia: 'nunca', dias: '', sitio: '', sede: 's1' },
+    body: { nombre: 'Sofi', telefono: '11 2345 6789', zona: 'Palermo', experiencia: 'nunca', dias: '', origen: 'amigo', sitio: '', sede: 's1' },
   });
 });
 
