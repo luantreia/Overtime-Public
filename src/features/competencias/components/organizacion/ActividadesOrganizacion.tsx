@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Overlay } from 'overtime-kit';
 import type { ActividadSemanal, AgendaOrganizacion, EventoAgenda } from '../../services/afiliacionService';
 
-const DIAS = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'];
+export const DIAS = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'];
 const NOMBRE_DIA = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
 
 /** Cuánto falta para la próxima vez, en minutos. La que ya arrancó hoy pasa a la semana que viene. */
@@ -17,11 +17,11 @@ export const ordenarSemanales = (lista: ActividadSemanal[], ahora = new Date()) 
 
 const QUIENES: Record<string, string> = { inscriptos: 'Hay que anotarse antes', solo_competencia: 'Sólo equipos de la competencia' };
 
-const cuandoSemanal = (a: ActividadSemanal) => `${NOMBRE_DIA[DIAS.indexOf(a.diaSemana)]} ${a.horaInicio} a ${a.horaFin}`;
-const cuandoEvento = (a: EventoAgenda) =>
+export const cuandoSemanal = (a: ActividadSemanal) => `${NOMBRE_DIA[DIAS.indexOf(a.diaSemana)]} ${a.horaInicio} a ${a.horaFin}`;
+export const cuandoEvento = (a: EventoAgenda) =>
   new Date(a.fechaInicio).toLocaleString('es-AR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
-const Grupo = <T extends ActividadSemanal | EventoAgenda>({ titulo, items, cuando }: { titulo: string; items: T[]; cuando: (a: T) => string }) => {
+export const Grupo = <T extends ActividadSemanal | EventoAgenda>({ titulo, items, cuando }: { titulo: string; items: T[]; cuando: (a: T) => string }) => {
   if (!items.length) return null;
   return (
     <section>

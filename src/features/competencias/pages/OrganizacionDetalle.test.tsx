@@ -89,6 +89,16 @@ it('el calendario abre en el mes del próximo partido', async () => {
   await screen.findByRole('heading', { name: 'Marzo 2030' });
 });
 
+it('sin partidos, el calendario muestra las actividades y su detalle', async () => {
+  const diaSemana = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'][new Date().getDay()];
+  montar({ ruta: '/organizaciones/org?tab=calendario', competencias: [], agenda: { semanales: [{ _id: 'a', nombre: 'LOD Moran', tipo: 'lod', diaSemana, horaInicio: '23:00', horaFin: '01:00', de: 'Club Social Moran' }] } });
+  fireEvent.click((await screen.findAllByRole('button', { name: /LOD Moran/ }))[0]);
+  expect(screen.getByText(/^Agenda del/)).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Todas las semanas' })).toBeTruthy();
+  expect(screen.getByText('De Club Social Moran')).toBeTruthy();
+  expect(PartidoService.getAll).not.toHaveBeenCalled();
+});
+
 it('las afiliaciones dicen de dónde viene cada una', async () => {
   montar({ afiliaciones: {
     afiliadoA: [{ _id: 'arg', nombre: 'Dodgeball Argentina', imagen: null }],

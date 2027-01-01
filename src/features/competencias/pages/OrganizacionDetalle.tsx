@@ -4,7 +4,6 @@ import { useQuery } from '@tanstack/react-query';
 import { Overlay, TabPanel, Tabs } from 'overtime-kit';
 import { usePageTitle } from '../../../shared/hooks/usePageTitle';
 import { BackButton, CompetenciaCard, VideoFondoYoutube } from '../../../shared/components';
-import { PartidoCalendar } from '../../../shared/components/PartidoCalendar';
 import { type CompetenciaEstadoVariante } from '../../../shared/utils/competenciaEstado';
 import { SedeService } from '../../sedes/services/sedeService';
 import { CompetenciaService, type Competencia } from '../services/competenciaService';
@@ -13,9 +12,10 @@ import { OrganizacionService, type RedesSociales } from '../services/organizacio
 import { AfiliacionService } from '../services/afiliacionService';
 import AfiliacionesOrganizacion from '../components/organizacion/AfiliacionesOrganizacion';
 import OrganizacionNueva, { EtiquetaNueva } from '../components/organizacion/OrganizacionNueva';
+import CalendarioOrganizacion from '../components/organizacion/CalendarioOrganizacion';
 import InicioOrganizacion from '../components/organizacion/InicioOrganizacion';
 import SedesOrganizacion, { sedesDeOrganizacion } from '../components/organizacion/SedesOrganizacion';
-import { fechaParaAbrir, nombreCorto, traerHistorial, traerProximos, traerUltimos } from '../components/organizacion/partidosOrganizacion';
+import { nombreCorto, traerHistorial, traerProximos, traerUltimos } from '../components/organizacion/partidosOrganizacion';
 
 const GRUPOS: { estado: CompetenciaEstadoVariante; titulo: string }[] = [
   { estado: 'en_curso', titulo: 'En curso' },
@@ -138,8 +138,9 @@ const OrganizacionDetalle: React.FC = () => {
   const agenda = useQuery({
     queryKey: ['organizacion-agenda', id],
     queryFn: () => AfiliacionService.agenda(id),
-    enabled: !!id && (pestana === 'inicio' || pestana === 'sedes'),
+    enabled: !!id && pestana !== 'ligas',
   });
+  const actividades = { semanales: agenda.data?.semanales ?? [], eventos: agenda.data?.eventos ?? [] };
   const origen = useMemo(() => new Map((agenda.data?.sedes ?? []).map((s) => [s._id, s.de])), [agenda.data]);
   const partidosPorSede = useMemo(() => {
     const m = new Map<string, number>();
@@ -235,10 +236,10 @@ const OrganizacionDetalle: React.FC = () => {
         )}
 
         {pestana === 'calendario' && (
-          historial.isLoading ? <Aviso>Cargando calendario…</Aviso>
+          historial.isLoading || agenda.isLoading ? <Aviso>Cargando calendario…</Aviso>
             : errorComps || historial.isError ? <Aviso>No se pudo cargar el calendario.</Aviso>
-              : partidos.length === 0 ? <Aviso>Todavía no hay partidos con fecha.</Aviso>
-                : <PartidoCalendar partidos={partidos} ajustado fechaInicial={fechaParaAbrir(partidos)} />
+              : partidos.length + actividades.semanales.length + actividades.eventos.length === 0 ? <Aviso>Todavía no hay partidos ni actividades con fecha.</Aviso>
+                : <CalendarioOrganizacion partidos={partidos} agenda={actividades} />
         )}
 
         {pestana === 'ligas' && (

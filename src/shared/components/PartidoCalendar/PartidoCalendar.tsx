@@ -69,6 +69,11 @@ const defaultLabel = (p: Partido): string => {
 const MAX_CHIPS_MENSUAL = 2;
 const MAX_CHIPS_SEMANAL = 3;
 
+/** Algo que no es un partido. Cuadrado, para no confundirlo con los puntos de estado. */
+export interface ActividadCalendario { id: string; nombre: string; semanal: boolean }
+const MARCA_EVENTO = 'rounded-[1px] bg-brand-600';
+const MARCA_SEMANAL = 'rounded-[1px] border border-brand-600 bg-white';
+
 export interface PartidoCalendarProps {
   partidos: Partido[];
   escalaInicial?: Escala;
@@ -78,6 +83,10 @@ export interface PartidoCalendarProps {
   fechaInicial?: Date;
   /** Sólo el mes, repartido en el alto del contenedor: para pantallas sin scroll. */
   ajustado?: boolean;
+  /** Lo que hay además de partidos en un día (`YYYY-MM-DD`). Va siempre después de los partidos. */
+  actividadesDe?: (dia: string) => ActividadCalendario[];
+  /** El detalle de esas actividades, al abrir el día. */
+  renderActividades?: (dia: string) => React.ReactNode;
 }
 
 export const PartidoCalendar: React.FC<PartidoCalendarProps> = ({
@@ -87,6 +96,8 @@ export const PartidoCalendar: React.FC<PartidoCalendarProps> = ({
   onPartidoClick,
   fechaInicial,
   ajustado = false,
+  actividadesDe,
+  renderActividades,
 }) => {
   const navigate = useNavigate();
   const [escala, setEscala] = useState<Escala>(ajustado ? 'mensual' : escalaInicial);
@@ -149,7 +160,12 @@ export const PartidoCalendar: React.FC<PartidoCalendarProps> = ({
     opts: { compact?: boolean; fueraDeMes?: boolean; maxChips: number }
   ) => {
     const key = dayKeyFromDate(date);
-    const items = partidosPorDia.get(key) || [];
+    const delDia = partidosPorDia.get(key) || [];
+    const actividades = actividadesDe?.(key) ?? [];
+    const items = [
+      ...delDia.map((p, i) => ({ id: p.id || p._id || String(i), texto: labelFn(p), marca: `rounded-full ${ESTADO_DOT[p.estado || 'programado']}` })),
+      ...actividades.map((a) => ({ id: a.id, texto: a.nombre, marca: a.semanal ? MARCA_SEMANAL : MARCA_EVENTO })),
+    ];
     const esHoy = key === hoyKey;
     const tieneOverflow = items.length > opts.maxChips;
     const visibles = items.slice(0, opts.maxChips);
@@ -171,11 +187,17 @@ export const PartidoCalendar: React.FC<PartidoCalendarProps> = ({
         <span className={`text-[11px] font-semibold ${esHoy ? 'text-brand-600' : 'text-slate-500'}`}>
           {date.getUTCDate()}
         </span>
+        {/* En el celular sólo se ven marcas: esto las dice en palabras. */}
+        {actividades.length > 0 && (
+          <span className="sr-only sm:hidden">
+            {`, partidos: ${delDia.length}, actividades: ${actividades.length}`}
+          </span>
+        )}
         {opts.compact ? (
           items.length > 0 && (
             <span className="mt-1 flex flex-wrap gap-0.5">
-              {items.slice(0, 4).map((p, i) => (
-                <span key={p.id || p._id || i} className={`h-1.5 w-1.5 rounded-full ${ESTADO_DOT[p.estado || 'programado']}`} />
+              {items.slice(0, 4).map((x) => (
+                <span key={x.id} className={`h-1.5 w-1.5 ${x.marca}`} />
               ))}
             </span>
           )
@@ -184,17 +206,17 @@ export const PartidoCalendar: React.FC<PartidoCalendarProps> = ({
             {/* Mobile: solo puntos de estado, el detalle completo se ve al tocar el día */}
             {items.length > 0 && (
               <span className="mt-1 flex flex-wrap gap-0.5 sm:hidden">
-                {items.slice(0, ajustado ? 3 : 6).map((p, i) => (
-                  <span key={p.id || p._id || i} className={`h-1.5 w-1.5 rounded-full ${ESTADO_DOT[p.estado || 'programado']}`} />
+                {items.slice(0, ajustado ? 3 : 6).map((x) => (
+                  <span key={x.id} className={`h-1.5 w-1.5 ${x.marca}`} />
                 ))}
               </span>
             )}
             {/* Desktop: nombres de los partidos, hay espacio para mostrarlos */}
             <div className="mt-1 hidden space-y-0.5 sm:block">
-              {visibles.map((p, i) => (
-                <span key={p.id || p._id || i} className="flex items-center gap-1 truncate text-2xs font-medium text-slate-600">
-                  <span className={`h-1.5 w-1.5 flex-shrink-0 rounded-full ${ESTADO_DOT[p.estado || 'programado']}`} />
-                  <span className="truncate">{labelFn(p)}</span>
+              {visibles.map((x) => (
+                <span key={x.id} className="flex items-center gap-1 truncate text-2xs font-medium text-slate-600">
+                  <span className={`h-1.5 w-1.5 flex-shrink-0 ${x.marca}`} />
+                  <span className="truncate">{x.texto}</span>
                 </span>
               ))}
               {tieneOverflow && (
@@ -240,6 +262,16 @@ export const PartidoCalendar: React.FC<PartidoCalendarProps> = ({
           </button>
         </div>
       </div>
+
+      {actividadesDe && (
+        <div className="mb-1 flex shrink-0 flex-wrap gap-x-3 text-2xs text-slate-600">
+          {[['Partido', 'rounded-full bg-slate-400'], ['Evento', MARCA_EVENTO], ['Todas las semanas', MARCA_SEMANAL]].map(([texto, marca]) => (
+            <span key={texto} className="flex items-center gap-1">
+              <span aria-hidden="true" className={`h-1.5 w-1.5 ${marca}`} />{texto}
+            </span>
+          ))}
+        </div>
+      )}
 
       {escala === 'semanal' && (
         <div>
@@ -307,11 +339,12 @@ export const PartidoCalendar: React.FC<PartidoCalendarProps> = ({
       {diaSeleccionado && (
         <ModalBase
           onClose={() => setDiaSeleccionado(null)}
-          title={`Partidos del ${diaSeleccionado.split('-').reverse().join('/')}`}
+          title={`${actividadesDe ? 'Agenda' : 'Partidos'} del ${diaSeleccionado.split('-').reverse().join('/')}`}
           size="md"
         >
           <div className="p-4 space-y-3">
             {(partidosPorDia.get(diaSeleccionado) || []).map((p) => renderPartido(p, p.estado === 'finalizado' ? 'resultado' : 'proximo'))}
+            {renderActividades?.(diaSeleccionado)}
           </div>
         </ModalBase>
       )}
