@@ -27,7 +27,7 @@ export const escenasExplicadas: EscenaExplicada[] = [
     id: 'catch',
     emoji: '🙌',
     titulo: 'La atajada',
-    resumen: 'Agarrarla en el aire elimina al que tiró y te devuelve un compañero a la cancha.',
+    resumen: 'Agarrarla en el aire elimina al que tiró y hace volver al primero de tu cola.',
   },
   {
     id: 'bloqueo',
@@ -53,7 +53,7 @@ export const escenasExplicadas: EscenaExplicada[] = [
     emoji: '🏆',
     titulo: 'Cómo se gana',
     resumen:
-      'Ganás el set dejando al rival sin nadie en cancha. En Cloth también ganás si se acaba el tiempo y tenés más jugadores vivos.',
+      'Ganás el set dejando al rival sin nadie en cancha. En Cloth también ganás si se cumplen los 3 minutos y tenés más jugadores en cancha.',
   },
 ];
 
@@ -87,13 +87,13 @@ export const diferenciasFormato: DiferenciaFormato[] = [
   },
   {
     aspecto: 'Si se acaba el tiempo del set',
-    cloth: 'Gana el que tenga más jugadores vivos; si están iguales, el set es empate',
+    cloth: 'Gana el que tenga más jugadores en cancha; si están iguales, el set es empate',
     foam: 'No se gana por tiempo: se declara "No-Blocking" y el set sigue hasta que un equipo se quede sin nadie',
   },
   {
     aspecto: 'Evitar que un equipo se quede con todas las pelotas',
     cloth: '"Advantage": si tenés la mayoría de las pelotas por más de 5 segundos, el árbitro te obliga a tirar ("play n balls")',
-    foam: '"Burden": el equipo con más pelotas tiene 10 segundos para hacer un intento válido de tiro, o las pierde todas',
+    foam: '"Burden": el equipo con más pelotas tiene 10 segundos para hacer un intento válido de tiro, o le pasa al rival las que tenga en su poder',
   },
   {
     aspecto: 'Puntos por set',
@@ -103,6 +103,6 @@ export const diferenciasFormato: DiferenciaFormato[] = [
   {
     aspecto: 'Cerca del final del tiempo',
     cloth: 'Si quedan menos de 2 minutos en el reloj de partido, el set final dura 90 segundos',
-    foam: 'Si el set termina sin decidirse, se pasa a "No-Blocking": ya no se puede bloquear tiros con otra pelota',
+    foam: 'Si se acaba el tiempo con un set en juego, se reparten las pelotas 3 y 3 y se define en "No-Blocking": sin bloquear con otra pelota',
   },
 ];

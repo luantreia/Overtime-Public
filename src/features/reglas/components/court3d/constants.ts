@@ -20,7 +20,7 @@ export const FONDO_AZUL = MEDIO_LARGO;
 export const ZONA_NEUTRA = MEDIO_LARGO - 7; // 2
 
 /** Fuera de la cancha: la cola de eliminados abajo, los shaggers arriba. */
-export const Z_COLA = 5.9;
+export const Z_COLA = 6.1;
 export const Z_SHAGGERS = -5.7;
 
 export type Formato = 'cloth' | 'foam';
@@ -42,7 +42,7 @@ export interface EspecificacionFormato {
   zonaNeutra: number | null;
   /** Cloth Rule 28: se puede cruzar por el aire a atacar. Foam no tiene jugada de sacrificio. */
   sacrificio: boolean;
-  /** Cloth Rule 10.2.1(2): al acabarse el tiempo gana el que tenga más jugadores vivos. */
+  /** Cloth Rule 10.2.1(2): al acabarse el tiempo gana el que tenga más jugadores en cancha. */
   ganaPorTiempo: boolean;
 }
 
@@ -81,7 +81,7 @@ export const DURACIONES: Record<CourtMode, number> = {
   bloqueo: 8,
   linea: 9.5,
   shaggers: 11,
-  gana: 12,
+  gana: 17,
 };
 
 /**
@@ -89,7 +89,7 @@ export const DURACIONES: Record<CourtMode, number> = {
  * de sacrificio (Rule 28), que en Foam no existe.
  */
 const DURACIONES_POR_FORMATO: Partial<Record<Formato, Partial<Record<CourtMode, number>>>> = {
-  cloth: { linea: 14 },
+  cloth: { linea: 15 },
 };
 
 export const duracionDe = (mode: CourtMode, fmt: Formato): number =>

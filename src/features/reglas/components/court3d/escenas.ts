@@ -10,6 +10,7 @@ import {
   type CourtMode,
   type Formato,
 } from './constants';
+import { manoDeTiro, manosAdelante, SUELTA } from './postura';
 
 // Cada escena es una función pura (tiempo, formato) -> qué se ve en ese instante.
 // El componente 3D solo dibuja lo que sale de acá, así que toda la coreografía vive
@@ -36,6 +37,10 @@ export interface JugadorFrame {
   rumbo?: number;
   /** 0 = manos al costado; 1 = brazos estirados adelante (agarrar, tirar, atajar, bloquear). */
   manos: number;
+  /** 0..1, gesto de tiro por encima del hombro. La pelota sale de la mano en `SUELTA`. */
+  tiro?: number;
+  /** Protagonista de este momento: lleva un aro en el piso. */
+  destacado?: boolean;
   /** 0..1, destello momentáneo del cuerpo (impacto, atajada). */
   pulso: number;
 }
@@ -51,6 +56,38 @@ export interface PelotaFrame {
   activada: boolean;
   /** Ya no puede eliminar a nadie: se dibuja apagada. */
   muerta: boolean;
+  /** Va tirada por el aire: se dibuja con estela. */
+  volando?: boolean;
+}
+
+/** Hacia dónde mira la cámara y cuánto se acerca (1 = cancha entera). */
+export interface Foco {
+  x: number;
+  z: number;
+  zoom: number;
+}
+
+export interface Efecto {
+  tipo: 'golpe' | 'atajada' | 'bloqueo';
+  x: number;
+  y: number;
+  z: number;
+  /** 0..1, avance de la onda. */
+  k: number;
+}
+
+export interface Cartel {
+  texto: string;
+  tono: 'malo' | 'bueno' | 'neutro';
+  x: number;
+  y: number;
+  z: number;
+}
+
+export interface Marcador {
+  rojo: number;
+  azul: number;
+  reloj: string;
 }
 
 export interface Frame {
@@ -58,7 +95,24 @@ export interface Frame {
   pelotas: PelotaFrame[];
   /** Texto corto que acompaña este instante de la animación. */
   nota: string;
+  foco: Foco;
+  efectos: Efecto[];
+  cartel: Cartel | null;
+  marcador: Marcador | null;
+  /** 0..1, velo blanco para pasar de una situación a otra dentro de la misma escena. */
+  fundido: number;
 }
+
+const GENERAL: Foco = { x: 0, z: 0, zoom: 1 };
+
+const armar = (base: Pick<Frame, 'jugadores' | 'pelotas' | 'nota'> & Partial<Frame>): Frame => ({
+  foco: GENERAL,
+  efectos: [],
+  cartel: null,
+  marcador: null,
+  fundido: 0,
+  ...base,
+});
 
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const suave = (k: number) => k * k * (3 - 2 * k);
@@ -78,6 +132,27 @@ const camino = (k: number, puntos: { x: number; z: number }[]) => {
   const f = avance - i;
   return { x: mezcla(puntos[i].x, puntos[i + 1].x, f), z: mezcla(puntos[i].z, puntos[i + 1].z, f) };
 };
+
+/** Movimiento de cámara: pasa suave de un encuadre al siguiente. Cada clave es [segundo, foco]. */
+const camara = (t: number, claves: [number, Foco][]): Foco => {
+  let i = 0;
+  while (i < claves.length - 1 && t >= claves[i + 1][0]) i += 1;
+  const [desde, a] = claves[i];
+  const siguiente = claves[i + 1];
+  if (!siguiente) return a;
+  const [hasta, b] = siguiente;
+  const k = tramo(t, desde, hasta);
+  return { x: mezcla(a.x, b.x, k), z: mezcla(a.z, b.z, k), zoom: mezcla(a.zoom, b.zoom, k) };
+};
+
+const efecto = (tipo: Efecto['tipo'], t: number, cuando: number, x: number, y: number, z: number): Efecto[] =>
+  t >= cuando && t < cuando + 0.7 ? [{ tipo, x, y, z, k: lineal(t, cuando, cuando + 0.7) }] : [];
+
+const cartelSobre = (
+  j: { x: number; y?: number; z: number },
+  texto: string,
+  tono: Cartel['tono']
+): Cartel => ({ texto, tono, x: j.x, y: (j.y ?? 0) + 2.3, z: j.z });
 
 const miraDe = (equipo: Equipo): 1 | -1 => (equipo === 'rojo' ? 1 : -1);
 const fondoDe = (equipo: Equipo) => (equipo === 'rojo' ? FONDO_ROJO + 0.5 : FONDO_AZUL - 0.5);
@@ -122,15 +197,54 @@ const enJuego = (equipo: Equipo): JugadorFrame[] =>
   formacionJuego(equipo).map((p, i) => jugador(`${equipo}${i}`, equipo, p.x, p.z));
 
 const shaggers = (): JugadorFrame[] => [
-  ...[-7.2, -4.6, -2].map((x, i) => jugador(`sr${i}`, 'rojo', x, Z_SHAGGERS, { estado: 'shagger' })),
-  ...[2, 4.6, 7.2].map((x, i) => jugador(`sa${i}`, 'azul', x, Z_SHAGGERS, { estado: 'shagger' })),
+  ...[-7.6, -5.4, -3.2].map((x, i) => jugador(`sr${i}`, 'rojo', x, Z_SHAGGERS, { estado: 'shagger' })),
+  ...[3.2, 5.4, 7.6].map((x, i) => jugador(`sa${i}`, 'azul', x, Z_SHAGGERS, { estado: 'shagger' })),
 ];
 
-/** Puesto en la cola: el 0 es el frente, el próximo en volver a entrar. */
+/**
+ * Puesto en la cola: el 0 es el frente, el próximo en volver a entrar. El frente está del lado de
+ * la línea de fondo, porque por ahí se entra (Cloth 25.2 / Foam 24.2).
+ */
 const puestoCola = (equipo: Equipo, i: number) => ({
-  x: (equipo === 'rojo' ? -1 : 1) * (4.9 + i * 1.15),
+  x: (equipo === 'rojo' ? -1 : 1) * (8.6 - i * 0.68),
   z: Z_COLA,
 });
+
+/** Un jugador que quedó out: se lo marca y camina hasta su lugar en la cola. */
+const eliminar = (j: JugadorFrame, t: number, cuando: number, puesto: number, llega = 2.8): JugadorFrame => {
+  const p = camino(tramo(t, cuando + 0.6, cuando + llega), [{ x: j.x, z: j.z }, puestoCola(j.equipo, puesto)]);
+  return {
+    ...j,
+    ...p,
+    estado: 'eliminado',
+    manos: 0,
+    tiro: undefined,
+    destacado: t < cuando + 1.6,
+    pulso: campana(lineal(t, cuando, cuando + 0.6)),
+  };
+};
+
+/**
+ * Pelota de un tiro completo: en la mano mientras carga, y desde la suelta vuela hasta `hasta`.
+ * `gesto` es la ventana del gesto entero; la suelta cae en la fracción SUELTA.
+ */
+const tiroDe = (gesto: [number, number], pega: number) => {
+  const suelta = mezcla(gesto[0], gesto[1], SUELTA);
+  return {
+    suelta,
+    k: (t: number) => lineal(t, gesto[0], gesto[1]),
+    posicion: (t: number, j: JugadorFrame, hasta: { x: number; y: number; z: number }) => {
+      const mano = manoDeTiro(j, Math.min(lineal(t, gesto[0], gesto[1]), SUELTA));
+      const k = lineal(t, suelta, pega);
+      return {
+        x: mezcla(mano.x, hasta.x, k),
+        y: mezcla(mano.y, hasta.y, k) + campana(k) * 0.35,
+        z: mezcla(mano.z, hasta.z, k),
+        volando: t >= suelta && t < pega,
+      };
+    },
+  };
+};
 
 // ---------------------------------------------------------------------------
 // Escena 1: posiciones iniciales
@@ -157,7 +271,23 @@ const escenaPosiciones = (t: number, fmt: Formato): Frame => {
         ? 'Arriba, los shaggers: juntan las pelotas que se van afuera.'
         : `Abajo, la cola: ahí espera el que queda eliminado. Las ${zs.length} pelotas van en el centro.`;
 
-  return { jugadores, pelotas, nota };
+  // La cámara acompaña lo que nombra la nota: jugadores, shaggers, cola.
+  const foco = camara(t, [
+    [1.9, GENERAL],
+    [2.9, { x: 0, z: -2.6, zoom: 1.2 }],
+    [4.7, { x: 0, z: -2.6, zoom: 1.2 }],
+    [5.7, { x: 0, z: 1.8, zoom: 1.1 }],
+    [7.0, { x: 0, z: 1.8, zoom: 1.1 }],
+    [7.9, GENERAL],
+  ]);
+  const destaca = t < 2.6 ? 'vivo' : t < 5.2 ? 'shagger' : null;
+
+  return armar({
+    jugadores: jugadores.map((j) => ({ ...j, destacado: j.estado === destaca })),
+    pelotas,
+    nota,
+    foco,
+  });
 };
 
 // ---------------------------------------------------------------------------
@@ -213,9 +343,11 @@ const escenaApertura = (t: number, fmt: Formato): Frame => {
       if (objetivo !== undefined) {
         // Va a buscar su pelota al centro y se la lleva bien atrás de su línea: la que tiene que
         // cruzarla del todo es la pelota, que va adelante del cuerpo en sus manos.
-        x = mezcla(mezcla(inicio, s * 0.6, corre), s * (act + 1.7), vuelve);
+        // El azul llega tarde a la disputada y frena antes: ahí no puede haber contacto (Cloth 13.9).
+        const llegada = objetivo === disputada && j.equipo === 'azul' ? 1.9 : 0.75;
+        x = mezcla(mezcla(inicio, s * llegada, corre), s * (act + 1.7), vuelve);
         z = mezcla(mezcla(j.z, objetivo, corre), mezcla(objetivo, j.z, 0.6), vuelve);
-        manos = Math.max(campana(lineal(t, 2.1, 3.4)), t > 2.8 ? 0.45 : 0);
+        manos = objetivo === disputada && j.equipo === 'azul' ? 0 : tramo(t, 2.1, 2.7) * 0.8;
       } else {
         // Los demás avanzan y se abren detrás de la línea.
         x = mezcla(inicio, s * (act + 0.5), corre);
@@ -243,13 +375,13 @@ const escenaApertura = (t: number, fmt: Formato): Frame => {
     const destino = portador ? posiciones.get(portador) : undefined;
     // Una vez agarrada va en las manos: adelante del cuerpo, del lado del rival. Si la dejáramos
     // en la misma posición que el jugador quedaría escondida adentro del cuerpo.
-    const frente = duenio === 'azul' ? -0.85 : 0.85;
+    const frente = (duenio === 'azul' ? -1 : 1) * manosAdelante(0.8).frente;
     const x = destino ? mezcla(0, destino.x + frente, agarre) : 0;
     const zz = destino ? mezcla(z, destino.z, agarre) : z;
     // Se activa recién cuando cruzó del todo su línea (Cloth 13.11.1 / Foam 13.1).
     const lado = duenio === 'azul' ? 1 : -1;
-    const activada = lado === -1 ? x <= -act : x >= act;
-    return pelota(`p${i}`, x, zz, { duenio, activada, y: 0.25 * agarre });
+    const activada = lado === -1 ? x <= -act - 0.15 : x >= act + 0.15;
+    return pelota(`p${i}`, x, zz, { duenio, activada, y: manosAdelante(0.8).y * agarre });
   });
 
   const nota =
@@ -263,9 +395,27 @@ const escenaApertura = (t: number, fmt: Formato): Frame => {
           ? `Con la pelota hay que volver y cruzar la ${spec.nombreLinea}.`
           : t < 8.0
             ? `Recién ahí se activa y puede eliminar: está a ${act} m del centro.`
-            : 'Antes de cruzarla se la puede atajar, pero no elimina a nadie.';
+            : fmt === 'cloth'
+              ? 'Antes de cruzarla se la puede atajar, pero no elimina a nadie.'
+              : // Foam 13.1.2: a diferencia de Cloth, sin activar tampoco se puede atajar.
+                'Antes de cruzarla no vale: no elimina y tampoco se puede atajar.';
 
-  return { jugadores, pelotas, nota };
+  const foco = camara(t, [
+    [0.8, GENERAL],
+    [2.4, { x: 0, z: 0, zoom: 1.3 }],
+    [3.2, { x: 0, z: 0, zoom: 1.3 }],
+    [4.9, { x: 0, z: 0, zoom: 1.12 }],
+    [9.6, { x: 0, z: 0, zoom: 1.12 }],
+    [10.9, GENERAL],
+  ]);
+  const conPelota = (j: JugadorFrame) => (j.equipo === 'rojo' ? asignRojo : asignAzul).has(j.id);
+
+  return armar({
+    jugadores: jugadores.map((j) => ({ ...j, destacado: t >= 1 && t < 6 && conPelota(j) })),
+    pelotas,
+    nota,
+    foco,
+  });
 };
 
 // ---------------------------------------------------------------------------
@@ -291,42 +441,42 @@ const escenaLanzamiento = (t: number, fmt: Formato): Frame => {
   const posVecino =
     nz === null ? { x: vecino.x, z: vecino.z } : { x: mezcla(vecino.x, 0.9, entra), z: mezcla(vecino.z, -1.6, entra) };
 
-  const carga = tramo(t, 1.2, 1.7);
-  const suelta = tramo(t, 1.7, 2.0);
-  const vuelo = lineal(t, 1.9, 2.8);
-  const pegado = t >= 2.8;
-  const salida = tramo(t, 3.1, 5.4);
-  const destino = puestoCola('azul', 0);
+  const PEGA = 2.8;
+  const tiro = tiroDe([1.0, 2.5], PEGA);
+  const pegado = t >= PEGA;
+  const tiradorAhora: JugadorFrame = { ...tirador, x: xTirador, tiro: tiro.k(t), destacado: t < 2.2 };
+  const objetivoAhora = pegado ? eliminar(objetivo, t, PEGA, 0, 3.4) : { ...objetivo, destacado: t >= 2.2 };
 
   const jugadores = [
-    ...rojos.map((j) =>
-      j.id === tirador.id
-        ? { ...j, x: xTirador - 0.35 * carga + 0.55 * suelta, manos: campana(lineal(t, 1.2, 2.2)) }
-        : j
+    ...rojos.map((j) => (j.id === tirador.id ? tiradorAhora : j)),
+    ...azules.map((j) =>
+      j.id === vecino.id ? { ...j, ...posVecino } : j.id === objetivo.id ? objetivoAhora : j
     ),
-    ...azules.map((j) => {
-      if (j.id === vecino.id) return { ...j, ...posVecino };
-      if (j.id !== objetivo.id) return j;
-      if (!pegado) return j;
-      const p = camino(salida, [{ x: j.x, z: j.z }, destino]);
-      return { ...j, x: p.x, z: p.z, estado: 'eliminado' as const, pulso: campana(lineal(t, 2.8, 3.4)) };
-    }),
     ...shaggers(),
   ];
 
-  const salidaX = xTirador + 0.7;
+  // Pega en el pecho, rebota hacia el que tiró y cae: desde que toca el piso ya no vale.
+  const golpe = { x: objetivo.x - 0.45, y: 0.75, z: objetivo.z };
+  const caida = lineal(t, PEGA, PEGA + 0.7);
+  const vuelo = tiro.posicion(t, tiradorAhora, golpe);
   const pelotas = [
-    pelota(
-      'p0',
-      pegado ? mezcla(objetivo.x, objetivo.x + 1.6, tramo(t, 2.8, 3.8)) : mezcla(salidaX, objetivo.x, vuelo),
-      pegado ? objetivo.z - 0.5 : mezcla(tirador.z, objetivo.z, vuelo),
-      {
-        y: pegado ? 0 : campana(vuelo) * 1.1,
-        duenio: 'rojo',
-        muerta: pegado,
-      }
-    ),
+    pegado
+      ? pelota('p0', mezcla(golpe.x, golpe.x - 0.9, caida), mezcla(golpe.z, golpe.z + 1.3, caida), {
+          y: golpe.y * (1 - caida * caida),
+          duenio: 'rojo',
+          muerta: caida >= 1,
+        })
+      : pelota('p0', vuelo.x, vuelo.z, { ...vuelo, duenio: 'rojo' }),
   ];
+
+  const foco = camara(t, [
+    [0.2, GENERAL],
+    [1.2, { x: 0.3, z: 0, zoom: 1.5 }],
+    [3.6, { x: 0.3, z: 0, zoom: 1.5 }],
+    [4.8, { x: 2.4, z: 1.4, zoom: 1.2 }],
+    [7.2, { x: 2.4, z: 1.4, zoom: 1.2 }],
+    [8.6, GENERAL],
+  ]);
 
   let nota: string;
   if (t < 1.9)
@@ -339,7 +489,14 @@ const escenaLanzamiento = (t: number, fmt: Formato): Frame => {
   else if (nz === null || t < 7.4) nota = 'El eliminado se va a la cola de su equipo y espera ahí.';
   else nota = 'Eso sí: en la zona neutra no puede haber contacto. El que choca queda out.';
 
-  return { jugadores, pelotas, nota };
+  return armar({
+    jugadores,
+    pelotas,
+    nota,
+    foco,
+    efectos: efecto('golpe', t, PEGA, golpe.x, 1, golpe.z),
+    cartel: pegado && t < 5 ? cartelSobre(objetivoAhora, 'OUT', 'malo') : null,
+  });
 };
 
 // ---------------------------------------------------------------------------
@@ -350,62 +507,87 @@ const escenaCatch = (t: number): Frame => {
   // El rojo juega con 4 en cancha y 2 esperando en la cola: así se ve la vuelta.
   const rojosEnCancha = enJuego('rojo').slice(0, 4);
   const azules = enJuego('azul');
-  const tirador = azules[1];
   const atajador = rojosEnCancha[1];
 
-  const carga = tramo(t, 0.9, 1.4);
-  const suelta = tramo(t, 1.4, 1.7);
-  const vuelo = lineal(t, 1.6, 2.6);
-  const atajada = t >= 2.6;
-  const salida = tramo(t, 3.0, 5.2);
-  const vuelta = tramo(t, 3.4, 6.4);
+  const PEGA = 2.6;
+  const ENTRA = 3.6;
+  const tiro = tiroDe([0.8, 2.3], PEGA);
+  const atajada = t >= PEGA;
+  const tirador: JugadorFrame = { ...azules[1], tiro: tiro.k(t), destacado: t < 1.9 };
+  const tiradorAhora = atajada ? eliminar(azules[1], t, PEGA, 0, 3.2) : tirador;
 
-  const destinoTirador = puestoCola('azul', 0);
+  // Vuelve por la línea de fondo, nunca por el costado (Cloth 25.2 / Foam 24.2). Hasta que no
+  // pisa adentro no está en juego, así que recién ahí recupera el color de su equipo.
+  const vuelta = lineal(t, ENTRA, 6.8);
   const entrando = camino(vuelta, [
     puestoCola('rojo', 0),
-    { x: FONDO_ROJO + 0.8, z: 4.4 },
-    { x: -6.4, z: 2.0 },
+    { x: FONDO_ROJO - 0.9, z: 4.9 },
+    { x: FONDO_ROJO - 0.9, z: 2.2 },
+    { x: -6.6, z: 2.0 },
   ]);
+  const yaEntro = entrando.x > FONDO_ROJO + 0.45 && Math.abs(entrando.z) < 4;
+  const avanzaCola = tramo(t, ENTRA + 0.4, ENTRA + 1.4);
+  const entra = jugador('rojo4', 'rojo', entrando.x, entrando.z, {
+    estado: yaEntro ? 'vivo' : 'eliminado',
+    destacado: t >= 4.4,
+  });
 
   const jugadores = [
     ...rojosEnCancha.map((j) =>
       j.id === atajador.id
-        ? { ...j, manos: Math.max(campana(lineal(t, 2.0, 3.2)), atajada ? 0.35 : 0), pulso: campana(lineal(t, 2.6, 3.2)) }
+        ? { ...j, manos: tramo(t, 1.7, 2.4), destacado: t >= 1.9 && t < 4.4, pulso: campana(lineal(t, PEGA, 3.2)) }
         : j
     ),
-    // El primero de la cola vuelve a entrar (sigue eliminado hasta que arranca a volver);
-    // el otro adelanta un puesto.
-    jugador('rojo4', 'rojo', entrando.x, entrando.z, { estado: vuelta > 0.02 ? 'vivo' : 'eliminado' }),
-    jugador('rojo5', 'rojo', mezcla(puestoCola('rojo', 1).x, puestoCola('rojo', 0).x, vuelta), Z_COLA, {
+    entra,
+    jugador('rojo5', 'rojo', mezcla(puestoCola('rojo', 1).x, puestoCola('rojo', 0).x, avanzaCola), Z_COLA, {
       estado: 'eliminado',
     }),
-    ...azules.map((j) => {
-      if (j.id !== tirador.id) return { ...j, manos: 0 };
-      const manos = campana(lineal(t, 0.9, 1.9));
-      if (!atajada) return { ...j, x: j.x + 0.35 * carga - 0.55 * suelta, manos };
-      const p = camino(salida, [{ x: j.x, z: j.z }, destinoTirador]);
-      return { ...j, x: p.x, z: p.z, estado: 'eliminado' as const, pulso: campana(lineal(t, 2.6, 3.2)) };
-    }),
+    ...azules.map((j) => (j.id === tirador.id ? tiradorAhora : j)),
     ...shaggers(),
   ];
 
+  const manos = manosAdelante(1);
+  const destino = { x: atajador.x + manos.frente, y: manos.y, z: atajador.z };
+  const vuelo = tiro.posicion(t, tirador, destino);
   const pelotas = [
-    pelota('p0', atajada ? atajador.x + 0.85 : mezcla(tirador.x - 0.7, atajador.x + 0.85, vuelo), atajador.z, {
-      y: atajada ? 0.5 : campana(vuelo) * 1.0,
-      duenio: atajada ? 'rojo' : 'azul',
-    }),
+    atajada
+      ? pelota('p0', destino.x, destino.z, { y: destino.y, duenio: 'rojo' })
+      : pelota('p0', vuelo.x, vuelo.z, { ...vuelo, duenio: 'azul' }),
   ];
 
   const nota =
-    t < 2.6
+    t < PEGA
       ? 'Si la agarrás en el aire, antes de que toque el piso...'
       : t < 4.4
         ? '...el que tiró queda eliminado.'
         : t < 7.2
-          ? 'Y además vuelve a entrar el primero de tu cola.'
+          ? 'Y vuelve el primero de tu cola, entrando por la línea de fondo.'
           : 'Atajar es la única forma de recuperar jugadores en el set.';
 
-  return { jugadores, pelotas, nota };
+  const foco = camara(t, [
+    [0.2, GENERAL],
+    [1.1, { x: -0.3, z: 0, zoom: 1.5 }],
+    [3.3, { x: -0.3, z: 0, zoom: 1.5 }],
+    [4.6, { x: -4.4, z: 1.8, zoom: 1.3 }],
+    [7.2, { x: -4.4, z: 1.8, zoom: 1.3 }],
+    [8.6, GENERAL],
+  ]);
+
+  return armar({
+    jugadores,
+    pelotas,
+    nota,
+    foco,
+    efectos: efecto('atajada', t, PEGA, destino.x, 1.2, destino.z),
+    cartel:
+      t >= PEGA && t < 3.4
+        ? cartelSobre(atajador, '¡ATAJADA!', 'bueno')
+        : t >= 3.4 && t < 4.4
+          ? cartelSobre(tiradorAhora, 'OUT', 'malo')
+          : t >= 4.6 && t < 7.4
+            ? cartelSobre(entra, 'VUELVE', 'bueno')
+            : null,
+  });
 };
 
 // ---------------------------------------------------------------------------
@@ -415,48 +597,66 @@ const escenaCatch = (t: number): Frame => {
 const escenaBloqueo = (t: number, fmt: Formato): Frame => {
   const rojos = enJuego('rojo');
   const azules = enJuego('azul');
-  const tirador = azules[1];
   const bloqueador = rojos[1];
 
-  const suelta = tramo(t, 1.2, 1.6);
-  const vuelo = lineal(t, 1.5, 2.4);
-  const bloqueado = t >= 2.4;
-  const rebote = tramo(t, 2.4, 3.6);
+  const PEGA = 2.4;
+  const PICA = 3.9;
+  const tiro = tiroDe([0.6, 2.1], PEGA);
+  const bloqueado = t >= PEGA;
+  const tirador: JugadorFrame = { ...azules[1], tiro: tiro.k(t), destacado: t < 1.7 };
+  const firme = 0.45 + 0.5 * tramo(t, 1.5, 2.2) * (1 - tramo(t, 3.4, 4.2));
 
   const jugadores = [
-    ...rojos.map((j) =>
-      j.id === bloqueador.id ? { ...j, manos: Math.max(0.45, campana(lineal(t, 1.8, 3.0))) } : j
-    ),
-    ...azules.map((j) =>
-      j.id === tirador.id ? { ...j, x: j.x - 0.5 * suelta, manos: campana(lineal(t, 0.8, 1.8)) } : j
-    ),
+    ...rojos.map((j) => (j.id === bloqueador.id ? { ...j, manos: firme, destacado: t >= 1.7 } : j)),
+    ...azules.map((j) => (j.id === tirador.id ? tirador : j)),
     ...shaggers(),
   ];
 
+  const manos = manosAdelante(firme);
+  const choque = { x: bloqueador.x + manosAdelante(0.95).frente + 0.55, y: manosAdelante(0.95).y, z: bloqueador.z };
+  const rebote = lineal(t, PEGA, PICA);
+  const vuelo = tiro.posicion(t, tirador, choque);
   const pelotas = [
     // La que sostiene el rojo: es la que bloquea, queda en sus manos.
-    pelota('p0', bloqueador.x + 0.85, bloqueador.z, { y: 0.5, duenio: 'rojo' }),
-    // La que viene tirada: rebota y sigue viva.
-    pelota(
-      'p1',
-      bloqueado
-        ? mezcla(bloqueador.x + 1.2, bloqueador.x + 3.4, rebote)
-        : mezcla(tirador.x - 0.7, bloqueador.x + 1.1, vuelo),
-      bloqueado ? mezcla(bloqueador.z, bloqueador.z + 2.2, rebote) : bloqueador.z,
-      { y: bloqueado ? 0 : campana(vuelo) * 0.9, duenio: 'azul' }
-    ),
+    pelota('p0', bloqueador.x + manos.frente, bloqueador.z, { y: manos.y, duenio: 'rojo' }),
+    // La tirada rebota y sigue viva mientras está en el aire; muere al tocar el piso.
+    bloqueado
+      ? pelota('p1', mezcla(choque.x, choque.x + 2.3, rebote), mezcla(choque.z, choque.z + 2.0, rebote), {
+          y: choque.y * (1 - rebote) + campana(rebote) * 1.3,
+          duenio: 'azul',
+          muerta: rebote >= 1,
+          volando: rebote < 1,
+        })
+      : pelota('p1', vuelo.x, vuelo.z, { ...vuelo, duenio: 'azul' }),
   ];
 
   const nota =
-    t < 2.4
+    t < PEGA
       ? 'Con una pelota en la mano podés bloquear el tiro que viene.'
-      : t < 4.6
-        ? 'Nadie queda afuera: la pelota bloqueada sigue viva.'
+      : t < 5
+        ? 'No quedás afuera. Ojo: la bloqueada sigue viva hasta que toque el piso.'
         : fmt === 'foam'
-          ? 'Ojo: en Foam, sobre el final del set se corta el bloqueo (No-Blocking).'
-          : 'Si se te escapa de las manos al bloquear, ahí sí quedás eliminado.';
+          ? 'En Foam, si el set llega a los 3 minutos se canta "No-Blocking" y ya no podés bloquear.'
+          : // Cloth 21.1: perder el control no alcanza, tiene que tocar algo antes de recuperarla.
+            'Si al bloquear se te escapa la tuya y no la recuperás antes de que pique, quedás out.';
 
-  return { jugadores, pelotas, nota };
+  const foco = camara(t, [
+    [0.1, GENERAL],
+    [1.0, { x: -0.3, z: 0.3, zoom: 1.5 }],
+    [4.6, { x: -0.3, z: 0.3, zoom: 1.5 }],
+    [5.8, { x: -1.2, z: 0.2, zoom: 1.25 }],
+    [6.8, { x: -1.2, z: 0.2, zoom: 1.25 }],
+    [7.9, GENERAL],
+  ]);
+
+  return armar({
+    jugadores,
+    pelotas,
+    nota,
+    foco,
+    efectos: efecto('bloqueo', t, PEGA, choque.x - 0.25, 1.2, choque.z),
+    cartel: bloqueado && t < 4.2 ? cartelSobre(bloqueador, 'BLOQUEO', 'bueno') : null,
+  });
 };
 
 // ---------------------------------------------------------------------------
@@ -472,7 +672,8 @@ const escenaLinea = (t: number, fmt: Formato): Frame => {
   const spec = FORMATOS[fmt];
   const nz = spec.zonaNeutra;
   const rojos = enJuego('rojo');
-  const azules = enJuego('azul');
+  // El azul del medio se para más atrás: si no, el que invade se le viene encima.
+  const azules = enJuego('azul').map((j, i) => (i === 1 ? { ...j, x: 4 } : j));
   const cruza = rojos[1];
   const sale = rojos[2];
   const sacrifica = rojos[0];
@@ -485,18 +686,19 @@ const escenaLinea = (t: number, fmt: Formato): Frame => {
   const avanza = tramo(t, 0.8, 2.2);
   const invade = tramo(t, 2.4, 3.3);
   const castigoCruce = t >= 3.3;
-  const salidaCruce = tramo(t, 3.6, 5.0);
 
   const derrapa = tramo(t, 5.4, 6.6);
-  const castigoSalida = t >= 6.6;
-  const salidaFuera = tramo(t, 7.0, 9.2);
+  // Queda out al tocar la línea lateral, no cuando termina de salir.
+  const TOCA_LATERAL = 6.15;
 
   // Jugada de sacrificio, solo Cloth: carrera, vuelo cruzando la línea rival, tiro y vuelta.
   const carrera = tramo(t, 9.8, 10.6);
   const vuelo = lineal(t, 10.6, 11.9);
   const regreso = tramo(t, 11.9, 13.2);
   const enElAire = spec.sacrificio && t >= 10.6 && t < 11.9;
-  const yaTiro = spec.sacrificio && t >= 11.2;
+  const GESTO: [number, number] = [10.6, 11.6];
+  const IMPACTO = 11.75;
+  const tiro = tiroDe(GESTO, IMPACTO);
 
   const xSacrificio = spec.sacrificio
     ? t < 10.6
@@ -509,50 +711,56 @@ const escenaLinea = (t: number, fmt: Formato): Frame => {
   // con estar fuera de la cancha.
   const zSacrificio = mezcla(sacrifica.z, -1.1, carrera);
 
+  const cruzaAhora = (): JugadorFrame => {
+    const x = mezcla(mezcla(cruza.x, limiteLegal, avanza), lineaQueElimina, invade);
+    const j = { ...cruza, x, manos: avanza * 0.6, destacado: true };
+    return t < 3.3 ? j : eliminar(j, t, 3.3, 0, 2.2);
+  };
+  const saleAhora = (): JugadorFrame => {
+    const j = { ...sale, z: mezcla(sale.z, 5.1, derrapa), destacado: t >= 5.2 };
+    return t < TOCA_LATERAL ? j : eliminar(j, t, TOCA_LATERAL, 1, 3);
+  };
+  // Despega en la zona neutra, tira en el aire, cae en campo rival y, como pegó, puede volver
+  // caminando a la zona neutra (Cloth 28.6.1).
+  const haceSacrificio = spec.sacrificio && t >= 9.8;
+  const saltador: JugadorFrame = haceSacrificio
+    ? {
+        ...sacrifica,
+        x: xSacrificio,
+        z: zSacrificio,
+        y: enElAire ? campana(vuelo) * 1.1 : 0,
+        tiro: tiro.k(t),
+        destacado: true,
+      }
+    : sacrifica;
+  // Out recién cuando la pelota le pega, y ya no vuelve: sigue eliminado hasta el final.
+  const pegado = haceSacrificio && t >= IMPACTO;
+  const blancoAhora = pegado ? eliminar(blanco, t, IMPACTO, 0) : blanco;
+
+  const invasor = cruzaAhora();
+  const derrapado = saleAhora();
   const jugadores = [
-    ...rojos.map((j) => {
-      if (j.id === cruza.id) {
-        const x = mezcla(mezcla(j.x, limiteLegal, avanza), lineaQueElimina, invade);
-        if (!castigoCruce) return { ...j, x, manos: avanza * 0.8 };
-        const p = camino(salidaCruce, [{ x, z: j.z }, puestoCola('rojo', 0)]);
-        return { ...j, x: p.x, z: p.z, estado: 'eliminado' as const, pulso: campana(lineal(t, 3.3, 3.9)) };
-      }
-      if (j.id === sale.id) {
-        const z = mezcla(j.z, 5.1, derrapa);
-        if (!castigoSalida) return { ...j, z };
-        const p = camino(salidaFuera, [{ x: j.x, z }, puestoCola('rojo', 1)]);
-        return { ...j, x: p.x, z: p.z, estado: 'eliminado' as const, pulso: campana(lineal(t, 6.6, 7.2)) };
-      }
-      if (j.id === sacrifica.id && spec.sacrificio && t >= 9.8) {
-        // Despega al cruzar la línea del rival y aterriza recién de vuelta en la zona neutra.
-        return {
-          ...j,
-          x: xSacrificio,
-          z: zSacrificio,
-          y: enElAire ? campana(vuelo) * 1.1 : 0,
-          manos: yaTiro ? 0.2 : 0.9,
-        };
-      }
-      return j;
-    }),
-    ...azules.map((j) =>
-      j.id === blanco.id && yaTiro && t < 13.2
-        ? { ...j, estado: 'eliminado' as const, pulso: campana(lineal(t, 11.5, 12.1)) }
-        : j
+    ...rojos.map((j) =>
+      j.id === cruza.id ? invasor : j.id === sale.id ? derrapado : j.id === sacrifica.id ? saltador : j
     ),
+    ...azules.map((j) => (j.id === blanco.id ? blancoAhora : j)),
     ...shaggers(),
   ];
 
-  const pelotas = [pelota('p0', mezcla(-1.4, 0.9, tramo(t, 0.4, 2.2)), 0, { duenio: 'libre' })];
-  if (spec.sacrificio && t >= 9.8) {
-    // La pelota va con el que salta hasta que la suelta, y después vuela al rival.
-    const disparo = lineal(t, 11.2, 11.8);
-    const xPelota = yaTiro ? mezcla(xSacrificio, blanco.x, disparo) : xSacrificio + 0.5;
-    const zPelota = yaTiro ? mezcla(zSacrificio, blanco.z, disparo) : zSacrificio;
-    pelotas[0] = pelota('p0', xPelota, zPelota, {
-      duenio: 'rojo',
-      y: yaTiro ? campana(disparo) * 0.9 : enElAire ? campana(vuelo) * 1.1 : 0.4,
-    });
+  const pelotas = [pelota('p0', mezcla(-1.4, 1.1, tramo(t, 0.4, 2.2)), 0.8, { duenio: 'libre' })];
+  const golpe = { x: blanco.x - 0.45, y: 0.75, z: blanco.z };
+  if (haceSacrificio) {
+    const suelta = { ...saltador, x: mezcla(1.5, 3.6, lineal(tiro.suelta, 10.6, 11.9)) };
+    const enMano = t < tiro.suelta ? saltador : { ...suelta, y: campana(lineal(tiro.suelta, 10.6, 11.9)) * 1.1 };
+    const p = tiro.posicion(t, enMano, golpe);
+    const caida = lineal(t, IMPACTO, IMPACTO + 0.7);
+    pelotas[0] = pegado
+      ? pelota('p0', golpe.x - caida * 0.8, golpe.z + caida * 0.9, {
+          duenio: 'rojo',
+          y: golpe.y * (1 - caida * caida),
+          muerta: caida >= 1,
+        })
+      : pelota('p0', p.x, p.z, { ...p, duenio: 'rojo' });
   }
 
   let nota: string;
@@ -569,9 +777,38 @@ const escenaLinea = (t: number, fmt: Formato): Frame => {
   else if (t < 10.6) nota = 'Hay una sola forma legal de cruzar: la jugada de sacrificio.';
   else if (t < 11.9) nota = 'Cruzás por el aire, sin tocar el piso del rival, y tirás.';
   else if (t < 13.2) nota = 'Si le pegás, volvés a la zona neutra. Si errás, quedás out vos.';
-  else nota = 'Solo un jugador por equipo puede estar en el aire a la vez.';
+  else nota = 'Sólo un jugador por equipo puede hacerla a la vez.';
 
-  return { jugadores, pelotas, nota };
+  const foco = camara(t, [
+    [0.3, GENERAL],
+    [1.6, { x: 0, z: 0, zoom: 1.45 }],
+    [3.9, { x: 0, z: 0, zoom: 1.45 }],
+    [5.2, { x: -3.2, z: 2.6, zoom: 1.4 }],
+    [7.6, { x: -3.2, z: 2.6, zoom: 1.4 }],
+    ...(spec.sacrificio
+      ? ([
+          [9.6, { x: 2.2, z: 0, zoom: 1.45 }],
+          [13.4, { x: 2.2, z: 0, zoom: 1.45 }],
+          [14.8, GENERAL],
+        ] as [number, Foco][])
+      : ([[9.2, GENERAL]] as [number, Foco][])),
+  ]);
+
+  return armar({
+    jugadores,
+    pelotas,
+    nota,
+    foco,
+    efectos: haceSacrificio ? efecto('golpe', t, IMPACTO, golpe.x, 1, golpe.z) : [],
+    cartel:
+      t >= 3.3 && t < 5
+        ? cartelSobre(invasor, 'OUT', 'malo')
+        : t >= TOCA_LATERAL && t < 8
+          ? cartelSobre(derrapado, 'OUT', 'malo')
+          : pegado && t < 13.4
+            ? cartelSobre(blancoAhora, 'OUT', 'malo')
+            : null,
+  });
 };
 
 // ---------------------------------------------------------------------------
@@ -650,9 +887,9 @@ const escenaShaggers = (t: number, fmt: Formato): Frame => {
     // atrás para que se lean como dos y no como uno.
     shagger('sr0', xPuesto - 1.2),
     shagger('sr1', xPuesto - 1.2, { z: Z_SHAGGERS - 1.0 }),
-    shagger('sr2', xBuscador, { manos: manosBuscador, rumbo: rumboBuscador }),
+    shagger('sr2', xBuscador, { manos: manosBuscador, rumbo: rumboBuscador, destacado: t >= 1.9 && t < 6.8 }),
     // Sin `rumbo`: el azul ya mira hacia -X por defecto, que es justo hacia el centro.
-    jugador('sa0', 'azul', xAsoma, Z_SHAGGERS, { estado: 'shagger', manos: t >= 8.4 && t < 9.4 ? 0.5 : 0 }),
+    jugador('sa0', 'azul', xAsoma, Z_SHAGGERS, { estado: 'shagger', manos: 0, destacado: t >= 7.4 }),
     ...[5.0, 7.4].map((x, i) => jugador(`sa${i + 1}`, 'azul', x, Z_SHAGGERS, { estado: 'shagger' })),
   ];
 
@@ -665,14 +902,15 @@ const escenaShaggers = (t: number, fmt: Formato): Frame => {
     // gris sobre el fondo blanco se perdía de vista justo en la parte que hay que seguir.
     p = pelota('p0', xAfuera, Z_PELOTA_AFUERA, { duenio: 'rojo' });
   } else if (t < 5.8) {
-    p = pelota('p0', xBuscador, Z_PELOTA_AFUERA, { duenio: 'rojo' });
+    p = pelota('p0', xBuscador, Z_PELOTA_AFUERA, { duenio: 'rojo', y: 0.5 * tramo(t, 3.8, 4.1) });
   } else {
     // Cae al costado del receptor, no encima: si comparten posición la pelota queda tapada.
     p =
       t < 6.8
         ? pelota('p0', mezcla(xDevolucion, xEntrega, devuelve), mezcla(Z_PELOTA_AFUERA, zEntrega, devuelve), {
             duenio: 'rojo',
-            y: campana(devuelve) * 0.8,
+            y: 0.5 * (1 - devuelve) + campana(devuelve) * 0.8,
+            volando: true,
           })
         : pelota('p0', xEntrega, zEntrega, { duenio: 'rojo' });
   }
@@ -685,7 +923,16 @@ const escenaShaggers = (t: number, fmt: Formato): Frame => {
   else if (t < 9.4) nota = 'Nunca cruzan la línea del medio: cada uno junta solo de su mitad.';
   else nota = 'No pueden pisar una línea ni tocar una pelota viva adentro de la cancha.';
 
-  return { jugadores, pelotas: [p], nota };
+  const foco = camara(t, [
+    [0.2, GENERAL],
+    [2.0, { x: xPuesto + 1.2, z: -3, zoom: 1.45 }],
+    [6.9, { x: xPuesto + 1.2, z: -3, zoom: 1.45 }],
+    [8.0, { x: 1.2, z: -3, zoom: 1.45 }],
+    [9.6, { x: 1.2, z: -3, zoom: 1.45 }],
+    [10.8, GENERAL],
+  ]);
+
+  return armar({ jugadores, pelotas: [p], nota, foco });
 };
 
 // ---------------------------------------------------------------------------
@@ -694,64 +941,179 @@ const escenaShaggers = (t: number, fmt: Formato): Frame => {
 
 const escenaGana = (t: number, fmt: Formato): Frame => {
   const spec = FORMATOS[fmt];
+  const CORTE = 7.4;
+  const fundido = 1 - clamp01(Math.abs(t - CORTE) / 0.35);
+  // Sin shaggers: acá importan cuántos quedan de cada lado y el reloj.
   const rojos = enJuego('rojo');
   const azules = enJuego('azul');
+  const festejo = (i: number, desde: number) => (t >= desde ? Math.abs(Math.sin((t - desde) * 5 + i)) * 0.45 : 0);
 
-  // Primer tramo: el rojo limpia la cancha. Segundo: se acaba el tiempo con 4 contra 2.
-  // El primero anuncia de entrada cuántas vías hay, porque si no la nota de la eliminación se
-  // lee como si fuera la única y en Cloth no lo es.
-  if (t < 5.6) {
-    const caidas = [0.8, 1.4, 2.0, 2.6, 3.2, 3.8];
-    const jugadores = [
-      ...rojos,
-      ...azules.map((j, i) => {
-        const cuando = caidas[i];
-        if (t < cuando) return j;
-        const salida = tramo(t, cuando + 0.2, cuando + 1.5);
-        const p = camino(salida, [{ x: j.x, z: j.z }, puestoCola('azul', 5 - i)]);
-        return { ...j, x: p.x, z: p.z, estado: 'eliminado' as const, pulso: campana(lineal(t, cuando, cuando + 0.5)) };
-      }),
-      ...shaggers(),
+  // Primera situación: al azul le quedan tres y el rojo los saca de a uno. La primera nota
+  // anuncia cuántas vías hay, porque si no se lee como si fuera la única, y en Cloth no lo es.
+  if (t < CORTE) {
+    const tiros = [
+      { de: 1, a: 0, desde: 0.6, pega: 1.9 },
+      { de: 2, a: 2, desde: 2.0, pega: 3.3 },
+      { de: 0, a: 1, desde: 3.4, pega: 4.7 },
     ];
-    let nota: string;
-    if (t < 4.2)
-      nota = spec.ganaPorTiempo
-        ? 'Hay dos formas de ganar el set. Una: eliminar a los 6 del rival.'
-        : 'La única forma de ganar el set es eliminar a los 6 del rival.';
-    else nota = 'Set para el rojo: no le queda nadie en cancha al azul.';
+    const GANA = 4.9;
+    const enCancha = azules.slice(0, 3);
+    const objetivos = enCancha.map((j, i) => {
+      const n = tiros.findIndex((x) => x.a === i);
+      return t >= tiros[n].pega ? eliminar(j, t, tiros[n].pega, 3 + n, 2.4) : j;
+    });
+    const tiradores = rojos.slice(0, 5).map((j, i) => {
+      const suyo = tiros.find((x) => x.de === i);
+      return {
+        ...j,
+        y: festejo(i, GANA),
+        manos: 0,
+        tiro: suyo ? lineal(t, suyo.desde, suyo.desde + 1.4) : undefined,
+        destacado: !!suyo && t >= suyo.desde && t < suyo.pega,
+      };
+    });
+    const pelotas = tiros.map((x, n) => {
+      const blanco = enCancha[x.a];
+      const golpe = { x: blanco.x - 0.45, y: 0.75, z: blanco.z };
+      const caida = lineal(t, x.pega, x.pega + 0.7);
+      if (t >= x.pega)
+        return pelota(`p${n}`, golpe.x - caida * 0.7, golpe.z + caida * 0.9, {
+          y: golpe.y * (1 - caida * caida),
+          duenio: 'rojo',
+          muerta: caida >= 1,
+        });
+      const p = tiroDe([x.desde, x.desde + 1.4], x.pega).posicion(t, { ...rojos[x.de] }, golpe);
+      return pelota(`p${n}`, p.x, p.z, { ...p, duenio: 'rojo' });
+    });
+    const ultimo = [...tiros].reverse().find((x) => t >= x.pega);
 
-    return { jugadores, pelotas: [pelota('p0', 3.2, -1.2, { duenio: 'rojo' })], nota };
+    return armar({
+      jugadores: [
+        ...tiradores,
+        jugador('rojo5', 'rojo', puestoCola('rojo', 0).x, Z_COLA, { estado: 'eliminado' }),
+        ...objetivos,
+        ...azules.slice(3).map((j, i) => ({ ...j, ...puestoCola('azul', i), estado: 'eliminado' as const })),
+      ],
+      pelotas,
+      nota:
+        t < GANA
+          ? spec.ganaPorTiempo
+            ? 'Hay dos formas de ganar el set. Una: dejar al rival sin nadie en cancha.'
+            : 'La única forma de ganar el set es dejar al rival sin nadie en cancha.'
+          : 'Set para el rojo: al azul no le queda nadie.',
+      foco: camara(t, [
+        [0, GENERAL],
+        [1.2, { x: 0.4, z: 0.3, zoom: 1.25 }],
+        [4.9, { x: 0.4, z: 0.3, zoom: 1.25 }],
+        [6.2, GENERAL],
+      ]),
+      efectos: tiros.flatMap((x) =>
+        efecto('golpe', t, x.pega, enCancha[x.a].x - 0.45, 1, enCancha[x.a].z)
+      ),
+      cartel:
+        t >= GANA
+          ? { texto: 'SET PARA EL ROJO', tono: 'bueno', x: 0, y: 1, z: 0 }
+          : ultimo && t < ultimo.pega + 1
+            ? cartelSobre(objetivos[ultimo.a], 'OUT', 'malo')
+            : null,
+      marcador: {
+        rojo: 5,
+        azul: objetivos.filter((j) => j.estado === 'vivo').length,
+        reloj: `1:${String(24 - Math.floor(Math.min(t, GANA))).padStart(2, '0')}`,
+      },
+      fundido,
+    });
   }
 
-  // Segundo tramo: 4 contra 2 y el reloj del set llegando a cero. Acá los formatos se separan:
-  // Cloth define el set por cantidad de jugadores vivos (Rule 10.2.1), Foam no lo define nunca
-  // por tiempo — el set sigue, sin bloqueos, hasta que un equipo se quede sin nadie (Rule 28).
+  // Segunda situación: 4 contra 2 y el reloj llegando a cero. Acá los formatos se separan: Cloth
+  // define por jugadores en cancha (10.2.1); Foam nunca define por tiempo: sigue sin bloqueos
+  // hasta que un equipo se quede sin nadie (28).
+  const SUENA = 11.4;
+  const PEGA = 14.6;
+  const gana = spec.ganaPorTiempo && t >= SUENA;
+  const tiro = tiroDe([12.8, 14.3], PEGA);
+  const sinBloqueo = !spec.ganaPorTiempo;
+  const cae = sinBloqueo && t >= PEGA;
+  const sostiene = 0.5 + 0.45 * (sinBloqueo ? tramo(t, 13.6, 14.3) : 0);
+  const manos = manosAdelante(sostiene);
+  const portador: JugadorFrame = { ...rojos[1], manos: sostiene, destacado: sinBloqueo && t >= 13.6 };
+  const portadorAhora = cae ? eliminar(portador, t, PEGA, 2) : { ...portador, y: gana ? festejo(1, SUENA) : 0 };
+  const azulTira: JugadorFrame = {
+    ...azules[1],
+    tiro: sinBloqueo ? tiro.k(t) : undefined,
+    destacado: sinBloqueo && t >= 12.6 && t < 13.8,
+  };
+
   const jugadores = [
-    ...rojos.slice(0, 4),
+    ...rojos
+      .slice(0, 4)
+      .map((j, i) => (i === 1 ? portadorAhora : { ...j, y: gana ? festejo(i, SUENA) : 0 })),
     ...rojos.slice(4).map((j, i) => ({ ...j, ...puestoCola('rojo', i), estado: 'eliminado' as const })),
-    ...azules.slice(0, 2),
+    azules[0],
+    azulTira,
     ...azules.slice(2).map((j, i) => ({ ...j, ...puestoCola('azul', i), estado: 'eliminado' as const })),
-    ...shaggers(),
   ];
 
-  let nota: string;
-  if (spec.ganaPorTiempo) {
-    nota =
-      t < 8.0
-        ? 'La otra: que se acaben los 3 minutos del set y tengas más jugadores vivos.'
-        : t < 9.8
-          ? '4 contra 2 cuando suena: el set es del rojo, sin haberlo eliminado.'
-          : 'Si quedan iguales es empate. El set ganado da 2 puntos; el empatado, 1 para cada uno.';
-  } else {
-    nota =
-      t < 8.0
-        ? 'En Foam tener más no alcanza: el set no se gana por tiempo.'
-        : t < 9.8
-          ? 'Si se acaba el tiempo sin definir, el árbitro canta "No-Blocking".'
-          : 'Ahí la pelota que tenés en la mano ya no bloquea: cuenta como tu cuerpo.';
+  const caida = lineal(t, PEGA, PEGA + 0.7);
+  const pelotas = [
+    pelota('p0', portador.x + manos.frente, portador.z + caida * 0.5, {
+      y: cae ? manos.y * (1 - caida * caida) : manos.y + (gana ? festejo(1, SUENA) : 0),
+      duenio: 'rojo',
+    }),
+  ];
+  const choque = { x: portador.x + manosAdelante(0.95).frente + 0.55, y: manosAdelante(0.95).y, z: portador.z };
+  if (sinBloqueo) {
+    const p = tiro.posicion(t, azulTira, choque);
+    pelotas.push(
+      cae
+        ? pelota('p1', choque.x + caida * 0.9, choque.z - caida, {
+            y: choque.y * (1 - caida * caida),
+            duenio: 'azul',
+            muerta: caida >= 1,
+          })
+        : pelota('p1', p.x, p.z, { ...p, duenio: 'azul' })
+    );
   }
 
-  return { jugadores, pelotas: [pelota('p0', -3.0, 1.4, { duenio: 'rojo' })], nota };
+  const nota = spec.ganaPorTiempo
+    ? t < SUENA
+      ? 'La otra: que se cumplan los 3 minutos y tengas más jugadores en cancha.'
+      : t < 14
+        ? '4 contra 2 cuando suena: el set es del rojo.'
+        : 'Si quedan iguales es empate. Ganar da 2 puntos; empatar, 1 para cada uno.'
+    : t < SUENA
+      ? 'En Foam tener más jugadores no alcanza: el set no se gana por tiempo.'
+      : t < 13.4
+        ? 'Al cumplirse los 3 minutos, el árbitro canta "No-Blocking" y se sigue.'
+        : 'La pelota en la mano ya no te cubre: si le pegan y nadie la ataja, quedás out.';
+
+  return armar({
+    jugadores,
+    pelotas,
+    nota,
+    foco: spec.ganaPorTiempo
+      ? GENERAL
+      : camara(t, [
+          [12.0, GENERAL],
+          [13.2, { x: -0.2, z: 0, zoom: 1.45 }],
+          [15.8, { x: -0.2, z: 0, zoom: 1.45 }],
+          [16.9, GENERAL],
+        ]),
+    efectos: sinBloqueo ? efecto('golpe', t, PEGA, choque.x - 0.25, 1.2, choque.z) : [],
+    cartel: gana
+      ? { texto: t < 14 ? 'SET PARA EL ROJO' : 'IGUALES = EMPATE', tono: t < 14 ? 'bueno' : 'neutro', x: 0, y: 1, z: 0 }
+      : cae && t < 16.6
+        ? cartelSobre(portadorAhora, 'OUT', 'malo')
+        : sinBloqueo && t >= SUENA && t < 12.9
+          ? { texto: 'NO-BLOCKING', tono: 'neutro', x: 0, y: 1, z: 0 }
+          : null,
+    marcador: {
+      rojo: cae ? 3 : 4,
+      azul: 2,
+      reloj: `0:0${Math.max(0, Math.ceil(SUENA - t))}`,
+    },
+    fundido,
+  });
 };
 
 // ---------------------------------------------------------------------------
