@@ -10,7 +10,7 @@ interface ActividadDeAgenda {
   _id: string;
   nombre: string;
   tipo: string;
-  sede?: { _id: string; nombre: string } | null;
+  sede?: { _id: string; nombre: string; direccion?: string; coordenadas?: { lat?: number; lng?: number } } | null;
   ubicacion?: string;
   descripcion?: string;
   abiertoA?: string;

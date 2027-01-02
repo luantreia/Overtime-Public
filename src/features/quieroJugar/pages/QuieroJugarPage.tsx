@@ -4,10 +4,13 @@ import { useQuery } from '@tanstack/react-query';
 import { usePageTitle } from '../../../shared/hooks/usePageTitle';
 import { fetchWithAuth } from '../../../utils/apiClient';
 import { SedeService } from '../../sedes/services/sedeService';
+import PedidoListo from '../components/PedidoListo';
+import { diaLargo, getActividadParaIr } from '../services/quieroIrService';
 
 /**
  * "Quiero jugar": alguien sin cuenta deja sus datos y el equipo de Overtime lo conecta por WhatsApp
- * con un lugar para jugar. Con `?sede=<id>` el pedido dice desde qué sede salió.
+ * con un lugar para jugar. Con `?sede=<id>` el pedido dice desde qué sede salió. Con `?actividad=<id>&dia=`
+ * ya eligió a dónde ir y cuándo: se le pide menos. `&de=amigo` es el link con que alguien lo invitó.
  */
 const EXPERIENCIAS = [
   { valor: 'nunca', label: 'Nunca jugué' },
@@ -30,6 +33,16 @@ const QuieroJugarPage: React.FC = () => {
     enabled: !!sedeId,
     retry: false,
   });
+  const actividadId = params.get('actividad') ?? '';
+  const diaPedido = params.get('dia') ?? '';
+  const invitado = params.get('de') === 'amigo';
+  const { data: actividad, isLoading: buscando, isError: sinActividad } = useQuery({
+    queryKey: ['actividad-para-ir', actividadId, diaPedido],
+    queryFn: () => getActividadParaIr(actividadId, diaPedido),
+    enabled: !!actividadId,
+    retry: false,
+    staleTime: 0, // la fecha puede haber pasado
+  });
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [listo, setListo] = useState(false);
@@ -41,7 +54,12 @@ const QuieroJugarPage: React.FC = () => {
     setEnviando(true);
     setError(null);
     try {
-      await fetchWithAuth('/pedidos-jugar', { method: 'POST', useAuth: false, body: { ...datos, ...(sedeId && { sede: sedeId }) } });
+      await fetchWithAuth('/pedidos-jugar', { method: 'POST', useAuth: false, body: {
+        ...datos,
+        ...(sedeId && { sede: sedeId }),
+        ...(invitado && { origen: 'amigo' }),
+        ...(actividad && { actividad: { id: actividad.id, dia: actividad.dia } }),
+      } });
       setListo(true);
     } catch (err) {
       const conRespuesta = typeof (err as { status?: number }).status === 'number';
@@ -51,6 +69,8 @@ const QuieroJugarPage: React.FC = () => {
     }
   };
 
+  if (buscando) return <p className="py-10 text-center text-sm text-muted">Cargando…</p>;
+  if (listo && actividad) return <PedidoListo actividad={actividad} />;
   if (listo) {
     return (
       <div className="mx-auto max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
@@ -68,9 +88,21 @@ const QuieroJugarPage: React.FC = () => {
   return (
     <div className="mx-auto max-w-md space-y-4 pb-6">
       <header>
-        <h1 className="text-2xl font-black tracking-tight text-slate-900">Quiero jugar</h1>
+        <h1 className="text-2xl font-black tracking-tight text-slate-900">{actividad ? (invitado ? 'Te invitaron a jugar al dodgeball' : 'Quiero ir') : 'Quiero jugar'}</h1>
+        {sinActividad && (
+          <p role="status" className="mt-1 font-semibold text-slate-800">Esa actividad ya no está disponible, pero te ayudamos a encontrar otra.</p>
+        )}
+        {actividad && (
+          <div className="my-2 rounded-xl border border-brand-200 bg-brand-50 p-3 text-sm text-slate-800">
+            {diaPedido && diaPedido !== actividad.dia && <p className="mb-1 font-semibold">Esa fecha ya no está. La próxima es:</p>}
+            <p className="text-base font-bold first-letter:uppercase">{diaLargo(actividad.dia)}, {actividad.horaInicio} a {actividad.horaFin}</p>
+            <p>{actividad.nombre}{actividad.organiza && ` · ${actividad.organiza}`}</p>
+            <p>{[actividad.sede?.nombre || actividad.ubicacion, actividad.sede?.direccion].filter(Boolean).join(', ')}</p>
+            {actividad.descripcion && <p className="mt-1 whitespace-pre-line break-words">{actividad.descripcion}</p>}
+          </div>
+        )}
         <p className="mt-1 text-slate-700">
-          {sede ? `Dejanos tus datos y te ayudamos a sumarte en ${sede.nombre}.` : 'Dejanos tus datos y te conectamos con un lugar cerca tuyo.'}{' '}
+          {actividad ? 'Te escribimos por WhatsApp para confirmarte y contarte qué llevar.' : sede ? `Dejanos tus datos y te ayudamos a sumarte en ${sede.nombre}.` : 'Dejanos tus datos y te conectamos con un lugar cerca tuyo.'}{' '}
           No hace falta saber jugar ni tener equipo.
         </p>
       </header>
@@ -85,10 +117,10 @@ const QuieroJugarPage: React.FC = () => {
           <input id="qj-telefono" name="telefono" type="tel" required maxLength={30} autoComplete="tel" placeholder="11 2345 6789" aria-describedby="qj-telefono-ayuda" className={campo} />
           <p id="qj-telefono-ayuda" className="mt-1 text-xs text-muted">Con código de área. Si no es de Argentina, empezá con + y el código de país.</p>
         </div>
-        <div>
+        {!actividad && <div>
           <label htmlFor="qj-zona" className={etiqueta}>Barrio o ciudad</label>
           <input id="qj-zona" name="zona" required maxLength={120} className={campo} />
-        </div>
+        </div>}
         <fieldset>
           <legend className={etiqueta}>¿Ya jugaste?</legend>
           <div className="mt-1 grid grid-cols-3 gap-2">
@@ -100,11 +132,11 @@ const QuieroJugarPage: React.FC = () => {
             ))}
           </div>
         </fieldset>
-        <div>
+        {!actividad && <div>
           <label htmlFor="qj-dias" className={etiqueta}>¿Qué días podés? <span className="font-normal text-muted">(opcional)</span></label>
           <input id="qj-dias" name="dias" maxLength={200} placeholder="Martes y jueves a la noche" className={campo} />
-        </div>
-        <div>
+        </div>}
+        {!invitado && <div>
           <label htmlFor="qj-origen" className={etiqueta}>¿Cómo nos encontraste? <span className="font-normal text-muted">(opcional)</span></label>
           <select id="qj-origen" name="origen" defaultValue="" className={campo}>
             <option value="">Elegí una opción</option>
@@ -113,7 +145,7 @@ const QuieroJugarPage: React.FC = () => {
             <option value="buscador">Google u otro buscador</option>
             <option value="otro">Otro</option>
           </select>
-        </div>
+        </div>}
         {/* Trampa para bots: fuera de la vista, del teclado y de los lectores de pantalla. */}
         <div className="hidden" aria-hidden="true">
           <input name="sitio" tabIndex={-1} autoComplete="off" />
@@ -121,7 +153,7 @@ const QuieroJugarPage: React.FC = () => {
 
         {error && <p role="alert" className="text-sm font-semibold text-red-700">{error}</p>}
         <button type="submit" disabled={enviando} className="min-h-[48px] w-full rounded-lg bg-brand-600 px-4 font-bold text-white hover:bg-brand-700 disabled:opacity-60">
-          {enviando ? 'Enviando…' : 'Quiero jugar'}
+          {enviando ? 'Enviando…' : actividad ? 'Quiero ir' : 'Quiero jugar'}
         </button>
         <p className="text-xs text-muted">Usamos tu teléfono sólo para conectarte con un lugar para jugar. No se publica.</p>
       </form>

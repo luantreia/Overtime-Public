@@ -62,8 +62,8 @@ const CalendarioOrganizacion: React.FC<{ partidos: Partido[]; agenda: Agenda }> 
           <>
             <Grupo titulo="Eventos" items={grilla ? eventos.filter((e) => dura(e) > DIA_MS) : eventos} cuando={cuandoEvento} />
             {grilla
-              ? <GrillaDelDia key={dia} items={conHorario} />
-              : <Grupo titulo="Todas las semanas" items={semanales} cuando={cuandoSemanal} />}
+              ? <GrillaDelDia key={dia} dia={dia} items={conHorario} />
+              : <Grupo titulo="Todas las semanas" items={semanales} cuando={cuandoSemanal} dia={dia} />}
           </>
         );
       }}

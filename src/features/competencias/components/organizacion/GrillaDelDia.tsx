@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import type { ActividadSemanal, EventoAgenda } from '../../services/afiliacionService';
+import QuieroIr, { sePuedeIr } from '../../../quieroJugar/components/QuieroIr';
 import { cuandoEvento, cuandoSemanal, Grupo } from './ActividadesOrganizacion';
 
 type Item = ActividadSemanal | EventoAgenda;
@@ -43,7 +44,7 @@ export const armarFranjas = (items: Item[]): Franja[] => {
 };
 
 /** Los horarios del día. Al tocar una actividad, abajo aparece su detalle. */
-const GrillaDelDia: React.FC<{ items: Item[] }> = ({ items }) => {
+const GrillaDelDia: React.FC<{ dia: string; items: Item[] }> = ({ dia, items }) => {
   const franjas = armarFranjas(items);
   const [elegida, setElegida] = useState(franjas[0]?.item._id);
   const desde = Math.floor(Math.min(...franjas.map((f) => f.inicio)) / 60);
@@ -86,9 +87,15 @@ const GrillaDelDia: React.FC<{ items: Item[] }> = ({ items }) => {
       </div>
       <div className="mt-4 border-t border-slate-200 pt-3" aria-live="polite">
         {item && ('horaInicio' in item
-          ? <Grupo titulo="Todas las semanas" items={[item]} cuando={cuandoSemanal} />
-          : <Grupo titulo="Evento" items={[item]} cuando={cuandoEvento} />)}
+          ? <Grupo titulo="Todas las semanas" items={[item]} cuando={cuandoSemanal} sinBoton />
+          : <Grupo titulo="Evento" items={[item]} cuando={cuandoEvento} sinBoton />)}
       </div>
+      {/* Siempre a la vista: la grilla y el detalle no entran juntos en un celular. */}
+      {item && sePuedeIr(item) && (
+        <div className="sticky bottom-0 z-10 bg-white py-2">
+          <QuieroIr actividad={item} dia={'horaInicio' in item ? dia : undefined} />
+        </div>
+      )}
     </section>
   );
 };

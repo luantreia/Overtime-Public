@@ -1,6 +1,8 @@
 import React, { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Overlay } from 'overtime-kit';
+import QuieroIr, { sePuedeIr } from '../../../quieroJugar/components/QuieroIr';
+import { enlaceMapa } from '../../../quieroJugar/services/quieroIrService';
 import type { ActividadSemanal, AgendaOrganizacion, EventoAgenda } from '../../services/afiliacionService';
 
 export const DIAS = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'];
@@ -21,7 +23,14 @@ export const cuandoSemanal = (a: ActividadSemanal) => `${NOMBRE_DIA[DIAS.indexOf
 export const cuandoEvento = (a: EventoAgenda) =>
   new Date(a.fechaInicio).toLocaleString('es-AR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
-export const Grupo = <T extends ActividadSemanal | EventoAgenda>({ titulo, items, cuando }: { titulo: string; items: T[]; cuando: (a: T) => string }) => {
+export const Grupo = <T extends ActividadSemanal | EventoAgenda>({ titulo, items, cuando, dia, sinBoton }: {
+  titulo: string;
+  items: T[];
+  cuando: (a: T) => string;
+  /** El día abierto en el calendario (`YYYY-MM-DD`). Sin él, "Quiero ir" va a la próxima fecha. */
+  dia?: string;
+  sinBoton?: boolean;
+}) => {
   if (!items.length) return null;
   return (
     <section>
@@ -31,12 +40,20 @@ export const Grupo = <T extends ActividadSemanal | EventoAgenda>({ titulo, items
           <li key={a._id} className="py-2.5">
             <p className="text-sm font-semibold text-slate-900">{a.nombre}</p>
             <p className="text-xs text-slate-700 first-letter:uppercase">{cuando(a)}</p>
+            {sePuedeIr(a) && <p className="text-xs font-semibold text-emerald-800">Abierta a cualquiera, no hace falta saber jugar</p>}
             {a.abiertoA && QUIENES[a.abiertoA] && <p className="text-xs text-slate-600">{QUIENES[a.abiertoA]}</p>}
             {a.descripcion && <p className="mt-0.5 whitespace-pre-line break-words text-xs text-slate-700">{a.descripcion}</p>}
             {a.de && <p className="text-xs text-slate-600">De {a.de}</p>}
+            {a.sede?.direccion && <p className="text-xs text-slate-600">{a.sede.direccion}</p>}
             {a.sede
-              ? <Link to={`/sedes/${a.sede._id}`} className="inline-flex min-h-[44px] items-center text-xs font-semibold text-brand-700 hover:underline">{a.sede.nombre}</Link>
+              ? (
+                <span className="flex flex-wrap gap-x-4">
+                  <Link to={`/sedes/${a.sede._id}`} className="inline-flex min-h-[44px] items-center text-xs font-semibold text-brand-700 hover:underline">{a.sede.nombre}</Link>
+                  {enlaceMapa(a.sede) && <a href={enlaceMapa(a.sede)!} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] items-center text-xs font-semibold text-brand-700 hover:underline">Cómo llegar</a>}
+                </span>
+              )
               : a.ubicacion && <p className="text-xs text-slate-600">{a.ubicacion}</p>}
+            {!sinBoton && <QuieroIr actividad={a} dia={'diaSemana' in a ? dia : undefined} />}
           </li>
         ))}
       </ul>

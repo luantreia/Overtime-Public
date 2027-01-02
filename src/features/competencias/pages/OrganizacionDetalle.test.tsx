@@ -101,13 +101,14 @@ it('sin partidos, el calendario muestra las actividades y su detalle', async () 
 
 it('con varias en el día dice cuántas, y al abrirlo cada una muestra su detalle', async () => {
   const diaSemana = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'][new Date().getDay()];
-  const a = (id: string, horaInicio: string, horaFin: string, de: string) => ({ _id: id, nombre: 'Entrenamiento', tipo: 'recreativo', diaSemana, horaInicio, horaFin, de, descripcion: `Detalle ${id}` });
+  const a = (id: string, horaInicio: string, horaFin: string, de: string) => ({ _id: id, nombre: 'Entrenamiento', tipo: 'recreativo', abiertoA: 'cualquiera', diaSemana, horaInicio, horaFin, de, descripcion: `Detalle ${id}` });
   montar({ ruta: '/organizaciones/org?tab=calendario', competencias: [], agenda: { semanales: [a('1', '19:00', '21:00', 'Brown'), a('2', '20:00', '21:30', 'Newells')] } });
   fireEvent.click((await screen.findAllByRole('button', { name: /2 actividades/ }))[0]);
   expect(screen.getByText('Detalle 1')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: /20:00 a 21:30.*Newells/ }));
   expect(screen.getByText('Detalle 2')).toBeTruthy();
   expect(screen.queryByText('Detalle 1')).toBeNull();
+  expect(screen.getByRole('link', { name: /^Quiero ir el/ }).getAttribute('href')).toMatch(/^\/quiero-jugar\?actividad=2&dia=\d{4}-\d\d-\d\d$/);
 });
 
 it('las afiliaciones dicen de dónde viene cada una', async () => {
@@ -138,6 +139,7 @@ it('las actividades se abren en un panel y dicen de qué afiliado son', async ()
   expect(screen.getByText('Viernes 23:00 a 01:00')).toBeTruthy();
   expect(screen.getByText('Traer agua')).toBeTruthy();
   expect(screen.getByText('Hay que anotarse antes')).toBeTruthy();
+  expect(screen.queryByRole('link', { name: /Quiero ir/ })).toBeNull();
   fireEvent.keyDown(document, { key: 'Escape' });
   await waitFor(() => expect(boton).toHaveFocus());
 });
