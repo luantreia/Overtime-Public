@@ -1,0 +1,87 @@
+{
+  "contacto": "",
+  "es": {
+    "ruta": "/privacidad", "titulo": "Privacidad y cookies", "h1": "Privacidad y cookies",
+    "descripcion": "Qué datos guarda Overtime Dodgeball, para qué se usan, quién los ve y cómo pedir que se corrijan o se borren.",
+    "actualizado": "Última actualización: 2 de enero de 2027",
+    "otroIdioma": "Read this page in English",
+    "contactoTitulo": "Cómo contactarnos",
+    "contactoMail": "Escribinos a {contacto}.",
+    "contactoBoton": "Escribinos con el botón de mensajes, abajo a la derecha de la pantalla. Dejá un email o teléfono para que podamos responderte.",
+    "secciones": [
+      { "titulo": "En pocas palabras", "puntos": [
+        "Overtime Dodgeball publica ligas, partidos y estadísticas de dodgeball. Este aviso vale para overtimedodgeball.com y las demás apps de Overtime.",
+        "No vendemos tus datos ni mostramos publicidad.",
+        "Las herramientas que miden visitas sólo se activan si las aceptás." ] },
+      { "titulo": "Qué datos guardamos", "puntos": [
+        "Si creás una cuenta: nombre, email y contraseña cifrada, de modo que no podemos leerla. También qué días usaste cada app.",
+        "Si completás «Quiero jugar»: nombre, teléfono, zona, experiencia y días disponibles. Los usamos para escribirte por WhatsApp y conectarte con un lugar para jugar.",
+        "Si jugás: nombre, apodo, género, nacionalidad, foto, equipos, partidos y estadísticas. Puede cargarlos tu equipo, quien organiza el torneo u Overtime a partir de resultados publicados.",
+        "Si nos mandás un mensaje o escribís en el chat: lo que escribís y, si iniciaste sesión, tu nombre.",
+        "Datos técnicos: dirección IP y tipo de navegador, para que el sitio funcione y para resolver problemas de seguridad." ] },
+      { "titulo": "Qué es público", "puntos": [
+        "Las fichas de jugadores, equipos y partidos las puede ver cualquiera.",
+        "Tu email y el teléfono que dejás en «Quiero jugar» no se publican. Ese teléfono lo ve el equipo de Overtime; si te conectamos con un club o una sede, podemos pasarle tus datos para que te reciba.",
+        "Le pedimos a los buscadores que no muestren las fichas de jugadores sin partidos registrados." ] },
+      { "titulo": "Cookies y datos en tu navegador", "puntos": [
+        "Necesarios: mantienen tu sesión y recuerdan tus preferencias, como los equipos que seguís. No requieren permiso.",
+        "De medición, sólo si aceptás: Google Analytics cuenta visitas y acciones; Microsoft Clarity registra cómo se recorre la página, con clics y desplazamientos. Podés cambiar tu decisión en esta página cuando quieras." ] },
+      { "titulo": "Servicios que usamos", "puntos": [
+        "Vercel y Render alojan el sitio y el servidor.",
+        "Google Fonts, los videos de YouTube, los mapas de OpenStreetMap y las imágenes alojadas en otros sitios se cargan desde sus servidores, que reciben tu dirección IP.",
+        "Algunos de estos servicios pueden guardar o procesar datos fuera de tu país." ] },
+      { "titulo": "Cuánto tiempo los guardamos", "puntos": [
+        "Los mensajes del chat se borran a los 30 días y las notificaciones, a los 90.",
+        "La cuenta y los pedidos de «Quiero jugar» se guardan hasta que pidas borrarlos o dejen de hacer falta.",
+        "Los resultados deportivos se conservan como historial. Podés pedir que tu nombre y tu foto dejen de aparecer." ] },
+      { "titulo": "Tus derechos", "puntos": [
+        "Podés pedir ver, corregir o borrar tus datos, o que dejemos de usarlos. No tiene costo.",
+        "Si sos madre, padre o tutor de un menor que aparece en el sitio, podés pedir que saquemos su ficha o su foto.",
+        "También podés reclamar ante la autoridad de protección de datos de tu país. En Argentina es la Agencia de Acceso a la Información Pública." ] }
+    ],
+    "medicion": { "titulo": "Tu decisión sobre la medición", "si": "Aceptaste la medición.", "no": "Rechazaste la medición.", "sin": "Todavía no elegiste. Mientras tanto, no medimos." },
+    "banner": { "nombre": "Cookies de medición", "texto": "¿Nos dejás medir cómo se usa el sitio? Usamos Google Analytics y Microsoft Clarity para mejorarlo.", "aceptar": "Aceptar", "rechazar": "Rechazar", "mas": "Más información" }
+  },
+  "en": {
+    "ruta": "/en/privacy", "titulo": "Privacy and cookies", "h1": "Privacy and cookies",
+    "descripcion": "What data Overtime Dodgeball keeps, what it is used for, who can see it, and how to have it corrected or deleted.",
+    "actualizado": "Last updated: 2 January 2027",
+    "otroIdioma": "Leer esta página en español",
+    "contactoTitulo": "How to contact us",
+    "contactoMail": "Write to {contacto}.",
+    "contactoBoton": "Use the message button at the bottom right of the screen. Leave an email or phone number so we can reply.",
+    "secciones": [
+      { "titulo": "In short", "puntos": [
+        "Overtime Dodgeball publishes dodgeball leagues, matches and statistics. This notice covers overtimedodgeball.com and the other Overtime apps.",
+        "We do not sell your data or show ads.",
+        "Tools that measure visits only run if you accept them." ] },
+      { "titulo": "What we keep", "puntos": [
+        "If you create an account: your name, email and an encrypted password that we cannot read. We also keep which days you used each app.",
+        "If you fill in the “Quiero jugar” (I want to play) form: your name, phone number, area, experience and available days. We use them to message you on WhatsApp and connect you with a place to play.",
+        "If you play: your name, nickname, gender, nationality, photo, teams, matches and statistics. Your team, the event organiser or Overtime may add them, including from published results.",
+        "If you send us a message or write in the chat: what you write and, if you are signed in, your name.",
+        "Technical data: IP address and browser type, to run the site and deal with security problems." ] },
+      { "titulo": "What is public", "puntos": [
+        "Anyone can see player, team and match pages.",
+        "Your email and the phone number you leave in the “Quiero jugar” form are not published. The Overtime team sees that number; if we connect you with a club or venue, we may pass on your details so they can welcome you.",
+        "We ask search engines not to show players who have no recorded matches." ] },
+      { "titulo": "Cookies and data in your browser", "puntos": [
+        "Necessary: they keep you signed in and remember preferences such as the teams you follow. They do not need permission.",
+        "Measurement, only if you accept: Google Analytics counts visits and actions; Microsoft Clarity records how pages are used, including clicks and scrolling. You can change your choice on this page at any time." ] },
+      { "titulo": "Services we use", "puntos": [
+        "Vercel and Render host the site and the server.",
+        "Google Fonts, YouTube videos, OpenStreetMap maps and images hosted elsewhere load from their own servers, which receive your IP address.",
+        "Some of these services may store or process data outside your country." ] },
+      { "titulo": "How long we keep it", "puntos": [
+        "Chat messages are deleted after 30 days and notifications after 90.",
+        "Accounts and “Quiero jugar” requests are kept until you ask us to delete them or they are no longer needed.",
+        "Sports results are kept as a historical record. You can ask for your name and photo to stop appearing." ] },
+      { "titulo": "Your rights", "puntos": [
+        "You can ask to see, correct or delete your data, or ask us to stop using it. It is free.",
+        "If you are the parent or guardian of a minor who appears on the site, you can ask us to remove their page or photo.",
+        "You can also complain to the data protection authority in your country." ] }
+    ],
+    "medicion": { "titulo": "Your measurement choice", "si": "You accepted measurement.", "no": "You rejected measurement.", "sin": "You have not chosen yet. Until you do, we do not measure." },
+    "banner": { "nombre": "Measurement cookies", "texto": "May we measure how the site is used? We use Google Analytics and Microsoft Clarity to improve it.", "aceptar": "Accept", "rechazar": "Reject", "mas": "More information" }
+  }
+}

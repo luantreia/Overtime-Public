@@ -157,7 +157,7 @@ const QuieroJugarPage: React.FC = () => {
         <button type="submit" disabled={enviando} className="min-h-[48px] w-full rounded-lg bg-brand-600 px-4 font-bold text-white hover:bg-brand-700 disabled:opacity-60">
           {enviando ? 'Enviando…' : actividad ? 'Quiero ir' : 'Quiero jugar'}
         </button>
-        <p className="text-xs text-muted">Usamos tu teléfono sólo para conectarte con un lugar para jugar. No se publica.</p>
+        <p className="text-xs text-muted">Usamos tu teléfono sólo para conectarte con un lugar para jugar. No se publica. <Link to="/privacidad" className="font-semibold underline">Cómo cuidamos tus datos</Link></p>
       </form>
 
       <p className="text-center text-sm">

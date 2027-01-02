@@ -37,6 +37,7 @@ const SECUNDARIAS = [
   { to: '/como-se-juega', label: 'Cómo se juega', Icon: QuestionMarkCircleIcon },
   { to: '/reglas-dodgeball', label: 'Reglas', Icon: BookOpenIcon },
   { to: '/reglamento', label: 'Reglamento', Icon: BookOpenIcon },
+  { to: '/privacidad', label: 'Privacidad', Icon: InformationCircleIcon },
 ];
 
 const RANKED = [{ to: '/lod', label: '¿Qué es LoD?', Icon: InformationCircleIcon }];

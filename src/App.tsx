@@ -9,6 +9,7 @@ import ProtectedRoute from './app/routes/ProtectedRoute';
 import { FeatureFlagsProvider } from './shared/config/featureFlags';
 import ErrorBoundary from './shared/components/ui/Error/ErrorBoundary';
 import FeedbackWidget from './shared/components/FeedbackWidget';
+import AvisoMedicion from './features/privacidad/components/AvisoMedicion';
 import { minijuegosRoutes } from './features/minijuegos/routes';
 
 // Create a client
@@ -74,6 +75,7 @@ const ComoSeJuegaPage = lazy(() => import('./features/reglas/pages/ComoSeJuegaPa
 const ReglamentoPage = lazy(() => import('./features/reglas/pages/ReglamentoPage'));
 const ReglasPage = lazy(() => import('./features/reglas/pages/ReglasPage'));
 const Mundial2026Page = lazy(() => import('./features/mundial/pages/Mundial2026Page'));
+const PrivacidadPage = lazy(() => import('./features/privacidad/pages/PrivacidadPage'));
 const QuieroJugarPage = lazy(() => import('./features/quieroJugar/pages/QuieroJugarPage'));
 const EmpezarPage = lazy(() => import('./features/ecosistema/pages/EmpezarPage'));
 
@@ -121,6 +123,8 @@ const App: React.FC = () => (
             <Route path="/reglas-dodgeball" element={<ReglasPage />} />
             <Route path="/mundial-2026" element={<Mundial2026Page />} />
             <Route path="/en/world-championship-2026" element={<Mundial2026Page idioma="en" />} />
+            <Route path="/privacidad" element={<PrivacidadPage />} />
+            <Route path="/en/privacy" element={<PrivacidadPage idioma="en" />} />
             <Route path="/empezar" element={<EmpezarPage />} />
             <Route path="/quiero-jugar" element={<QuieroJugarPage />} />
             
@@ -150,6 +154,7 @@ const App: React.FC = () => (
       </main>
     </div>
       <FeedbackWidget />
+      <AvisoMedicion />
     </FeatureFlagsProvider>
   </PersistQueryClientProvider>
 );export default App;

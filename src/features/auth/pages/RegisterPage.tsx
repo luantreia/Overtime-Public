@@ -194,6 +194,9 @@ const RegisterPage: React.FC = () => {
             {/* La cuenta se crea al instante: "solicitud" hacía pensar que había que esperar aprobación. */}
             {loading ? 'Creando cuenta…' : 'Crear cuenta'}
           </button>
+          <p className="text-center text-xs text-slate-200">
+            <a href="/privacidad" target="_blank" rel="noreferrer" className="underline">Cómo cuidamos tus datos<span className="sr-only"> (se abre en otra pestaña)</span></a>
+          </p>
         </form>
 
         <div className="mt-6 text-center">

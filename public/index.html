@@ -30,7 +30,7 @@
          Al tener cuentas en redes, sumarlas en "sameAs". -->
     <script type="application/ld+json" id="site-jsonld">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://overtimedodgeball.com/#website","url":"https://overtimedodgeball.com/","name":"Overtime Dodgeball","inLanguage":"es","publisher":{"@id":"https://overtimedodgeball.com/#organization"}},{"@type":"SportsOrganization","@id":"https://overtimedodgeball.com/#organization","name":"Overtime Dodgeball","url":"https://overtimedodgeball.com/","logo":"https://overtimedodgeball.com/logo.png","sport":"Dodgeball"}]}</script>
 
-    <!-- Google Analytics 4 y Microsoft Clarity. Sólo en el dominio real (ni localhost ni previews) y nunca
+    <!-- Google Analytics 4 y Microsoft Clarity. Sólo con permiso (ver shared/observabilidad/consentimiento.ts), sólo en el dominio real (ni localhost ni previews) y nunca
          si se entró por un enlace con clave secreta: esas herramientas guardan la dirección completa.
          Si se agrega otra ruta con :token, sumarla acá. -->
     <script>
@@ -53,14 +53,22 @@
           s.src = src;
           d.head.appendChild(s);
         }
+        var iniciada = false;
+        w.iniciarMedicion = function () {
+        if (iniciada) return;
+        iniciada = true;
         w.dataLayer = w.dataLayer || [];
         w.gtag = function () { w.dataLayer.push(arguments); };
+        w.gtag('consent', 'default', { analytics_storage: 'granted', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' });
         w.gtag('js', new Date());
         w.gtag('config', 'G-KKZ8JBK5ET');
         cargar('https://www.googletagmanager.com/gtag/js?id=G-KKZ8JBK5ET');
 
         w.clarity = w.clarity || function () { (w.clarity.q = w.clarity.q || []).push(arguments); };
+        w.clarity('consentv2', { ad_Storage: 'denied', analytics_Storage: 'granted' });
         cargar('https://www.clarity.ms/tag/xcfwvb7kp1');
+        };
+        try { if (w.localStorage.getItem('overtime_medicion') === 'si') w.iniciarMedicion(); } catch (e) {}
       })(window, document);
     </script>
   </head>
@@ -95,6 +103,7 @@
             <li><a href="/sedes">Dónde jugar al dodgeball</a></li>
             <li><a href="/como-se-juega">Cómo se juega al dodgeball</a></li>
             <li><a href="/reglas-dodgeball">Reglas del dodgeball en español</a></li>
+            <li><a href="/privacidad">Privacidad y cookies</a></li>
             <li><a href="/reglamento">Reglamento de dodgeball</a></li>
           </ul>
         </nav>

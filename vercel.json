@@ -75,7 +75,7 @@
       "destination": "/api/seo?tipo=:tipo"
     },
     {
-      "source": "/:tipo(ranking|como-se-juega|reglamento|quiero-jugar|empezar|lod|minijuegos|mundial-2026|reglas-dodgeball)",
+      "source": "/:tipo(ranking|como-se-juega|reglamento|quiero-jugar|empezar|lod|minijuegos|mundial-2026|reglas-dodgeball|privacidad)",
       "has": [
         {
           "type": "header",

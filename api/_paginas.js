@@ -1,8 +1,9 @@
-// Versión para bots de /mundial-2026 (es y en) y /reglas-dodgeball. Usa los mismos datos y textos que
+// Versión para bots de /mundial-2026 y /privacidad (es y en), y /reglas-dodgeball. Usa los mismos datos y textos que
 // las páginas de src/features/mundial y src/features/reglas.
 const datos = require('../src/features/mundial/data/mundial2026.json');
 const textos = require('../src/features/mundial/data/textos.json');
 const reglas = require('../src/features/reglas/data/reglasTexto.json');
+const privacidad = require('../src/features/privacidad/data/textos.json');
 const { esc } = require('./_fichas');
 
 const ETAPAS = ['final', 'tercer_puesto', 'semifinal', 'cuartos', 'octavos'];
@@ -47,4 +48,14 @@ const paginaReglas = {
   jsonLd: { '@type': 'FAQPage', mainEntity: reglas.preguntas.map(({ p, r }) => ({ '@type': 'Question', name: p, acceptedAnswer: { '@type': 'Answer', text: r } })) },
 };
 
-module.exports = { 'mundial-2026': mundial('es'), 'en/world-championship-2026': mundial('en'), 'reglas-dodgeball': paginaReglas };
+const paginaPrivacidad = (idioma) => {
+  const t = privacidad[idioma];
+  return {
+    titulo: t.titulo, h1: t.h1, descripcion: t.descripcion, idioma, jsonLd: { '@type': 'WebPage' },
+    alternativas: { es: privacidad.es.ruta, en: privacidad.en.ruta },
+    cuerpo: `<p>${esc(t.actualizado)}</p>` + t.secciones.map((s) => `<h2>${esc(s.titulo)}</h2>${lista(s.puntos.map(esc))}`).join('')
+      + `<h2>${esc(t.contactoTitulo)}</h2><p>${esc(privacidad.contacto ? t.contactoMail.replace('{contacto}', privacidad.contacto) : t.contactoBoton)}</p>`,
+  };
+};
+
+module.exports = { privacidad: paginaPrivacidad('es'), 'en/privacy': paginaPrivacidad('en'), 'mundial-2026': mundial('es'), 'en/world-championship-2026': mundial('en'), 'reglas-dodgeball': paginaReglas };
