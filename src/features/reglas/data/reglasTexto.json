@@ -1,0 +1,44 @@
+{
+  "ruta": "/reglas-dodgeball",
+  "titulo": "Reglas del dodgeball en español: básicas y oficiales",
+  "h1": "Reglas del dodgeball",
+  "descripcion": "Las reglas del dodgeball en español: cuántos juegan, cuánto dura, cómo se elimina, cómo se gana y en qué se diferencian foam y cloth.",
+  "intro": "Dos equipos de seis se enfrentan en una cancha dividida al medio. El objetivo es dejar al rival sin jugadores: se elimina pegando con la pelota sin que pique, o atrapando en el aire el tiro del otro. Este resumen sigue el reglamento 2026 de la World Dodgeball Federation (WDBF).",
+  "secciones": [
+    { "titulo": "Reglas básicas", "puntos": [
+      "Juegan 6 por equipo en cancha. El plantel de un partido tiene entre 6 y 12 jugadores.",
+      "El partido dura dos tiempos de 20 minutos, con hasta 5 de descanso. Cada tiempo se divide en sets de hasta 3 minutos.",
+      "Cada set arranca con las pelotas en la línea del medio y los dos equipos en el fondo. Al silbato, corren a buscarlas.",
+      "Una pelota recién puede eliminar después de llevarla detrás de la línea de activación o de ataque propia.",
+      "Hasta 3 ayudantes por equipo, llamados shaggers, juntan las pelotas que salen de la cancha."
+    ] },
+    { "titulo": "Cuándo quedás eliminado", "puntos": [
+      "Te pega un tiro que no picó antes. Cuentan el cuerpo, la ropa y el pelo.",
+      "Un rival atrapa tu tiro en el aire.",
+      "Pisás afuera de la cancha o cruzás el límite de tu lado."
+    ] },
+    { "titulo": "Cómo se vuelve a entrar", "puntos": [
+      "Los eliminados esperan en una fila, en el orden en que salieron.",
+      "Cuando un compañero atrapa un tiro rival, vuelve a la cancha el primero de la fila."
+    ] },
+    { "titulo": "Cómo defenderse", "puntos": [
+      "Podés esquivar, atrapar la pelota o bloquearla con otra que tengas en la mano.",
+      "Una pelota bloqueada sigue en juego hasta tocar el piso: todavía puede eliminar o ser atrapada."
+    ] }
+  ],
+  "preguntas": [
+    { "p": "¿Cuántos jugadores tiene un equipo de dodgeball?", "r": "Seis en cancha. El plantel de cada partido puede tener entre 6 y 12 jugadores." },
+    { "p": "¿Cuánto dura un partido de dodgeball?", "r": "Dos tiempos de 20 minutos, con un descanso de hasta 5. Dentro de cada tiempo se juegan todos los sets que entren." },
+    { "p": "¿Cuántas pelotas se usan?", "r": "Seis en foam y cinco en cloth. En los dos formatos miden 7 pulgadas, unos 17,8 cm de diámetro." },
+    { "p": "¿Cuánto mide la cancha de foam?", "r": "18 metros de largo por 9 de ancho, con al menos 1 metro libre alrededor." },
+    { "p": "¿Cómo se gana un set?", "r": "Dejando al rival sin jugadores en cancha. En cloth, si se cumplen los 3 minutos, gana el que tiene más jugadores. En foam no se gana por tiempo: el set sigue sin poder bloquear hasta que un equipo se queda sin nadie." },
+    { "p": "¿Puede haber empate?", "r": "En un set de cloth sí: cada equipo suma 1 punto, y ganar el set vale 2. En foam cada set tiene un ganador y vale 1 punto." },
+    { "p": "¿Es lo mismo que el quemado o el balón prisionero?", "r": "Comparten la idea de eliminar a pelotazos, pero el quemado y el balón prisionero se juegan con reglas que cambian según el lugar. El dodgeball es un deporte con reglamento, árbitros, ligas y un Mundial." }
+  ],
+  "enlaces": [
+    ["/como-se-juega", "Ver las jugadas animadas"],
+    ["/reglamento", "Reglamento oficial completo y PDF (en inglés)"],
+    ["/mundial-2026", "Resultados del Mundial 2026"],
+    ["/quiero-jugar", "Quiero jugar"]
+  ]
+}

@@ -72,6 +72,8 @@ const ClaimRedirect = lazy(() => import('./features/auth/pages/ClaimRedirect'));
 const NotFoundPage = lazy(() => import('./features/error/pages/NotFoundPage'));
 const ComoSeJuegaPage = lazy(() => import('./features/reglas/pages/ComoSeJuegaPage'));
 const ReglamentoPage = lazy(() => import('./features/reglas/pages/ReglamentoPage'));
+const ReglasPage = lazy(() => import('./features/reglas/pages/ReglasPage'));
+const Mundial2026Page = lazy(() => import('./features/mundial/pages/Mundial2026Page'));
 const QuieroJugarPage = lazy(() => import('./features/quieroJugar/pages/QuieroJugarPage'));
 const EmpezarPage = lazy(() => import('./features/ecosistema/pages/EmpezarPage'));
 
@@ -116,6 +118,9 @@ const App: React.FC = () => (
             <Route path="/tv" element={<TvPage />} />
             <Route path="/como-se-juega" element={<ComoSeJuegaPage />} />
             <Route path="/reglamento" element={<ReglamentoPage />} />
+            <Route path="/reglas-dodgeball" element={<ReglasPage />} />
+            <Route path="/mundial-2026" element={<Mundial2026Page />} />
+            <Route path="/en/world-championship-2026" element={<Mundial2026Page idioma="en" />} />
             <Route path="/empezar" element={<EmpezarPage />} />
             <Route path="/quiero-jugar" element={<QuieroJugarPage />} />
             

@@ -33,7 +33,9 @@ const SECUNDARIAS = [
   { to: '/jugadores', label: 'Jugadores', Icon: UsersIcon },
   { to: '/equipos', label: 'Equipos', Icon: ShieldCheckIcon },
   { to: '/sedes', label: 'Sedes', Icon: MapPinIcon },
+  { to: '/mundial-2026', label: 'Mundial 2026', Icon: TrophyIcon },
   { to: '/como-se-juega', label: 'Cómo se juega', Icon: QuestionMarkCircleIcon },
+  { to: '/reglas-dodgeball', label: 'Reglas', Icon: BookOpenIcon },
   { to: '/reglamento', label: 'Reglamento', Icon: BookOpenIcon },
 ];
 

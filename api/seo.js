@@ -174,11 +174,18 @@ for (const [slug, nombre, texto] of JUEGOS) {
   };
 }
 
+Object.assign(ESTATICAS, require('./_paginas'));
+
 function estatica(res, tipo, base, html) {
   const e = ESTATICAS[tipo];
+  if (e.idioma) html = html.replace(/<html lang="[^"]*"/, `<html lang="${e.idioma}"`);
+  if (e.alternativas) {
+    const enlaces = Object.entries(e.alternativas).map(([lang, ruta]) => `<link rel="alternate" hreflang="${lang}" href="${esc(base + ruta)}" />`).join('');
+    html = html.replace('</head>', `${enlaces}</head>`);
+  }
   html = aplicarMeta(html, `${e.titulo} | Overtime Dodgeball`, e.descripcion, `${base}/${tipo}`, { ...e.jsonLd, name: e.titulo });
   html = html.replace(/<main([^>]*)>[\s\S]*?<\/main>/,
-    `<main$1><h1>${esc(e.h1)}</h1><p>${esc(e.descripcion)}</p>${e.cuerpo}<p><a href="/">Overtime Dodgeball</a></p></main>`);
+    (_, attrs) => `<main${attrs}><h1>${esc(e.h1)}</h1><p>${esc(e.descripcion)}</p>${e.cuerpo}<p><a href="/">Overtime Dodgeball</a></p></main>`);
   enviar(res, html, true);
 }
 

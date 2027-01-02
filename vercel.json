@@ -53,7 +53,7 @@
       "destination": "/api/sitemap"
     },
     {
-      "source": "/:tipo(equipos|jugadores|competencias|certamenes|partidos|organizaciones|sedes|minijuegos)/:id",
+      "source": "/:tipo(equipos|jugadores|competencias|certamenes|partidos|organizaciones|sedes|minijuegos|en)/:id",
       "has": [
         {
           "type": "header",
@@ -75,7 +75,7 @@
       "destination": "/api/seo?tipo=:tipo"
     },
     {
-      "source": "/:tipo(ranking|como-se-juega|reglamento|quiero-jugar|empezar|lod|minijuegos)",
+      "source": "/:tipo(ranking|como-se-juega|reglamento|quiero-jugar|empezar|lod|minijuegos|mundial-2026|reglas-dodgeball)",
       "has": [
         {
           "type": "header",

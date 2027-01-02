@@ -1,7 +1,7 @@
 // sitemap.xml dinámico: rutas fijas + cada equipo, jugador, competencia, partido, organización y sede.
 const { getJson, origen, esLoD } = require('./_comun');
 
-const FIJAS = ['/', '/competencias', '/partidos', '/equipos', '/jugadores', '/ranking', '/como-se-juega', '/reglamento', '/quiero-jugar', '/sedes', '/empezar', '/lod', '/tv', '/minijuegos'];
+const FIJAS = ['/', '/competencias', '/partidos', '/equipos', '/jugadores', '/ranking', '/como-se-juega', '/reglamento', '/reglas-dodgeball', '/mundial-2026', '/en/world-championship-2026', '/quiero-jugar', '/sedes', '/empezar', '/lod', '/tv', '/minijuegos'];
 const ENTIDADES = ['competencias', 'equipos', 'jugadores', 'partidos', 'organizaciones', 'sedes'];
 
 // Sólo los partidos jugados o por jugarse: el resto lleva noindex (ver _fichas.js).

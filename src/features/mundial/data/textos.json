@@ -1,0 +1,48 @@
+{
+  "es": {
+    "ruta": "/mundial-2026",
+    "titulo": "Mundial de Dodgeball 2026: resultados y campeones",
+    "h1": "Mundial de Dodgeball 2026",
+    "descripcion": "Resultados del Mundial de Dodgeball 2026 en Tailandia: campeones de foam y cloth, finales, cuadro eliminatorio, grupos y todos los campeones anteriores.",
+    "intro": "El Mundial de Dodgeball 2026 de la World Dodgeball Federation se jugó en Tailandia. Estos son los {partidos} partidos cargados en Overtime, disputados entre el 7 y el 12 de diciembre de 2026 por {selecciones} selecciones en seis categorías de foam y cloth.",
+    "campeones": "Campeones del Mundial 2026",
+    "categoria": "Categoría", "campeon": "Campeón", "subcampeon": "Subcampeón", "tercero": "Tercero",
+    "final": "Final", "tercer_puesto": "Tercer puesto", "semifinal": "Semifinales", "cuartos": "Cuartos de final", "octavos": "Octavos de final",
+    "grupos": "Fase de grupos", "grupo": "Grupo", "equipo": "Selección",
+    "pj": "PJ", "gep": "G-E-P", "dif": "Dif.", "pts": "Pts",
+    "historia": "Campeones mundiales de dodgeball por año", "anio": "Año",
+    "verTodo": "Ver todos los partidos de {categoria}",
+    "otroIdioma": "Read this page in English",
+    "mas": "Seguí con", "reglas": "Reglas del dodgeball", "jugar": "Quiero jugar",
+    "Masculino": "Masculino", "Femenino": "Femenino", "Mixto": "Mixto"
+  },
+  "en": {
+    "ruta": "/en/world-championship-2026",
+    "titulo": "Dodgeball World Championship 2026: results and winners",
+    "h1": "Dodgeball World Championship 2026",
+    "descripcion": "Dodgeball World Championship 2026 results from Thailand: foam and cloth winners, finals, knockout scores, group standings and every past world champion.",
+    "intro": "The 2026 World Dodgeball Federation World Championship was played in Thailand. These are the {partidos} matches recorded on Overtime, played between 7 and 12 December 2026 by {selecciones} national teams across six foam and cloth divisions.",
+    "campeones": "2026 world champions",
+    "categoria": "Division", "campeon": "Champion", "subcampeon": "Runner-up", "tercero": "Third place",
+    "final": "Final", "tercer_puesto": "Third-place match", "semifinal": "Semi-finals", "cuartos": "Quarter-finals", "octavos": "Round of 16",
+    "grupos": "Group stage standings", "grupo": "Group", "equipo": "Team",
+    "pj": "GP", "gep": "W-D-L", "dif": "Diff.", "pts": "Pts",
+    "historia": "Dodgeball world champions by year", "anio": "Year",
+    "verTodo": "See every {categoria} match",
+    "otroIdioma": "Leer esta página en español",
+    "mas": "Keep reading", "reglas": "Dodgeball rules (in Spanish)", "jugar": "I want to play (in Spanish)",
+    "Masculino": "Men", "Femenino": "Women", "Mixto": "Mixed"
+  },
+  "paises": {
+    "Alemania": ["Alemania", "Germany"], "Arabia Saudita": ["Arabia Saudita", "Saudi Arabia"], "Belgica": ["Bélgica", "Belgium"],
+    "Canada": ["Canadá", "Canada"], "China Taipei": ["China Taipéi", "Chinese Taipei"], "Costa de Marfil": ["Costa de Marfil", "Ivory Coast"],
+    "Egipto": ["Egipto", "Egypt"], "Escocia": ["Escocia", "Scotland"], "España": ["España", "Spain"], "Francia": ["Francia", "France"],
+    "Gales": ["Gales", "Wales"], "Gran Bretaña": ["Gran Bretaña", "Great Britain"], "Hungria": ["Hungría", "Hungary"],
+    "Inglaterra": ["Inglaterra", "England"], "Irlanda": ["Irlanda", "Ireland"], "Irlanda del Norte": ["Irlanda del Norte", "Northern Ireland"],
+    "Italia": ["Italia", "Italy"], "Japon": ["Japón", "Japan"], "Luxemburgo": ["Luxemburgo", "Luxembourg"], "Malasia": ["Malasia", "Malaysia"],
+    "Mexico": ["México", "Mexico"], "Nueva Zelanda": ["Nueva Zelanda", "New Zealand"], "Paises Bajos": ["Países Bajos", "Netherlands"],
+    "Pakistan": ["Pakistán", "Pakistan"], "Polonia": ["Polonia", "Poland"], "Republica Checa": ["República Checa", "Czech Republic"],
+    "Singapur": ["Singapur", "Singapore"], "Sudafrica": ["Sudáfrica", "South Africa"], "Suecia": ["Suecia", "Sweden"], "Suiza": ["Suiza", "Switzerland"],
+    "USA": ["Estados Unidos", "USA"]
+  }
+}
