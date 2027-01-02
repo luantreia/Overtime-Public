@@ -44,7 +44,10 @@ const PrivacidadPage: React.FC<{ idioma?: 'es' | 'en' }> = ({ idioma = 'es' }) =
 
       <section className="space-y-2">
         <h2 className="text-xl font-bold text-slate-900">{t.contactoTitulo}</h2>
-        <p>{textos.contacto ? t.contactoMail.replace('{contacto}', textos.contacto) : t.contactoBoton}</p>
+        <p>
+          {t.contactoMail.split('{contacto}')[0]}
+          <a href={`mailto:${textos.contacto}`} className="font-semibold text-brand-700 underline">{textos.contacto}</a>.
+        </p>
       </section>
     </article>
   );

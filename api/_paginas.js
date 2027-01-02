@@ -54,7 +54,7 @@ const paginaPrivacidad = (idioma) => {
     titulo: t.titulo, h1: t.h1, descripcion: t.descripcion, idioma, jsonLd: { '@type': 'WebPage' },
     alternativas: { es: privacidad.es.ruta, en: privacidad.en.ruta },
     cuerpo: `<p>${esc(t.actualizado)}</p>` + t.secciones.map((s) => `<h2>${esc(s.titulo)}</h2>${lista(s.puntos.map(esc))}`).join('')
-      + `<h2>${esc(t.contactoTitulo)}</h2><p>${esc(privacidad.contacto ? t.contactoMail.replace('{contacto}', privacidad.contacto) : t.contactoBoton)}</p>`,
+      + `<h2>${esc(t.contactoTitulo)}</h2><p>${esc(t.contactoMail.replace('{contacto}', privacidad.contacto))}</p>`,
   };
 };
 

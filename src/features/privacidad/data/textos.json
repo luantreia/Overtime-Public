@@ -1,13 +1,12 @@
 {
-  "contacto": "",
+  "contacto": "privacidad@overtimedodgeball.com",
   "es": {
     "ruta": "/privacidad", "titulo": "Privacidad y cookies", "h1": "Privacidad y cookies",
     "descripcion": "Qué datos guarda Overtime Dodgeball, para qué se usan, quién los ve y cómo pedir que se corrijan o se borren.",
     "actualizado": "Última actualización: 2 de enero de 2027",
     "otroIdioma": "Read this page in English",
     "contactoTitulo": "Cómo contactarnos",
-    "contactoMail": "Escribinos a {contacto}.",
-    "contactoBoton": "Escribinos con el botón de mensajes, abajo a la derecha de la pantalla. Dejá un email o teléfono para que podamos responderte.",
+    "contactoMail": "El responsable de tus datos es Overtime Dodgeball. Escribinos a {contacto}.",
     "secciones": [
       { "titulo": "En pocas palabras", "puntos": [
         "Overtime Dodgeball publica ligas, partidos y estadísticas de dodgeball. Este aviso vale para overtimedodgeball.com y las demás apps de Overtime.",
@@ -48,8 +47,7 @@
     "actualizado": "Last updated: 2 January 2027",
     "otroIdioma": "Leer esta página en español",
     "contactoTitulo": "How to contact us",
-    "contactoMail": "Write to {contacto}.",
-    "contactoBoton": "Use the message button at the bottom right of the screen. Leave an email or phone number so we can reply.",
+    "contactoMail": "Overtime Dodgeball is responsible for your data. Write to {contacto}.",
     "secciones": [
       { "titulo": "In short", "puntos": [
         "Overtime Dodgeball publishes dodgeball leagues, matches and statistics. This notice covers overtimedodgeball.com and the other Overtime apps.",
