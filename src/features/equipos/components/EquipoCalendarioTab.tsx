@@ -37,7 +37,7 @@ export const EquipoCalendarioTab: React.FC<EquipoCalendarioTabProps> = ({ equipo
   const [vistaElegida, setVista] = useState<Vista | null>(null);
   const [partidoStats, setPartidoStats] = useState<Partido | null>(null);
 
-  const { data: partidos = [], isLoading, isError } = useQuery({
+  const { data: partidos = [], isLoading, isLoadingError } = useQuery({
     queryKey: ['equipo-calendario', equipoId],
     queryFn: () => PartidoService.getAll({ equipo: equipoId }),
     enabled: !!equipoId,
@@ -85,7 +85,7 @@ export const EquipoCalendarioTab: React.FC<EquipoCalendarioTabProps> = ({ equipo
     return <p className="text-sm text-slate-500">Cargando calendario…</p>;
   }
 
-  if (isError) {
+  if (isLoadingError) {
     return <EmptyState message="No se pudo cargar el calendario." />;
   }
 

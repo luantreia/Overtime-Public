@@ -70,7 +70,7 @@ const EquipoDetalle: React.FC = () => {
     );
   }
 
-  if (error || !equipo) {
+  if (!equipo) {
     return (
       <div className={`${MARCO} items-center justify-center text-center`}>
         <p className="text-red-600">Error al cargar equipo: {error || 'No encontrado'}</p>

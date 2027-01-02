@@ -73,7 +73,7 @@ const CategoriasLod = ({ certamen }: { certamen: Certamen }) => (
 const CertamenDetalle: React.FC = () => {
   const { id = '' } = useParams<{ id: string }>();
   const [params, setParams] = useSearchParams();
-  const { data: certamen, isLoading, error } = useQuery({
+  const { data: certamen, isLoading } = useQuery({
     queryKey: ['certamen', id],
     queryFn: () => CertamenService.getById(id),
     enabled: !!id,
@@ -85,7 +85,7 @@ const CertamenDetalle: React.FC = () => {
   } : {});
 
   if (isLoading) return <LoadingSpinner fullScreen message="Cargando competencia..." />;
-  if (error || !certamen) {
+  if (!certamen) {
     return (
       <div className="flex min-h-[50dvh] flex-col items-center justify-center gap-3 text-center">
         <p className="text-red-600">No pudimos cargar esta competencia.</p>

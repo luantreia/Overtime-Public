@@ -59,7 +59,7 @@ const Competencias: React.FC = () => {
     return [{ key: 'estado', label: `Estado: ${label}`, onRemove: () => setEstadoFiltro('') }];
   }, [estadoFiltro]);
 
-  const { data: competencias = [], isLoading, error, refetch } = useQuery({
+  const { data: competencias = [], isLoading, isLoadingError, error, refetch } = useQuery({
     queryKey: ['competencias'],
     queryFn: () => CompetenciaService.getAll(),
   });
@@ -95,7 +95,7 @@ const Competencias: React.FC = () => {
     );
   }
 
-  if (error) {
+  if (isLoadingError) {
     const errorMsg = error instanceof Error ? error.message : String(error);
     return (
       <div className="flex min-h-[50dvh] items-center justify-center">

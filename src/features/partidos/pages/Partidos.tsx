@@ -452,7 +452,7 @@ const Partidos: React.FC = () => {
                   <p className="text-slate-600">Cargando partidos...</p>
                 </div>
               </div>
-            ) : error ? (
+            ) : error && !paged ? (
               <div className="flex items-center justify-center py-12">
                 <div className="text-center">
                   <p className="text-red-600 mb-4">Error al cargar partidos: {error}</p>

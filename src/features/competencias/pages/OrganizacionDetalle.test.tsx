@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import OrganizacionDetalle from './OrganizacionDetalle';
@@ -27,7 +27,7 @@ const partido = (id: string, estado: string, local: string, extra = {}) => ({
   _id: id, estado, fecha: '2030-03-10T23:00:00.000Z', equipoLocal: { nombre: local }, equipoVisitante: { nombre: 'Rival' }, ...extra,
 });
 
-const montar = (opciones: { ruta?: string; competencias?: unknown[]; organizacion?: object; afiliaciones?: object; agenda?: object; partidos?: (f: any) => unknown[] } = {}) => {
+const montar = (opciones: { ruta?: string; competencias?: unknown[]; organizacion?: object; afiliaciones?: object; agenda?: object; partidos?: (f: any) => unknown[]; cliente?: QueryClient } = {}) => {
   (OrganizacionService.getById as jest.Mock).mockResolvedValue({ id: 'org', nombre: 'Dodgeball BA', ...opciones.organizacion });
   (AfiliacionService.deOrganizacion as jest.Mock).mockResolvedValue({ afiliadoA: [], equipos: [], organizaciones: [], ...opciones.afiliaciones });
   (AfiliacionService.agenda as jest.Mock).mockResolvedValue({ semanales: [], eventos: [], sedes: [], ...opciones.agenda });
@@ -37,7 +37,7 @@ const montar = (opciones: { ruta?: string; competencias?: unknown[]; organizacio
   ]);
   (PartidoService.getAll as jest.Mock).mockReset().mockImplementation(async (f) => (opciones.partidos ?? (() => []))(f));
   render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider client={opciones.cliente ?? new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter initialEntries={[opciones.ruta ?? '/organizaciones/org']}>
         <Routes><Route path="/organizaciones/:id" element={<OrganizacionDetalle />} /></Routes>
       </MemoryRouter>
@@ -172,4 +172,15 @@ it('una reconocida no lleva la marca', async () => {
   montar();
   await screen.findByText('Dodgeball BA');
   expect(screen.queryByRole('button', { name: /Nueva/ })).toBeNull();
+});
+
+it('si falla la actualización de fondo, sigue mostrando lo que ya tenía', async () => {
+  const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  montar({ cliente, partidos: () => [partido('a', 'programado', 'Cercano')] });
+  await screen.findByText('Cercano');
+  [OrganizacionService.getById, CompetenciaService.getAll, PartidoService.getAll].forEach((m) => (m as jest.Mock).mockRejectedValue(new Error('dormido')));
+  await act(async () => { await cliente.refetchQueries(); });
+  await waitFor(() => expect(cliente.getQueryState(['organizacion', 'org'])?.status).toBe('error'));
+  expect(screen.getByText('Cercano')).toBeTruthy();
+  expect(screen.queryByText('No se pudo cargar la organización.')).toBeNull();
 });

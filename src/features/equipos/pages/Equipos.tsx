@@ -104,7 +104,7 @@ const Equipos: React.FC = () => {
     );
   }
 
-  if (error) {
+  if (error && !paged) {
     return (
       <div className="flex min-h-dvh items-center justify-center">
         <div className="text-center">

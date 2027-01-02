@@ -15,10 +15,12 @@ import { minijuegosRoutes } from './features/minijuegos/routes';
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      staleTime: 1000 * 60 * 60 * 24, // 24 hours (for offline first)
+      // Lo guardado se muestra al instante, y si tiene más de un minuto se actualiza de fondo al
+      // entrar o al volver a la pestaña. Con 24 horas no se veía lo nuevo ni recargando.
+      staleTime: 1000 * 60,
       gcTime: 1000 * 60 * 60 * 24 * 7, // 7 days
       retry: 1,
-      refetchOnWindowFocus: false,
+      refetchOnWindowFocus: true,
     },
   },
 });

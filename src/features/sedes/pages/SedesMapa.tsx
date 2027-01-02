@@ -50,7 +50,7 @@ const SedesMapa: React.FC = () => {
 
   const [todas, setTodas] = useState(false);
 
-  const { data: sedes = [], isLoading: cargandoSedes, error } = useQuery({
+  const { data: sedes = [], isLoading: cargandoSedes, isLoadingError: error } = useQuery({
     queryKey: ['sedes'],
     queryFn: () => SedeService.getAll(),
   });

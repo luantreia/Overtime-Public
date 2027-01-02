@@ -294,7 +294,7 @@ const JugadorDetalle: React.FC = () => {
     return <LoadingSpinner fullScreen message="Cargando perfil del jugador..." />;
   }
 
-  if (error || !jugador) {
+  if (!jugador) {
     return (
       <div className="flex min-h-dvh items-center justify-center">
         <div className="text-center">

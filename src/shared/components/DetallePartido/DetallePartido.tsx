@@ -190,7 +190,7 @@ const DetallePartido: React.FC<DetallePartidoProps> = ({ partidoId }) => {
       </Aviso>
     );
   }
-  if (error) {
+  if (error && !partido) {
     return <Aviso><p className="text-red-600">Error al cargar partido: {error instanceof Error ? error.message : String(error)}</p></Aviso>;
   }
   if (!partido) {

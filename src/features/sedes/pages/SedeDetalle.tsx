@@ -260,7 +260,7 @@ const SedeDetalle: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const [pestana, setPestana] = useState<'partidos' | 'actividades' | 'sede'>('partidos');
 
-  const { data: sede, isLoading, error } = useQuery({
+  const { data: sede, isLoading } = useQuery({
     queryKey: ['sede', id],
     queryFn: () => SedeService.getById(id!),
     enabled: !!id,
@@ -336,7 +336,7 @@ const SedeDetalle: React.FC = () => {
     return [...actividades, ...virtuales].sort((a, b) => a.fechaInicio.localeCompare(b.fechaInicio));
   }, [actividades, recurrentes, mes]);
 
-  if (!id || isLoading || error || !sede) {
+  if (!id || isLoading || !sede) {
     return (
       <div className="flex min-h-[50dvh] items-center justify-center text-center">
         {isLoading ? (
@@ -375,7 +375,7 @@ const SedeDetalle: React.FC = () => {
       )}
     </Panel>
   );
-  const sinSesion = (q: { isError: boolean }) => q.isError;
+  const sinSesion = (q: { isLoadingError: boolean }) => q.isLoadingError;
   const panelRecurrentes = (
     <Panel titulo="Actividades recurrentes">
       {recurrentesQ.isLoading ? <Vacio texto="Cargando…" /> : sinSesion(recurrentesQ) ? (

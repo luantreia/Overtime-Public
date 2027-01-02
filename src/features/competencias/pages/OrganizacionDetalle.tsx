@@ -71,7 +71,7 @@ const OrganizacionDetalle: React.FC = () => {
     setTimeout(() => boton.current?.focus(), 0);
   };
 
-  const { data: organizacion, isLoading: cargandoOrg, error: errorOrg } = useQuery({
+  const { data: organizacion, isLoading: cargandoOrg } = useQuery({
     queryKey: ['organizacion', id],
     queryFn: () => OrganizacionService.getById(id),
     enabled: !!id,
@@ -90,7 +90,7 @@ const OrganizacionDetalle: React.FC = () => {
     enabled: !!id,
   });
 
-  const { data: competencias = [], isLoading: cargandoComps, isError: errorComps } = useQuery({
+  const { data: competencias = [], isLoading: cargandoComps, isLoadingError: errorComps } = useQuery({
     queryKey: ['competencias'],
     queryFn: () => CompetenciaService.getAll(),
     enabled: !!id,
@@ -152,7 +152,7 @@ const OrganizacionDetalle: React.FC = () => {
   if (cargandoOrg || cargandoComps) {
     return <div className={MARCO}><Aviso>Cargando organización…</Aviso></div>;
   }
-  if (errorOrg || !organizacion) {
+  if (!organizacion) {
     return (
       <div className={`${MARCO} items-center justify-center`}>
         <p className="text-red-600">No se pudo cargar la organización.</p>
@@ -229,7 +229,7 @@ const OrganizacionDetalle: React.FC = () => {
             partidos={(sinProximos ? ultimos.data : proximos.data) ?? []}
             sonResultados={sinProximos && (ultimos.data?.length ?? 0) > 0}
             cargando={proximos.isLoading || ultimos.isLoading}
-            error={errorComps || proximos.isError || ultimos.isError}
+            error={errorComps || proximos.isLoadingError || ultimos.isLoadingError}
             onVerLigas={() => irA('ligas')}
             agenda={agenda.data}
           />
@@ -237,7 +237,7 @@ const OrganizacionDetalle: React.FC = () => {
 
         {pestana === 'calendario' && (
           historial.isLoading || agenda.isLoading ? <Aviso>Cargando calendario…</Aviso>
-            : errorComps || historial.isError ? <Aviso>No se pudo cargar el calendario.</Aviso>
+            : errorComps || historial.isLoadingError ? <Aviso>No se pudo cargar el calendario.</Aviso>
               : partidos.length + actividades.semanales.length + actividades.eventos.length === 0 ? <Aviso>Todavía no hay partidos ni actividades con fecha.</Aviso>
                 : <CalendarioOrganizacion partidos={partidos} agenda={actividades} />
         )}
@@ -263,7 +263,7 @@ const OrganizacionDetalle: React.FC = () => {
 
         {pestana === 'sedes' && (
           sedes.isLoading || historial.isLoading || agenda.isLoading ? <Aviso>Cargando sedes…</Aviso>
-            : sedes.isError ? <Aviso>No se pudieron cargar las sedes.</Aviso>
+            : sedes.isLoadingError ? <Aviso>No se pudieron cargar las sedes.</Aviso>
               : susSedes.length === 0 ? <Aviso>Esta organización todavía no tiene sedes.</Aviso>
                 : <SedesOrganizacion sedes={susSedes} partidosPorSede={partidosPorSede} origen={origen} />
         )}

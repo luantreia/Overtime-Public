@@ -472,13 +472,15 @@ const TvPage: React.FC = () => {
   const canal = searchParams.get('canal') ?? '';
   const ver = searchParams.get('ver');
 
-  const { data, isLoading, isError, error, refetch } = useQuery<CatalogoTv>({
+  const { data, isLoading, isLoadingError, error, refetch } = useQuery<CatalogoTv>({
     queryKey: ['tv', 'catalogo'],
     queryFn: async () => {
       const r = await fetchWithAuth<{ ahora: number; items: VideoTv[]; canales?: CanalTv[] }>('/tv/videos');
       return { items: r.items ?? [], canales: r.canales ?? [], desfase: (r.ahora ?? Date.now()) - Date.now() };
     },
     staleTime: 1000 * 60 * 5,
+    // Volver a la pestaña no puede cambiar la programación en medio de un video.
+    refetchOnWindowFocus: false,
   });
   const items = useMemo(() => data?.items ?? [], [data]);
   const canalesAdmin = useMemo(() => data?.canales ?? [], [data]);
@@ -1145,7 +1147,7 @@ const TvPage: React.FC = () => {
     );
   }
 
-  if (isError || errorApi) {
+  if (isLoadingError || errorApi) {
     return (
       <div className="mx-auto max-w-md py-16 text-center">
         <p className="mb-4 text-slate-200">No pudimos encender Overtime TV.</p>
