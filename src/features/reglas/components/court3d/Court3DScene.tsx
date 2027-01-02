@@ -14,6 +14,7 @@ import {
 } from 'three';
 import {
   ANCHO,
+  DECIDE,
   FORMATOS,
   GROSOR_LINEA,
   LARGO,
@@ -23,6 +24,7 @@ import {
   Z_SHAGGERS,
   duracionDe,
   type CourtMode,
+  type Decision,
   type Formato,
 } from './constants';
 import { calcularFrame, MAX_JUGADORES, MAX_PELOTAS, type Cartel, type Foco, type JugadorFrame } from './escenas';
@@ -271,6 +273,9 @@ interface ActoresProps {
   formato: Formato;
   corriendo: boolean;
   reinicio: number;
+  /** Respuesta elegida en la atajada. Con null la animación se frena en DECIDE y pregunta. */
+  decision: Decision | null;
+  onPregunta: () => void;
   /** Sin movimiento de cámara: para quien pidió menos animación en su sistema. */
   camaraQuieta: boolean;
   onNota: (nota: string) => void;
@@ -282,7 +287,7 @@ interface ActoresProps {
 }
 
 const Actores: React.FC<ActoresProps> = React.memo(
-  ({ mode, formato, corriendo, reinicio, camaraQuieta, onNota, onAvance, onFin, refMarcador, refVelo }) => {
+  ({ mode, formato, corriendo, reinicio, decision, onPregunta, camaraQuieta, onNota, onAvance, onFin, refMarcador, refVelo }) => {
     const jugadores = useRef<SlotJugador[]>(Array.from({ length: MAX_JUGADORES }, crearSlot));
     const pelotas = useRef<SlotPelota[]>(
       Array.from({ length: MAX_PELOTAS }, () => ({ grupo: null, esfera: null, material: null, sombra: null, marca: null }))
@@ -295,6 +300,7 @@ const Actores: React.FC<ActoresProps> = React.memo(
     const ultimaNota = useRef('');
     const salto = useRef(true);
     const terminada = useRef(false);
+    const pregunto = useRef(false);
     const invalidate = useThree((e) => e.invalidate);
 
     // Una sola copia de cada forma para los 18 muñecos.
@@ -321,23 +327,28 @@ const Actores: React.FC<ActoresProps> = React.memo(
       ultimaNota.current = '';
       salto.current = true;
       terminada.current = false;
+      pregunto.current = false;
       invalidate();
     }, [mode, formato, reinicio, invalidate]);
 
     useEffect(() => {
       invalidate();
-    }, [corriendo, camaraQuieta, invalidate]);
+    }, [corriendo, decision, camaraQuieta, invalidate]);
 
     useFrame(({ camera, size }, deltaReal) => {
       // Al volver de otra pestaña el delta puede ser de minutos: no saltear la jugada entera.
       const delta = Math.min(deltaReal, 0.1);
-      const duracion = duracionDe(mode, formato);
+      const duracion = duracionDe(mode, formato, decision);
+      const espera = mode === 'catch' && decision === null;
       const antes = reloj.current;
       if (corriendo && !terminada.current) {
-        reloj.current = Math.min(duracion - 0.001, antes + delta * velocidadEn(mode, formato, antes));
+        reloj.current = Math.min(
+          espera ? DECIDE : duracion - 0.001,
+          antes + delta * velocidadEn(mode, formato, antes, decision)
+        );
       }
       const t = reloj.current;
-      const frame = calcularFrame(mode, t, formato);
+      const frame = calcularFrame(mode, t, formato, decision);
 
       encuadrar(
         camera as OrthographicCamera,
@@ -421,7 +432,7 @@ const Actores: React.FC<ActoresProps> = React.memo(
         const indice = volando[Math.floor(n / ESTELA)];
         const atras = (n % ESTELA) + 1;
         const previa =
-          indice === undefined ? undefined : calcularFrame(mode, Math.max(0, t - atras * 0.035), formato).pelotas[indice];
+          indice === undefined ? undefined : calcularFrame(mode, Math.max(0, t - atras * 0.035), formato, decision).pelotas[indice];
         malla.visible = !!previa?.volando;
         if (!previa?.volando) return;
         malla.position.set(previa.x, RADIO_PELOTA + previa.y, previa.z);
@@ -464,6 +475,10 @@ const Actores: React.FC<ActoresProps> = React.memo(
       if (frame.nota !== ultimaNota.current) {
         ultimaNota.current = frame.nota;
         onNota(frame.nota);
+      }
+      if (espera && corriendo && !pregunto.current && t >= DECIDE) {
+        pregunto.current = true;
+        onPregunta();
       }
       if (corriendo && !terminada.current && t >= duracion - 0.01) {
         terminada.current = true;

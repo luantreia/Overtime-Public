@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { Overlay } from 'overtime-kit';
 import { diferenciasFormato, escenasExplicadas } from '../data/reglasSimplificadas';
-import { managerUrl } from '../../../shared/utils/managerUrl';
+import { registrarEvento } from '../../../shared/observabilidad/medicion';
 import type { FormatoDodgeball } from '../types';
 
 const REFERENCIAS = [
@@ -89,12 +89,13 @@ export const CierreReglas: React.FC<{ onRepetir: () => void }> = ({ onRepetir })
   <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-white/95 p-4 text-center">
     <h2 className="text-lg font-black text-slate-900">Ya sabés lo básico</h2>
     <p className="text-sm text-slate-600">Falta lo mejor: jugarlo.</p>
-    <a
-      href={managerUrl('/plaza')}
+    <Link
+      to="/quiero-jugar"
+      onClick={() => registrarEvento('reglas_clic_jugar')}
       className="mt-1 flex min-h-11 w-full max-w-xs items-center justify-center rounded-lg bg-brand-600 px-4 text-sm font-semibold text-white active:bg-brand-700"
     >
-      Buscar un partido en La Plaza
-    </a>
+      Quiero jugar
+    </Link>
     <Link
       to="/reglamento"
       className="flex min-h-11 w-full max-w-xs items-center justify-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700"

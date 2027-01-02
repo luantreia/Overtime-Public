@@ -92,7 +92,14 @@ const DURACIONES_POR_FORMATO: Partial<Record<Formato, Partial<Record<CourtMode, 
   cloth: { linea: 16, lanzamiento: 11 },
 };
 
-export const duracionDe = (mode: CourtMode, fmt: Formato): number =>
+/** Lo que el usuario elige hacer cuando le tiran, en la escena de la atajada. */
+export type Decision = 'atajar' | 'esquivar' | 'bloquear';
+
+/** Segundo de la atajada en que la pelota ya viene por el aire y la animación espera la respuesta. */
+export const DECIDE = 2;
+
+export const duracionDe = (mode: CourtMode, fmt: Formato, decision: Decision | null = 'atajar'): number =>
+  mode === 'catch' && (decision === 'esquivar' || decision === 'bloquear') ? 7 :
   DURACIONES_POR_FORMATO[fmt]?.[mode] ?? DURACIONES[mode];
 
 /** Z de los 6 jugadores parados sobre su línea de fondo. */

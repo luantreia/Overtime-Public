@@ -1,5 +1,5 @@
 import { escenasExplicadas } from '../../data/reglasSimplificadas';
-import { duracionDe, MEDIO_ANCHO, MEDIO_LARGO, type CourtMode, type Formato } from './constants';
+import { DECIDE, duracionDe, MEDIO_ANCHO, MEDIO_LARGO, type CourtMode, type Formato } from './constants';
 import { calcularFrame, MAX_JUGADORES, MAX_PELOTAS, type Frame } from './escenas';
 import { tramosDe, velocidadEn } from './ritmo';
 
@@ -51,7 +51,43 @@ describe.each(casos)('%s en %s', (mode, fmt) => {
   });
 });
 
+describe.each(['esquivar', 'bloquear'] as const)('la atajada si elegís %s', (decision) => {
+  const paso = 0.02;
+  const n = Math.floor(duracionDe('catch', 'foam', decision) / paso);
+  const todos = Array.from({ length: n }, (_, i) => calcularFrame('catch', i * paso, 'foam', decision));
+
+  it('hasta la pregunta se ve igual que las otras respuestas', () => {
+    [0, 1, 1.9, DECIDE].forEach((t) => {
+      const { jugadores, pelotas, foco, cartel } = calcularFrame('catch', t, 'foam', decision);
+      expect(calcularFrame('catch', t, 'foam', null)).toMatchObject({ jugadores, pelotas, foco, cartel });
+    });
+  });
+
+  it('no hay saltos ni notas que no se lleguen a leer', () => {
+    todos.slice(1).forEach((f, i) => {
+      [...f.jugadores, ...f.pelotas].forEach((o) => {
+        const previo = [...todos[i].jugadores, ...todos[i].pelotas].find((p) => p.id === o.id)!;
+        expect(Math.hypot(o.x - previo.x, o.y - previo.y, o.z - previo.z)).toBeLessThan(0.4);
+      });
+    });
+    tramosDe('catch', 'foam', decision).forEach((x) => {
+      expect(velocidadEn('catch', 'foam', x.desde + 0.01, decision)).toBeGreaterThan(0.4);
+    });
+  });
+
+  it('el que tiró sigue en juego, no vuelve nadie y sólo bloquear sin pelota te elimina', () => {
+    const final = todos[todos.length - 1];
+    expect(buscar(final, 'azul1').estado).toBe('vivo');
+    expect(buscar(final, 'rojo4').estado).toBe('eliminado');
+    expect(buscar(final, 'rojo1').estado).toBe(decision === 'bloquear' ? 'eliminado' : 'vivo');
+  });
+});
+
 describe('reglas que muestra la animación', () => {
+  it('mientras espera la respuesta la nota pregunta y no la adelanta', () => {
+    expect(calcularFrame('catch', DECIDE, 'foam', null).nota).toMatch(/¿Qué hacés\?$/);
+  });
+
   it('una pelota sin activar se ataja en Cloth (13.11.1) y no en Foam (13.1.2)', () => {
     expect(notas('apertura', 'cloth')).toMatch(/se la puede atajar/);
     expect(notas('apertura', 'foam')).toMatch(/tampoco se puede atajar/);

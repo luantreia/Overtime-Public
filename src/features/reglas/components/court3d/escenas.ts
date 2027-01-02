@@ -1,4 +1,5 @@
 import {
+  DECIDE,
   FONDO_ROJO,
   FONDO_AZUL,
   FORMATOS,
@@ -8,6 +9,7 @@ import {
   posicionesPelotas,
   duenioPelota,
   type CourtMode,
+  type Decision,
   type Formato,
 } from './constants';
 import { manoDeTiro, manosAdelante, SUELTA } from './postura';
@@ -499,7 +501,92 @@ const escenaLanzamiento = (t: number, fmt: Formato): Frame => {
 // Escena 4: la atajada (catch)
 // ---------------------------------------------------------------------------
 
-const escenaCatch = (t: number): Frame => {
+/**
+ * Las otras dos respuestas al mismo tiro. Hasta DECIDE se ve igual que la atajada: la animación
+ * espera ahí la elección y sigue por una rama o por la otra sin saltos.
+ */
+const escenaSinAtajar = (t: number, decision: 'esquivar' | 'bloquear'): Frame => {
+  const rojos = enJuego('rojo').slice(0, 4);
+  const azules = enJuego('azul');
+  const vos = rojos[1];
+  const PEGA = 2.6;
+  const tiro = tiroDe([0.8, 2.3], PEGA);
+  const tirador: JugadorFrame = { ...azules[1], tiro: tiro.k(t), destacado: t < 1.9 };
+  const manos = manosAdelante(1);
+  const destino = { x: vos.x + manos.frente, y: manos.y, z: vos.z };
+  const vuelo = tiro.posicion(t, tirador, destino);
+  const esquiva = decision === 'esquivar';
+  // Sin nadie que la agarre, la pelota sigue de largo: hasta el cuerpo, o hasta picar en el fondo.
+  const TOCA = esquiva ? 3.5 : 2.7;
+  const pega = esquiva ? { x: -7, y: 0, z: 0.35 } : { x: vos.x + 0.45, y: destino.y, z: 0 };
+  const final = esquiva ? { x: -10, z: 0.55 } : { x: vos.x + 1.5, z: 1 };
+  const sigue = lineal(t, PEGA, TOCA);
+  const rueda = tramo(t, TOCA, TOCA + (esquiva ? 1.6 : 0.8));
+  const y = esquiva ? mezcla(destino.y, 0, sigue) : destino.y * (1 - lineal(t, TOCA, TOCA + 0.45) ** 2);
+  const bola =
+    t < PEGA
+      ? pelota('p0', vuelo.x, vuelo.z, { ...vuelo, duenio: 'azul' })
+      : pelota(
+          'p0',
+          mezcla(mezcla(destino.x, pega.x, sigue), final.x, rueda),
+          mezcla(mezcla(destino.z, pega.z, sigue), final.z, rueda),
+          { y, duenio: 'azul', volando: t < TOCA, muerta: t >= TOCA }
+        );
+
+  const seCubre: JugadorFrame = { ...vos, manos: tramo(t, DECIDE, 2.5) * 0.7, destacado: t >= 1.9 };
+  const vosAhora: JugadorFrame = esquiva
+    ? { ...vos, z: mezcla(0, -1.4, tramo(t, DECIDE, PEGA)), destacado: t >= 1.9 }
+    : t < TOCA
+      ? seCubre
+      : eliminar(vos, t, TOCA, 2, 3.2);
+
+  return armar({
+    jugadores: [
+      ...rojos.map((j) => (j.id === vos.id ? vosAhora : j)),
+      ...[0, 1].map((i) => {
+        const p = puestoCola('rojo', i);
+        return jugador(`rojo${4 + i}`, 'rojo', p.x, p.z, { estado: 'eliminado' });
+      }),
+      ...azules.map((j) => (j.id === tirador.id ? tirador : j)),
+      ...shaggers(),
+    ],
+    pelotas: [bola],
+    nota:
+      t < DECIDE
+        ? PREGUNTA
+        : esquiva
+          ? t < 4.6
+            ? 'La esquivaste: seguís en juego, pero el que tiró también.'
+            : 'Nadie queda eliminado y no vuelve nadie de tu cola.'
+          : t < 4.6
+            ? 'Sin otra pelota en la mano no hay bloqueo: te pega y quedás eliminado.'
+            : 'Vas a la cola y esperás a que un compañero ataje.',
+    foco: CAMARA_CATCH(t),
+    efectos: esquiva ? [] : efecto('golpe', t, TOCA, pega.x, 1.2, pega.z),
+    cartel:
+      t >= 0.8 && t < TOCA
+        ? cartelSobre(vosAhora, 'VOS', 'neutro')
+        : t >= TOCA && t < 5.4
+          ? cartelSobre(vosAhora, esquiva ? 'SEGUÍS' : 'OUT', esquiva ? 'neutro' : 'malo')
+          : null,
+  });
+};
+
+const PREGUNTA = 'Te tiran y no tenés otra pelota en la mano. ¿Qué hacés?';
+
+const CAMARA_CATCH = (t: number) =>
+  camara(t, [
+    [0.2, GENERAL],
+    [1.1, { x: -0.3, z: 0, zoom: 1.5 }],
+    [3.3, { x: -0.3, z: 0, zoom: 1.5 }],
+    [4.6, { x: -4.4, z: 1.8, zoom: 1.3 }],
+    [7.2, { x: -4.4, z: 1.8, zoom: 1.3 }],
+    [8.6, GENERAL],
+  ]);
+
+const escenaCatch = (t: number, decision: Decision | null): Frame => {
+  if (decision === 'esquivar' || decision === 'bloquear') return escenaSinAtajar(t, decision);
+
   // El rojo juega con 4 en cancha y 2 esperando en la cola: así se ve la vuelta.
   const rojosEnCancha = enJuego('rojo').slice(0, 4);
   const azules = enJuego('azul');
@@ -531,7 +618,7 @@ const escenaCatch = (t: number): Frame => {
   const jugadores = [
     ...rojosEnCancha.map((j) =>
       j.id === atajador.id
-        ? { ...j, manos: tramo(t, 1.7, 2.4), destacado: t >= 1.9 && t < 4.4, pulso: campana(lineal(t, PEGA, 3.2)) }
+        ? { ...j, manos: tramo(t, DECIDE, 2.5), destacado: t >= 1.9 && t < 4.4, pulso: campana(lineal(t, PEGA, 3.2)) }
         : j
     ),
     entra,
@@ -552,31 +639,26 @@ const escenaCatch = (t: number): Frame => {
   ];
 
   const nota =
-    t < PEGA
-      ? 'Si la agarrás en el aire, antes de que toque el piso...'
+    decision === null
+      ? PREGUNTA
+      : t < DECIDE
+      ? 'Mirá qué pasa si la atajás.'
       : t < 4.4
-        ? '...el que tiró queda eliminado.'
+        ? 'La agarrás en el aire, antes de que pique: el que tiró queda eliminado.'
         : t < 7.2
           ? 'Y vuelve el primero de tu cola, entrando por la línea de fondo.'
           : 'Atajar es la única forma de recuperar jugadores en el set.';
-
-  const foco = camara(t, [
-    [0.2, GENERAL],
-    [1.1, { x: -0.3, z: 0, zoom: 1.5 }],
-    [3.3, { x: -0.3, z: 0, zoom: 1.5 }],
-    [4.6, { x: -4.4, z: 1.8, zoom: 1.3 }],
-    [7.2, { x: -4.4, z: 1.8, zoom: 1.3 }],
-    [8.6, GENERAL],
-  ]);
 
   return armar({
     jugadores,
     pelotas,
     nota,
-    foco,
+    foco: CAMARA_CATCH(t),
     efectos: efecto('atajada', t, PEGA, destino.x, 1.2, destino.z),
     cartel:
-      t >= PEGA && t < 3.4
+      t >= 0.8 && t < PEGA
+        ? cartelSobre(atajador, 'VOS', 'neutro')
+        : t >= PEGA && t < 3.4
         ? cartelSobre(atajador, '¡ATAJADA!', 'bueno')
         : t >= 3.4 && t < 4.4
           ? cartelSobre(tiradorAhora, 'OUT', 'malo')
@@ -1113,7 +1195,13 @@ const escenaGana = (t: number, fmt: Formato): Frame => {
 
 // ---------------------------------------------------------------------------
 
-export const calcularFrame = (mode: CourtMode, t: number, fmt: Formato): Frame => {
+/** `decision` sólo cuenta en la atajada; null = todavía no eligió. */
+export const calcularFrame = (
+  mode: CourtMode,
+  t: number,
+  fmt: Formato,
+  decision: Decision | null = 'atajar'
+): Frame => {
   switch (mode) {
     case 'posiciones':
       return escenaPosiciones(t, fmt);
@@ -1122,7 +1210,7 @@ export const calcularFrame = (mode: CourtMode, t: number, fmt: Formato): Frame =
     case 'lanzamiento':
       return escenaLanzamiento(t, fmt);
     case 'catch':
-      return escenaCatch(t);
+      return escenaCatch(t, decision);
     case 'bloqueo':
       return escenaBloqueo(t, fmt);
     case 'linea':
