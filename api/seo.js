@@ -3,7 +3,7 @@
 // reciben la SPA normal. Devuelve el mismo index.html con título, meta, JSON-LD y contenido real
 // del equipo/jugador/etc., para que no dependa de ejecutar JavaScript.
 const { getJson, pedir, origen } = require('./_comun');
-const { FICHAS, esc, seccionesPartidos } = require('./_fichas');
+const { FICHAS, esc, sinLoD, seccionesPartidos } = require('./_fichas');
 
 const resumir = (t, max = 160) => {
   const s = String(t || '').replace(/\s+/g, ' ').trim();
@@ -254,11 +254,11 @@ function enviar(res, html, ok) {
 }
 
 async function listadoPartidos(req, res, base, html) {
-  const r = await getJson('/partidos?confiables=true&limit=100', 10000);
+  const r = await getJson('/partidos?confiables=true&limit=200', 10000);
   if (!r) return sinRespuesta(req, res, html);
   const descripcion = 'Partidos de dodgeball: próximos encuentros, resultados en vivo y marcadores finales de ligas y torneos.';
   html = aplicarMeta(html, 'Partidos | Overtime Dodgeball', descripcion, `${base}/partidos`, { '@type': 'CollectionPage', name: 'Partidos de dodgeball' });
-  html = conMain(html, `<h1>Partidos de dodgeball</h1><p>${descripcion}</p>${seccionesPartidos(items(r))}<p><a href="/competencias">Competencias</a> · <a href="/">Overtime Dodgeball</a></p>`);
+  html = conMain(html, `<h1>Partidos de dodgeball</h1><p>${descripcion}</p>${seccionesPartidos(sinLoD(r, 100))}<p><a href="/competencias">Competencias</a> · <a href="/">Overtime Dodgeball</a></p>`);
   enviar(res, html, true);
 }
 

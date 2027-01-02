@@ -1,7 +1,7 @@
 // Contenido de cada ficha para bots: lo mismo que ve una persona (plantel, resultados, tablas), en HTML
 // simple y enlazado. Cada función devuelve { cuerpo, indexar, tituloLargo? }. indexar=false: ficha casi vacía.
 // Si falta un dato secundario se omite la sección; `incompleto` evita guardarla mucho tiempo en caché.
-const { getJson } = require('./_comun');
+const { getJson, esLoD } = require('./_comun');
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -33,6 +33,7 @@ function seccionesPartidos(lista) {
 }
 
 const partidosDe = (filtro, limit = 30) => getJson(`/partidos?${filtro}&confiables=true&limit=${limit}`, ESPERA);
+const sinLoD = (r, max = 30) => items(r).filter((p) => !esLoD(p)).slice(0, max);
 const vigentes = (r) => items(r).filter((x) => x.estado === 'aceptado' && (x.vigencia ?? 'vigente') === 'vigente');
 const unicos = (xs) => [...new Map(xs.filter((x) => x?._id).map((x) => [idDe(x), x])).values()];
 
@@ -55,14 +56,14 @@ async function equipos(e, id) {
 }
 
 async function jugadores(j, id) {
-  const [rel, par] = await Promise.all([getJson(`/jugador-equipo?jugador=${id}`, ESPERA), partidosDe(`jugador=${id}`)]);
+  const [rel, par] = await Promise.all([getJson(`/jugador-equipo?jugador=${id}`, ESPERA), partidosDe(`jugador=${id}`, 100)]);
   const partidos = items(par);
   const equiposDe = unicos(vigentes(rel).map((r) => r.equipo));
   const total = par?.total ?? partidos.length;
   return {
     cuerpo: seccion('Equipos', equiposDe.map((e) => enlace('equipos', e)))
       + (total ? `<p>${esc(j.nombre)} tiene ${total} ${total === 1 ? 'partido registrado' : 'partidos registrados'} en Overtime.</p>` : '')
-      + seccionesPartidos(partidos),
+      + seccionesPartidos(sinLoD(par)),
     // Sin partidos la ficha es sólo un nombre: no aporta a quien busca y expone a la persona.
     indexar: partidos.length > 0,
     incompleto: [rel, par].includes(null),
@@ -142,7 +143,7 @@ async function partidos(p, id) {
     cuerpo: `<p>${enlace('equipos', p.equipoLocal)} vs ${enlace('equipos', p.equipoVisitante)}</p>` + lista(datos)
       + seccion('Sets', cerrados.map((s) => `Set ${num(s.numeroSet)}: ${esc(gana[s.ganadorSet] || 'sin ganador cargado')}`))
       + seccion(`Jugaron en ${local}`, de(p.equipoLocal)) + seccion(`Jugaron en ${visitante}`, de(p.equipoVisitante)),
-    indexar: Boolean(jugado || vigente),
+    indexar: !esLoD(p) && Boolean(jugado || vigente),
     incompleto: [sets, jug].includes(null),
   };
 }
@@ -161,15 +162,15 @@ async function organizaciones(o, id) {
 const DIAS = { lunes: 'Lunes', martes: 'Martes', miercoles: 'Miércoles', jueves: 'Jueves', viernes: 'Viernes', sabado: 'Sábado', domingo: 'Domingo' };
 
 async function sedes(s, id) {
-  const [acts, par] = await Promise.all([getJson(`/actividades-recurrentes/publicas?sede=${id}`, ESPERA), partidosDe(`sede=${id}`)]);
+  const [acts, par] = await Promise.all([getJson(`/actividades-recurrentes/publicas?sede=${id}`, ESPERA), partidosDe(`sede=${id}`, 100)]);
   return {
     cuerpo: (s.direccion ? `<p>Dirección: ${esc(s.direccion)}</p>` : '')
       + seccion('Actividades de todas las semanas', items(acts).filter((a) => a.activa !== false).map((a) =>
         esc([a.nombre, `${DIAS[a.diaSemana] || a.diaSemana || ''} ${a.horaInicio || ''}${a.horaFin ? ` a ${a.horaFin}` : ''}`.trim(), a.descripcion].filter(Boolean).join(' · '))))
-      + `<p><a href="/quiero-jugar?sede=${esc(id)}">Quiero jugar acá</a></p>` + seccionesPartidos(items(par)),
+      + `<p><a href="/quiero-jugar?sede=${esc(id)}">Quiero jugar acá</a></p>` + seccionesPartidos(sinLoD(par)),
     indexar: true,
     incompleto: [acts, par].includes(null),
   };
 }
 
-module.exports = { esc, filaPartido, seccionesPartidos, FICHAS: { equipos, jugadores, competencias, certamenes, partidos, organizaciones, sedes } };
+module.exports = { esc, sinLoD, seccionesPartidos, FICHAS: { equipos, jugadores, competencias, certamenes, partidos, organizaciones, sedes } };

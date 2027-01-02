@@ -1,5 +1,5 @@
 // sitemap.xml dinámico: rutas fijas + cada equipo, jugador, competencia, partido, organización y sede.
-const { getJson, origen } = require('./_comun');
+const { getJson, origen, esLoD } = require('./_comun');
 
 const FIJAS = ['/', '/competencias', '/partidos', '/equipos', '/jugadores', '/ranking', '/como-se-juega', '/reglamento', '/quiero-jugar', '/sedes', '/empezar', '/lod', '/tv', '/minijuegos'];
 const ENTIDADES = ['competencias', 'equipos', 'jugadores', 'partidos', 'organizaciones', 'sedes'];
@@ -26,7 +26,7 @@ module.exports = async (req, res) => {
   const urls = FIJAS.map((p) => `  <url><loc>${base}${p}</loc></url>`);
   ENTIDADES.forEach((e, i) => {
     for (const it of items(listas[i])) {
-      if (!it?._id) continue;
+      if (!it?._id || esLoD(it)) continue;
       const lastmod = it.updatedAt ? `<lastmod>${String(it.updatedAt).slice(0, 10)}</lastmod>` : '';
       urls.push(`  <url><loc>${base}/${e}/${it._id}</loc>${lastmod}</url>`);
     }

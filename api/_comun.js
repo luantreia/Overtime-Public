@@ -24,4 +24,8 @@ function origen(req) {
   return `${proto}://${req.headers['x-forwarded-host'] || req.headers.host}`;
 }
 
-module.exports = { getJson, pedir, origen };
+// Partidos de LoD: todos se llaman "Ranked Rojo vs Ranked Azul", así que no se ofrecen a los buscadores.
+// Uno rankeado entre equipos reales sí.
+const esLoD = (p) => Boolean(p?.isRanked) && /^Ranked /.test(p.equipoLocal?.nombre || '');
+
+module.exports = { getJson, pedir, origen, esLoD };
