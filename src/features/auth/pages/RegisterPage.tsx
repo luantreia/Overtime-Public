@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../../app/providers/AuthContext';
 import { useToast } from '../../../shared/components/Toast/ToastProvider';
 import { usePageTitle } from '../../../shared/hooks/usePageTitle';
+import { registrarEvento } from '../../../shared/observabilidad/medicion';
 import { appDeRegistro, rutaInterna } from '../../../shared/utils/appsUrls';
 
 const RegisterPage: React.FC = () => {
@@ -60,6 +61,7 @@ const RegisterPage: React.FC = () => {
     try {
       // Registrar usuario
       await register(formData.nombre, formData.email, formData.password);
+      registrarEvento('sign_up', { method: 'email' });
 
       addToast({
         type: 'success',

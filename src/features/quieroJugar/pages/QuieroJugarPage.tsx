@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { usePageTitle } from '../../../shared/hooks/usePageTitle';
+import { registrarEvento } from '../../../shared/observabilidad/medicion';
 import { fetchWithAuth } from '../../../utils/apiClient';
 import { SedeService } from '../../sedes/services/sedeService';
 import PedidoListo from '../components/PedidoListo';
@@ -60,6 +61,7 @@ const QuieroJugarPage: React.FC = () => {
         ...(invitado && { origen: 'amigo' }),
         ...(actividad && { actividad: { id: actividad.id, dia: actividad.dia } }),
       } });
+      registrarEvento('quiero_jugar', { origen: invitado ? 'amigo' : actividad ? 'actividad' : sede ? 'sede' : 'general' });
       setListo(true);
     } catch (err) {
       const conRespuesta = typeof (err as { status?: number }).status === 'number';

@@ -30,22 +30,38 @@
          Al tener cuentas en redes, sumarlas en "sameAs". -->
     <script type="application/ld+json" id="site-jsonld">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://overtimedodgeball.com/#website","url":"https://overtimedodgeball.com/","name":"Overtime Dodgeball","inLanguage":"es","publisher":{"@id":"https://overtimedodgeball.com/#organization"}},{"@type":"SportsOrganization","@id":"https://overtimedodgeball.com/#organization","name":"Overtime Dodgeball","url":"https://overtimedodgeball.com/","logo":"https://overtimedodgeball.com/logo.png","sport":"Dodgeball"}]}</script>
 
-    <!-- Google Analytics 4 — reemplazá G-XXXXXXXXXX con tu Measurement ID -->
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-KKZ8JBK5ET"></script>
+    <!-- Google Analytics 4 y Microsoft Clarity. Sólo en el dominio real (ni localhost ni previews) y nunca
+         si se entró por un enlace con clave secreta: esas herramientas guardan la dirección completa.
+         Si se agrega otra ruta con :token, sumarla acá. -->
     <script>
-      window.dataLayer = window.dataLayer || [];
-      function gtag(){dataLayer.push(arguments);}
-      gtag('js', new Date());
-      gtag('config', 'G-KKZ8JBK5ET');
-    </script>
+      (function (w, d) {
+        var direccion = w.location.href;
+        try { direccion = decodeURIComponent(direccion); } catch (e) {}
+        if (/\/(reset-password|verificar-email|claim)(\/|%2F)|%2F(reset-password|verificar-email|claim)%2F/i.test(direccion)) {
+          // Que la clave tampoco viaje como "página anterior".
+          var m = d.createElement('meta');
+          m.name = 'referrer';
+          m.content = 'strict-origin';
+          d.head.appendChild(m);
+          return;
+        }
+        if (!/^(www\.)?overtimedodgeball\.com$/.test(w.location.hostname)) return;
 
-    <!-- Microsoft Clarity — reemplazá TU_CLARITY_ID con tu Project ID -->
-    <script type="text/javascript">
-      (function(c,l,a,r,i,t,y){
-        c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
-        t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
-        y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
-      })(window, document, "clarity", "script", "xcfwvb7kp1");
+        function cargar(src) {
+          var s = d.createElement('script');
+          s.async = true;
+          s.src = src;
+          d.head.appendChild(s);
+        }
+        w.dataLayer = w.dataLayer || [];
+        w.gtag = function () { w.dataLayer.push(arguments); };
+        w.gtag('js', new Date());
+        w.gtag('config', 'G-KKZ8JBK5ET');
+        cargar('https://www.googletagmanager.com/gtag/js?id=G-KKZ8JBK5ET');
+
+        w.clarity = w.clarity || function () { (w.clarity.q = w.clarity.q || []).push(arguments); };
+        cargar('https://www.clarity.ms/tag/xcfwvb7kp1');
+      })(window, document);
     </script>
   </head>
   <body>

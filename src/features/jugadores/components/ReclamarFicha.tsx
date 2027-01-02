@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../../app/providers/AuthContext';
 import { useToast } from '../../../shared/components/Toast/ToastProvider';
 import { managerUrl } from '../../../shared/utils/managerUrl';
+import { registrarEvento } from '../../../shared/observabilidad/medicion';
 import { reenviarVerificacion } from '../../auth/services/authService';
 import { JugadorService } from '../services/jugadorService';
 
@@ -43,6 +44,7 @@ const ReclamarFicha: React.FC<Props> = ({ jugadorId, duenio, perfilReclamado }) 
     setEnviando(true);
     try {
       const r = await JugadorService.claim(jugadorId);
+      registrarEvento('reclamar_ficha', { resultado: r.vinculado ? 'vinculada' : 'pedido' });
       if (r.vinculado) {
         addToast({ type: 'success', title: '¡Esta ficha ya es tuya!' });
         void queryClient.invalidateQueries({ queryKey: ['jugador', jugadorId] });
