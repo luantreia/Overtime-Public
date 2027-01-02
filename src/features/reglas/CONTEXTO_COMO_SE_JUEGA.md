@@ -15,7 +15,11 @@ Si algo acá contradice esos archivos, manda el reglamento y hay que corregir es
   decir "arriba" o "abajo".
 - Panel **Ayuda**: referencias de color, resumen de las 8 jugadas y reglamento.
 - Panel **Cloth vs. Foam** con las diferencias.
-- Cierre sobre la cancha al terminar la jugada 8: buscar partido en La Plaza (Manager) y link al reglamento completo (`/reglamento`).
+- **La atajada es interactiva** (prototipo): en `DECIDE` (`court3d/constants.ts`) la animación se frena y pregunta
+  atajar / esquivar / bloquear. Sin respuesta en 8 s sigue con la atajada (en pausa no corre el tiempo). Si no
+  eligió atajar, ve su consecuencia y después la atajada. Hasta `DECIDE` las tres ramas son idénticas.
+- Medición (`registrarEvento`): `reglas_jugada`, `reglas_decision`, `reglas_completado`, `reglas_clic_jugar`.
+- Cierre sobre la cancha al terminar la jugada 8: "Quiero jugar" (`/quiero-jugar`, gente nueva) y link al reglamento completo (`/reglamento`).
 - Respeta `prefers-reduced-motion` (arranca pausada y sin movimiento de cámara). Tiene que seguir siendo accesible (a11y del estándar Overtime).
 - Título SEO: "Cómo se juega al dodgeball: reglas básicas".
 

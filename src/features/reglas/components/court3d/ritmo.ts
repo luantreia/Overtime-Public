@@ -1,4 +1,4 @@
-import { duracionDe, type CourtMode, type Formato } from './constants';
+import { duracionDe, type CourtMode, type Decision, type Formato } from './constants';
 import { calcularFrame } from './escenas';
 
 // La coreografía está escrita en sus propios segundos. Acá se decide a qué velocidad se pasa:
@@ -18,14 +18,14 @@ export interface Tramo {
 
 const cache = new Map<string, Tramo[]>();
 
-export const tramosDe = (mode: CourtMode, fmt: Formato): Tramo[] => {
-  const clave = `${mode}-${fmt}`;
+export const tramosDe = (mode: CourtMode, fmt: Formato, decision: Decision | null = 'atajar'): Tramo[] => {
+  const clave = `${mode}-${fmt}-${decision}`;
   const guardado = cache.get(clave);
   if (guardado) return guardado;
-  const total = duracionDe(mode, fmt);
+  const total = duracionDe(mode, fmt, decision);
   const tramos: Tramo[] = [];
   for (let i = 0; i * PASO < total; i += 1) {
-    const { nota } = calcularFrame(mode, i * PASO, fmt);
+    const { nota } = calcularFrame(mode, i * PASO, fmt, decision);
     const ultimo = tramos[tramos.length - 1];
     if (ultimo?.nota === nota) continue;
     if (ultimo) ultimo.hasta = i * PASO;
@@ -39,8 +39,8 @@ export const tramosDe = (mode: CourtMode, fmt: Formato): Tramo[] => {
 };
 
 /** Cuántos segundos de coreografía pasan por cada segundo real en el instante `t`. */
-export const velocidadEn = (mode: CourtMode, fmt: Formato, t: number): number => {
-  const tramos = tramosDe(mode, fmt);
+export const velocidadEn = (mode: CourtMode, fmt: Formato, t: number, decision: Decision | null = 'atajar'): number => {
+  const tramos = tramosDe(mode, fmt, decision);
   const actual = tramos.find((x) => t < x.hasta) ?? tramos[tramos.length - 1];
   return (actual.hasta - actual.desde) / actual.dura;
 };

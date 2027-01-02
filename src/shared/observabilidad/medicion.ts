@@ -8,7 +8,14 @@ type Herramientas = {
  * Nunca pasar datos personales. Sin las herramientas (localhost, bloqueadores) no hace nada.
  */
 export const registrarEvento = (
-  nombre: 'sign_up' | 'quiero_jugar' | 'reclamar_ficha',
+  nombre:
+    | 'sign_up'
+    | 'quiero_jugar'
+    | 'reclamar_ficha'
+    | 'reglas_jugada'
+    | 'reglas_decision'
+    | 'reglas_completado'
+    | 'reglas_clic_jugar',
   datos: Record<string, string> = {},
 ): void => {
   try {
