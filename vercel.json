@@ -53,6 +53,10 @@
       "destination": "/api/sitemap"
     },
     {
+      "source": "/sitemap-(.*).xml",
+      "destination": "/api/sitemap?parte=$1"
+    },
+    {
       "source": "/:tipo(equipos|jugadores|competencias|certamenes|partidos|organizaciones|sedes|minijuegos|en)/:id",
       "has": [
         {
