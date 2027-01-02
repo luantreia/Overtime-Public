@@ -3,15 +3,17 @@
 const API = process.env.SEO_API_URL || 'https://overtime-ddyl.onrender.com/api';
 
 // Render (plan free) puede tardar en despertar: si no responde a tiempo, servimos el HTML genérico.
-async function getJson(path, timeoutMs = 4000) {
+// Devuelve null ante cualquier falla. Para distinguir "no existe" de "no respondió", usar pedir().
+const getJson = async (path, timeoutMs) => (await pedir(path, timeoutMs)).dato;
+
+async function pedir(path, timeoutMs = 4000) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
     const r = await fetch(API + path, { signal: ctrl.signal });
-    if (!r.ok) return null;
-    return await r.json();
+    return { estado: r.status, dato: r.ok ? await r.json() : null };
   } catch {
-    return null;
+    return { estado: 0, dato: null };
   } finally {
     clearTimeout(t);
   }
@@ -22,4 +24,4 @@ function origen(req) {
   return `${proto}://${req.headers['x-forwarded-host'] || req.headers.host}`;
 }
 
-module.exports = { getJson, origen };
+module.exports = { getJson, pedir, origen };

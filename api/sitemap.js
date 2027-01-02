@@ -1,17 +1,20 @@
 // sitemap.xml dinámico: rutas fijas + cada equipo, jugador, competencia, partido, organización y sede.
 const { getJson, origen } = require('./_comun');
 
-const FIJAS = ['/', '/competencias', '/partidos', '/equipos', '/jugadores', '/ranking', '/como-se-juega', '/reglamento', '/quiero-jugar', '/lod', '/lod/competencias', '/plaza'];
+const FIJAS = ['/', '/competencias', '/partidos', '/equipos', '/jugadores', '/ranking', '/como-se-juega', '/reglamento', '/quiero-jugar', '/sedes', '/empezar', '/lod', '/tv', '/minijuegos'];
 const ENTIDADES = ['competencias', 'equipos', 'jugadores', 'partidos', 'organizaciones', 'sedes'];
+
+// Sólo los partidos jugados o por jugarse: el resto lleva noindex (ver _fichas.js).
+const FILTRO = { partidos: '&confiables=true' };
 
 const items = (r) => (Array.isArray(r) ? r : r?.items || r?.data || []);
 
 // La API corta en limit=1000 (partidos ya pasa los 2000): seguir pidiendo páginas mientras haya.
 async function todas(e) {
-  const primera = await getJson(`/${e}?limit=1000&page=1`, 25000);
+  const primera = await getJson(`/${e}?limit=1000&page=1${FILTRO[e] || ''}`, 25000);
   if (!primera || Array.isArray(primera) || !(primera.pages > 1)) return primera;
   const resto = await Promise.all(
-    Array.from({ length: primera.pages - 1 }, (_, i) => getJson(`/${e}?limit=1000&page=${i + 2}`, 25000)));
+    Array.from({ length: primera.pages - 1 }, (_, i) => getJson(`/${e}?limit=1000&page=${i + 2}${FILTRO[e] || ''}`, 25000)));
   if (resto.some((r) => !r)) return null;
   return [...items(primera), ...resto.flatMap(items)];
 }

@@ -2,10 +2,8 @@
 // vercel.json manda acá las páginas de detalle SOLO cuando el user-agent es un bot; los usuarios
 // reciben la SPA normal. Devuelve el mismo index.html con título, meta, JSON-LD y contenido real
 // del equipo/jugador/etc., para que no dependa de ejecutar JavaScript.
-const { getJson, origen } = require('./_comun');
-
-const esc = (s) =>
-  String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const { getJson, pedir, origen } = require('./_comun');
+const { FICHAS, esc, seccionesPartidos } = require('./_fichas');
 
 const resumir = (t, max = 160) => {
   const s = String(t || '').replace(/\s+/g, ' ').trim();
@@ -72,7 +70,8 @@ const TIPOS = {
   }),
   sedes: (s) => ({
     titulo: s.nombre,
-    descripcion: `${s.nombre}: sede de dodgeball. Partidos y competencias que se juegan en esta sede.`,
+    descripcion: `${s.nombre}: sede de dodgeball${s.direccion ? ` en ${s.direccion}` : ''}. Partidos, actividades y eventos en esta sede.`,
+    jsonLd: { '@type': 'SportsActivityLocation', name: s.nombre, address: s.direccion || undefined },
   }),
 };
 
@@ -92,6 +91,12 @@ const LISTADOS = {
     titulo: 'Jugadores de dodgeball',
     descripcion: (n) => `${n} jugadores de dodgeball en Overtime: equipos, partidos y estadísticas individuales.`,
     item: (j) => [j.nombre + (j.alias ? ` (${j.alias})` : ''), j.nacionalidad || ''],
+  },
+  sedes: {
+    titulo: 'Dónde se juega',
+    h1: 'Dónde jugar al dodgeball',
+    descripcion: (n) => `Dónde jugar al dodgeball: ${n} sedes con dirección, actividades y partidos.`,
+    item: (s) => [s.nombre, s.direccion || ''],
   },
 };
 
@@ -120,7 +125,54 @@ const ESTATICAS = {
       + '<p><a href="/como-se-juega">¿Primera vez? Mirá cómo se juega</a></p>',
     jsonLd: { '@type': 'WebPage' },
   },
+  'quiero-jugar': {
+    titulo: 'Quiero jugar al dodgeball',
+    h1: 'Quiero jugar al dodgeball',
+    descripcion: 'Empezá a jugar al dodgeball aunque nunca hayas jugado: dejá tu WhatsApp y te conectamos con un lugar cerca tuyo. Sin crear cuenta.',
+    cuerpo: '<p>No hace falta saber jugar ni tener equipo. Dejás tu nombre, tu WhatsApp y tu zona, y te escribimos para contarte dónde y cuándo podés jugar.</p>'
+      + '<p><a href="/sedes">Ver dónde se juega</a> · <a href="/como-se-juega">Cómo se juega</a></p>',
+    jsonLd: { '@type': 'WebPage' },
+  },
+  empezar: {
+    titulo: 'Cómo empezar en Overtime',
+    h1: 'Cómo empezar en Overtime',
+    descripcion: 'Guía para empezar en Overtime según tu rol: fan, jugador, DT, organizador o planillero, con los pasos y el link directo a cada app.',
+    cuerpo: '<p><a href="/quiero-jugar">Quiero jugar</a> · <a href="/competencias">Competencias</a> · <a href="/equipos">Equipos</a></p>',
+    jsonLd: { '@type': 'WebPage' },
+  },
+  lod: {
+    titulo: 'League of Dodgeball',
+    h1: 'League of Dodgeball',
+    descripcion: 'League of Dodgeball: partidos abiertos, lobbies y ranking competitivo de dodgeball.',
+    cuerpo: '<p><a href="/ranking">Ver el ranking ELO</a> · <a href="/sedes">Dónde se juega</a></p>',
+    jsonLd: { '@type': 'WebPage' },
+  },
 };
+
+// Mantener alineado con src/features/minijuegos/registry.ts.
+const JUEGOS = [
+  ['dodgeball', 'Dodgeball 2D', 'Vos y dos compañeros IA contra un equipo rival. 1 partido, 90 segundos.'],
+  ['no-te-quemes', 'No Te Quemes', 'Esquivá pelotazos en 3 carriles. ¿Cuánto aguantás?'],
+  ['cabezones', 'Cabezones Quemados', '1 vs 1 de costado con físicas de verdad: saltá, tirá con efecto estilo honda y atajá.'],
+  ['punteria', 'Puntería 3D', 'Cancha en 3D con física real: tirá con efecto a los aros antes de que se acabe el tiempo.'],
+  ['manos-de-guante', 'Manos de Guante', 'Atajá al vuelo en la ventana justa. Ojo: las que ya picaron no se atajan, se dejan pasar.'],
+  ['muralla', 'Muralla', 'Bloqueá tiro tras tiro… hasta que el árbitro canta No-Blocking y bloquear pasa a eliminarte.'],
+  ['la-arrancada', 'La Arrancada', 'Robá pelotas del medio y volvé a cruzar tu línea de activación antes de que te peguen.'],
+  ['junta-pelotas', 'Junta Pelotas', 'Sos el shagger: juntá lo que sale, devolvelo detrás de tu línea y no dejes al equipo sin pelotas.'],
+];
+ESTATICAS.minijuegos = {
+  titulo: 'Minijuegos',
+  h1: 'Minijuegos de dodgeball',
+  descripcion: 'Minijuegos de dodgeball para jugar en el navegador.',
+  cuerpo: `<ul>${JUEGOS.map(([slug, nombre, texto]) => `<li><a href="/minijuegos/${slug}">${esc(nombre)}</a> — ${esc(texto)}</li>`).join('')}</ul>`,
+  jsonLd: { '@type': 'WebPage' },
+};
+for (const [slug, nombre, texto] of JUEGOS) {
+  ESTATICAS[`minijuegos/${slug}`] = {
+    titulo: nombre, h1: nombre, descripcion: `${nombre}, minijuego de dodgeball para jugar gratis en el navegador. ${texto}`,
+    cuerpo: '<p><a href="/minijuegos">Más minijuegos de dodgeball</a></p>', jsonLd: { '@type': 'VideoGame' },
+  };
+}
 
 function estatica(res, tipo, base, html) {
   const e = ESTATICAS[tipo];
@@ -145,39 +197,69 @@ module.exports = async (req, res) => {
   let html = await htmlRes.text();
 
   if (tipo === 'tv') return tv(req, res, base, html);
-  if (!id && ESTATICAS[tipo]) return estatica(res, tipo, base, html);
+  const ruta = id ? `${tipo}/${id}` : tipo;
+  if (Object.hasOwn(ESTATICAS, ruta)) return estatica(res, ruta, base, html);
+  if (!id && tipo === 'partidos') return listadoPartidos(req, res, base, html);
   if (!id && tipo === 'ranking') return ranking(res, base, html);
-  if (!id && LISTADOS[tipo]) return listado(req, res, tipo, base, html);
+  if (!id && Object.hasOwn(LISTADOS, tipo)) return listado(req, res, tipo, base, html);
 
-  const armar = TIPOS[tipo];
-  const dato = armar && /^[a-f0-9]{24}$/i.test(String(id)) ? await getJson(`/${tipo}/${id}`) : null;
+  const armar = Object.hasOwn(TIPOS, tipo) ? TIPOS[tipo] : null;
+  if (!armar || !/^[a-f0-9]{24}$/i.test(String(id))) return noExiste(res, html);
+  const { estado, dato } = await pedir(`/${tipo}/${id}`, 10000);
+  if (estado === 404 || estado === 410) return noExiste(res, html);
+  if (!dato) return sinRespuesta(req, res, html);
 
-  if (dato) {
-    const m = armar(dato);
-    const titulo = `${m.titulo} | Overtime Dodgeball`;
-    const descripcion = resumir(m.descripcion);
-    const url = `${base}/${tipo}/${id}`;
-
-    html = aplicarMeta(html, titulo, descripcion, url, m.jsonLd);
-    if (m.imagen) {
-      html = setMeta(html, 'property', 'og:image', m.imagen);
-      html = setMeta(html, 'name', 'twitter:image', m.imagen);
-    }
-    html = html.replace(
-      /<main([^>]*)>[\s\S]*?<\/main>/,
-      `<main$1><h1>${esc(m.titulo)}</h1><p>${esc(m.descripcion)}</p>` +
-        `<p><a href="/${tipo === 'certamenes' ? 'competencias' : tipo}">Ver más ${esc(tipo === 'certamenes' ? 'competencias' : tipo)}</a> · <a href="/">Overtime Dodgeball</a></p></main>`,
-    );
+  const m = armar(dato);
+  const ficha = await FICHAS[tipo](dato, String(id));
+  html = aplicarMeta(html, `${ficha.tituloLargo || m.titulo} | Overtime Dodgeball`, resumir(m.descripcion), `${base}/${tipo}/${id}`, m.jsonLd);
+  if (m.imagen) {
+    html = setMeta(html, 'property', 'og:image', m.imagen);
+    html = setMeta(html, 'name', 'twitter:image', m.imagen);
   }
-
-  enviar(res, html, Boolean(dato));
+  // Sin todos los datos no se sabe si está vacía: ante la duda, se deja indexar.
+  if (!ficha.indexar && !ficha.incompleto) html = setMeta(html, 'name', 'robots', 'noindex, follow');
+  const [volver, texto] = ['certamenes', 'organizaciones'].includes(tipo) ? ['competencias', 'competencias'] : [tipo, tipo];
+  html = conMain(html, `<h1>${esc(m.titulo)}</h1><p>${esc(m.descripcion)}</p>${ficha.cuerpo}`
+    + `<p><a href="/${volver}">Ver más ${texto}</a> · <a href="/">Overtime Dodgeball</a></p>`);
+  enviar(res, html, !ficha.incompleto);
 };
+
+// Con función: los nombres pueden traer "$&" y similares, que replace interpretaría.
+const conMain = (html, contenido) => html.replace(/<main([^>]*)>[\s\S]*?<\/main>/, (_, attrs) => `<main${attrs}>${contenido}</main>`);
+
+function noExiste(res, html) {
+  html = html.replace(/<title>[^<]*<\/title>/, '<title>Página no encontrada | Overtime Dodgeball</title>').replace(/<link rel="canonical"[^>]*>/, '');
+  html = setMeta(html, 'name', 'robots', 'noindex');
+  html = conMain(html, '<h1>Página no encontrada</h1><p><a href="/">Overtime Dodgeball</a></p>');
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, s-maxage=300');
+  res.status(404).send(html);
+}
+
+// La API no contestó. Al buscador se le pide que vuelva (503): con un 200 guardaría la ficha como copia
+// de la portada. WhatsApp y demás vistas previas reciben la genérica, que es mejor que nada.
+function sinRespuesta(req, res, html) {
+  const buscador = /googlebot|google-inspectiontool|bingbot|applebot|duckduckbot|yandex|baiduspider/i.test(req.headers['user-agent'] || '');
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store');
+  if (buscador) res.setHeader('Retry-After', '600');
+  res.status(buscador ? 503 : 200).send(html);
+}
 
 function enviar(res, html, ok) {
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   // Cache en el CDN de Vercel: los bots no esperan a Render en cada visita.
   res.setHeader('Cache-Control', ok ? 'public, s-maxage=3600, stale-while-revalidate=86400' : 'public, s-maxage=60');
   res.status(200).send(html);
+}
+
+async function listadoPartidos(req, res, base, html) {
+  const r = await getJson('/partidos?confiables=true&limit=100', 10000);
+  if (!r) return sinRespuesta(req, res, html);
+  const descripcion = 'Partidos de dodgeball: próximos encuentros, resultados en vivo y marcadores finales de ligas y torneos.';
+  html = aplicarMeta(html, 'Partidos | Overtime Dodgeball', descripcion, `${base}/partidos`, { '@type': 'CollectionPage', name: 'Partidos de dodgeball' });
+  html = conMain(html, `<h1>Partidos de dodgeball</h1><p>${descripcion}</p>${seccionesPartidos(items(r))}<p><a href="/competencias">Competencias</a> · <a href="/">Overtime Dodgeball</a></p>`);
+  enviar(res, html, true);
 }
 
 function aplicarMeta(html, titulo, descripcion, url, jsonLd) {
@@ -235,7 +317,12 @@ async function ranking(res, base, html) {
 
 async function listado(req, res, tipo, base, html) {
   const L = LISTADOS[tipo];
-  const lista = items(await getJson(`/${tipo}?limit=1000`)).filter((x) => x?._id && x.nombre)
+  // La API corta en 1000 por página y jugadores ya los pasa.
+  const primera = await getJson(`/${tipo}?limit=1000&page=1`, 10000);
+  if (!primera) return sinRespuesta(req, res, html);
+  const resto = await Promise.all(Array.from({ length: Math.max(0, (primera.pages || 1) - 1) },
+    (_, i) => getJson(`/${tipo}?limit=1000&page=${i + 2}`, 10000)));
+  const lista = [primera, ...resto].flatMap(items).filter((x) => x?._id && x.nombre)
     .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
   if (lista.length) {
     const titulo = `${L.titulo} | Overtime Dodgeball`;
@@ -250,9 +337,9 @@ async function listado(req, res, tipo, base, html) {
       return `<li><a href="/${tipo}/${x._id}">${esc(nombre)}</a>${detalle ? ` — ${esc(detalle)}` : ''}</li>`;
     }).join('');
     html = html.replace(/<main([^>]*)>[\s\S]*?<\/main>/,
-      `<main$1><h1>${esc(L.titulo)}</h1><p>${esc(L.descripcion(lista.length))}</p><ul>${lis}</ul><p><a href="/">Overtime Dodgeball</a></p></main>`);
+      `<main$1><h1>${esc(L.h1 || L.titulo)}</h1><p>${esc(L.descripcion(lista.length))}</p><ul>${lis}</ul><p><a href="/">Overtime Dodgeball</a></p></main>`);
   }
-  enviar(res, html, lista.length > 0);
+  enviar(res, html, lista.length > 0 && !resto.includes(null));
 }
 
 // /tv y /tv?ver=<partidoId> para bots: la vista previa del link que arma el botón Compartir de

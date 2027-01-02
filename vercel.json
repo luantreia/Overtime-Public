@@ -2,6 +2,9 @@
   "functions": {
     "api/sitemap.js": {
       "maxDuration": 30
+    },
+    "api/seo.js": {
+      "maxDuration": 30
     }
   },
   "headers": [
@@ -50,7 +53,7 @@
       "destination": "/api/sitemap"
     },
     {
-      "source": "/:tipo(equipos|jugadores|competencias|certamenes|partidos|organizaciones|sedes)/:id",
+      "source": "/:tipo(equipos|jugadores|competencias|certamenes|partidos|organizaciones|sedes|minijuegos)/:id",
       "has": [
         {
           "type": "header",
@@ -61,7 +64,7 @@
       "destination": "/api/seo?tipo=:tipo&id=:id"
     },
     {
-      "source": "/:tipo(equipos|jugadores|competencias)",
+      "source": "/:tipo(equipos|jugadores|competencias|partidos|sedes)",
       "has": [
         {
           "type": "header",
@@ -72,7 +75,7 @@
       "destination": "/api/seo?tipo=:tipo"
     },
     {
-      "source": "/:tipo(ranking|como-se-juega|reglamento)",
+      "source": "/:tipo(ranking|como-se-juega|reglamento|quiero-jugar|empezar|lod|minijuegos)",
       "has": [
         {
           "type": "header",

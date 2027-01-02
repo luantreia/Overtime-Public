@@ -15,6 +15,8 @@ export interface PageMeta {
   image?: string;
   /** Datos estructurados schema.org (SportsTeam, SportsEvent, Person...). */
   jsonLd?: Record<string, unknown>;
+  /** Pide a los buscadores que no muestren esta página. */
+  noindex?: boolean;
 }
 
 function setMeta(attr: 'name' | 'property', key: string, value: string) {
@@ -74,7 +76,7 @@ export function resumir(texto: string, max = 160): string {
  * Al desmontar vuelve a los valores por defecto del sitio.
  */
 export function usePageTitle(title?: string, meta: PageMeta = {}) {
-  const { description, image } = meta;
+  const { description, image, noindex } = meta;
   const jsonLdKey = meta.jsonLd ? JSON.stringify(meta.jsonLd) : '';
 
   useEffect(() => {
@@ -86,4 +88,13 @@ export function usePageTitle(title?: string, meta: PageMeta = {}) {
     );
     return () => apply(DEFAULT_TITLE, DEFAULT_DESCRIPTION, DEFAULT_IMAGE);
   }, [title, description, image, jsonLdKey]);
+
+  useEffect(() => {
+    if (!noindex) return undefined;
+    const el = document.createElement('meta');
+    el.name = 'robots';
+    el.content = 'noindex';
+    document.head.appendChild(el);
+    return () => el.remove();
+  }, [noindex]);
 }
